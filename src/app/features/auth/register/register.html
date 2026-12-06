@@ -1,0 +1,73 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <h2>Kryptic</h2>
+      <p>Create your encrypted chat account</p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      @if (error) {
+        <div class="alert alert-error">{{ error }}</div>
+      }
+
+      <div class="field">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          formControlName="username"
+          type="text"
+          placeholder="alice"
+          required
+          minlength="3"
+          maxlength="50"
+        />
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          formControlName="email"
+          type="email"
+          placeholder="you@example.com"
+          required
+          email
+        />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          formControlName="password"
+          type="password"
+          placeholder="••••••••"
+          required
+          minlength="8"
+        />
+      </div>
+
+      <div class="field">
+        <label for="confirmPassword">Confirm password</label>
+        <input
+          id="confirmPassword"
+          formControlName="confirmPassword"
+          type="password"
+          placeholder="••••••••"
+          required
+        />
+        @if (passwordMismatch) {
+          <div class="field-hint">Passwords do not match</div>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="loading || form.invalid">
+        {{ loading ? 'Creating account...' : 'Create account' }}
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a routerLink="/login">Sign in</a>
+    </div>
+  </div>
+</div>
