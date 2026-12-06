@@ -1,0 +1,45 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Find a user</h1>
+    <a routerLink="/conversations" class="btn btn-outline">Back to conversations</a>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="search()" class="search-form">
+    <div class="field">
+      <label for="username">Username</label>
+      <input
+        id="username"
+        formControlName="username"
+        type="text"
+        placeholder="e.g. alice"
+        required
+        minlength="3"
+      />
+    </div>
+    <button type="submit" class="btn btn-primary" [disabled]="loading || form.invalid">
+      {{ loading ? 'Searching...' : 'Search' }}
+    </button>
+  </form>
+
+  @if (error) {
+    <div class="alert alert-error">{{ error }}</div>
+  }
+
+  @if (results.length) {
+    <h2>Results</h2>
+  }
+  <ul class="user-list">
+    @for (user of results; track user.id) {
+      <li class="user-item">
+        <div class="user-info">
+          <span class="username">{{ user.username }}</span>
+          <span class="badge" [class]="statusClass(user.status)">{{ user.status }}</span>
+        </div>
+        <button class="btn btn-sm" (click)="openConversation(user)">Message</button>
+      </li>
+    }
+    @if (results.length === 0 && !loading && !error) {
+      <li class="empty">No users found.</li>
+    }
+  </ul>
+</div>

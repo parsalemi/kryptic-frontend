@@ -1,0 +1,39 @@
+<div class="page">
+  <div class="page-header">
+    <button class="btn btn-outline" (click)="goBack()">← Back</button>
+    <h1>{{ user?.username || 'Loading...' }}</h1>
+  </div>
+
+  @if (error) {
+    <div class="alert alert-error">{{ error }}</div>
+  }
+
+  @if (loading && !user) {
+    <div class="empty">Loading profile...</div>
+  }
+
+  @if (user && !loading) {
+    <div class="profile-card">
+      <div class="profile-field">
+        <span class="label">Username</span>
+        <span class="value">{{ user.username }}</span>
+      </div>
+      <div class="profile-field">
+        <span class="label">Email</span>
+        <span class="value">{{ user.email }}</span>
+      </div>
+      <div class="profile-field">
+        <span class="label">Status</span>
+        <span class="badge" [class]="statusClass(user.status)">{{ user.status }}</span>
+      </div>
+      <div class="profile-field">
+        <span class="label">Public key</span>
+        <span class="value key">{{ (user.publicKey || '').slice(0, 22) }}…</span>
+      </div>
+
+      <div class="profile-actions">
+        <button class="btn btn-primary" (click)="startConversation()">Start conversation</button>
+      </div>
+    </div>
+  }
+</div>
