@@ -1,0 +1,242 @@
+import { Injectable } from '@angular/core';
+import { SendMessageDto } from '../models/message';
+
+/**
+ * Client-side hybrid encryption (Web Crypto API).
+ *
+ * Scheme mirrors kryptic-backend:
+ *   - Content: AES-256-GCM with a random per-message session key + IV.
+ *   - Session key: RSA-4096 OAEP/SHA-256 wrapped with the recipient's public key.
+ *
+ * The RSA private key never leaves the browser. It is generated at registration
+ * and persisted in IndexedDB so messages stay decryptable after a refresh.
+ */
+@Injectable({ providedIn: 'root' })
+export class EncryptionService {
+  private readonly RSA_ALG: 'RSA-OAEP' = 'RSA-OAEP';
+  private readonly RSA_HASH: 'SHA-256' = 'SHA-256';
+  private readonly RSA_MODULUS = 4096;
+  private readonly AES_ALG: 'AES-GCM' = 'AES-GCM';
+  private readonly AES_KEY_SIZE = 256;
+
+  /** Generate a new RSA key pair and return PEM-encoded keys. */
+  async generateKeyPair(): Promise<{ publicKeyPem: string; privateKeyPem: string }> {
+    const keyPair = await crypto.subtle.generateKey(
+      {
+        name: this.RSA_ALG,
+        modulusLength: this.RSA_MODULUS,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: this.RSA_HASH,
+      },
+      true,
+      ['encrypt', 'decrypt'],
+    );
+    const publicKeyPem = await this.exportPublicKeyPem(keyPair.publicKey);
+    const privateKeyPem = await this.exportPrivateKeyPem(keyPair.privateKey);
+    return { publicKeyPem, privateKeyPem };
+  }
+
+  /** Import a PEM public key (SPKI) as a CryptoKey usable for encryption. */
+  async importPublicKey(pem: string): Promise<CryptoKey> {
+    const spki = this.pemToArrayBuffer(pem, 'PUBLIC KEY');
+    return crypto.subtle.importKey(
+      'spki',
+      spki,
+      { name: this.RSA_ALG, hash: this.RSA_HASH },
+      true,
+      ['encrypt'],
+    );
+  }
+
+  /** Import a PEM private key (PKCS#8) as a CryptoKey usable for decryption. */
+  async importPrivateKey(pem: string): Promise<CryptoKey> {
+    const pkcs8 = this.pemToArrayBuffer(pem, 'PRIVATE KEY');
+    return crypto.subtle.importKey(
+      'pkcs8',
+      pkcs8,
+      { name: this.RSA_ALG, hash: this.RSA_HASH },
+      true,
+      ['decrypt'],
+    );
+  }
+
+  private async exportPublicKeyPem(key: CryptoKey): Promise<string> {
+    const buffer = await crypto.subtle.exportKey('spki', key);
+    return this.arrayBufferToPem(buffer, 'PUBLIC KEY');
+  }
+
+  private async exportPrivateKeyPem(key: CryptoKey): Promise<string> {
+    const buffer = await crypto.subtle.exportKey('pkcs8', key);
+    return this.arrayBufferToPem(buffer, 'PRIVATE KEY');
+  }
+
+  /**
+   * Encrypt a plaintext message for a recipient.
+   * Returns the wire payload: AES ciphertext, IV, auth tag, and RSA-wrapped session key.
+   * (receiverId is added by the caller.)
+   */
+  async encryptMessage(
+    plaintext: string,
+    recipientPublicKeyPem: string,
+  ): Promise<Omit<SendMessageDto, 'receiverId'>> {
+    const sessionKey = await this.generateSessionKey();
+    const { iv, cipherText, authTag } = await this.encryptContent(
+      plaintext,
+      sessionKey,
+    );
+    const sessionKeyWrapped = await this.wrapSessionKey(
+      sessionKey,
+      recipientPublicKeyPem,
+    );
+    return {
+      content: cipherText,
+      sessionKey: sessionKeyWrapped,
+      iv,
+      authTag,
+    };
+  }
+
+  /**
+   * Decrypt an incoming message: unwrap the session key with our private key,
+   * then decrypt the AES-GCM content.
+   */
+  async decryptMessage(
+    cipherText: string,
+    iv: string,
+    authTag: string,
+    wrappedSessionKey: string,
+    privateKeyPem: string,
+  ): Promise<string> {
+    const sessionKey = await this.unwrapSessionKey(
+      wrappedSessionKey,
+      privateKeyPem,
+    );
+    return this.decryptContent(cipherText, iv, authTag, sessionKey);
+  }
+
+  /** 32 random bytes (AES-256 session key). */
+  async generateSessionKey(): Promise<Uint8Array> {
+    return crypto.getRandomValues(new Uint8Array(32));
+  }
+
+  /** AES-256-GCM encrypt. Web Crypto returns ciphertext || authTag (last 16 bytes). */
+  private async encryptContent(
+    plaintext: string,
+    sessionKey: Uint8Array,
+  ): Promise<{ iv: string; cipherText: string; authTag: string }> {
+    const iv = crypto.getRandomValues(new Uint8Array(16));
+    const aesKey = await crypto.subtle.importKey(
+      'raw',
+      sessionKey as unknown as BufferSource,
+      { name: this.AES_ALG, length: this.AES_KEY_SIZE },
+      false,
+      ['encrypt'],
+    );
+    const encoded = new TextEncoder().encode(plaintext);
+    const encrypted = await crypto.subtle.encrypt(
+      { name: this.AES_ALG, iv },
+      aesKey,
+      encoded,
+    );
+    const combined = new Uint8Array(encrypted);
+    const cipherText = combined.slice(0, combined.byteLength - 16);
+    const authTag = combined.slice(combined.byteLength - 16);
+    return {
+      iv: this.arrayBufferToBase64(iv),
+      cipherText: this.arrayBufferToBase64(cipherText),
+      authTag: this.arrayBufferToBase64(authTag),
+    };
+  }
+
+  /** AES-256-GCM decrypt (ciphertext + authTag concatenated, as Web Crypto produces). */
+  private async decryptContent(
+    cipherText: string,
+    iv: string,
+    authTag: string,
+    sessionKey: Uint8Array,
+  ): Promise<string> {
+    const aesKey = await crypto.subtle.importKey(
+      'raw',
+      sessionKey as unknown as BufferSource,
+      { name: this.AES_ALG, length: this.AES_KEY_SIZE },
+      false,
+      ['decrypt'],
+    );
+    const combined = new Uint8Array([
+      ...this.base64ToUint8Array(cipherText),
+      ...this.base64ToUint8Array(authTag),
+    ]);
+    const decrypted = await crypto.subtle.decrypt(
+      { name: this.AES_ALG, iv: this.base64ToUint8Array(iv) as BufferSource },
+      aesKey,
+      combined,
+    );
+    return new TextDecoder().decode(decrypted);
+  }
+
+  /** RSA-wrap a session key with the recipient's public key (OAEP/SHA-256). */
+  private async wrapSessionKey(
+    sessionKey: Uint8Array,
+    publicKeyPem: string,
+  ): Promise<string> {
+    const publicKey = await this.importPublicKey(publicKeyPem);
+    const encrypted = await crypto.subtle.encrypt(
+      { name: this.RSA_ALG, hash: this.RSA_HASH } as RsaOaepParams,
+      publicKey,
+      sessionKey as unknown as BufferSource,
+    );
+    return this.arrayBufferToBase64(new Uint8Array(encrypted));
+  }
+
+  /** RSA-unwrap a session key with our private key. */
+  private async unwrapSessionKey(
+    wrappedSessionKey: string,
+    privateKeyPem: string,
+  ): Promise<Uint8Array> {
+    const privateKey = await this.importPrivateKey(privateKeyPem);
+    const decrypted = await crypto.subtle.decrypt(
+      { name: this.RSA_ALG, hash: this.RSA_HASH } as RsaOaepParams,
+      privateKey,
+      this.base64ToUint8Array(wrappedSessionKey) as BufferSource,
+    );
+    return new Uint8Array(decrypted as ArrayBufferLike);
+  }
+
+  /* ------------------------- PEM / encoding helpers ------------------------- */
+
+  private pemToArrayBuffer(pem: string, type: 'PUBLIC KEY' | 'PRIVATE KEY'): ArrayBuffer {
+    const b64 = pem
+      .replace(new RegExp(`-----BEGIN ${type}-----`, 'g'), '')
+      .replace(new RegExp(`-----END ${type}-----`, 'g'), '')
+      .replace(/\s/g, '');
+    return this.base64ToArrayBuffer(b64);
+  }
+
+  private arrayBufferToPem(buffer: ArrayBuffer, type: 'PUBLIC KEY' | 'PRIVATE KEY'): string {
+    const b64 = this.arrayBufferToBase64(new Uint8Array(buffer));
+    const wrapped = b64.match(/.{1,64}/g)?.join('\n') || b64;
+    return `-----BEGIN ${type}-----\n${wrapped}\n-----END ${type}-----`;
+  }
+
+  private arrayBufferToBase64(data: Uint8Array | ArrayBuffer): string {
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  }
+
+  private base64ToArrayBuffer(base64: string): ArrayBuffer {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  private base64ToUint8Array(base64: string): Uint8Array {
+    return new Uint8Array(this.base64ToArrayBuffer(base64));
+  }
+}
