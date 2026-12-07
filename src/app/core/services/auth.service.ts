@@ -2,8 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { TokenStorage } from '../storage/token-storage';
-import { ENVIRONMENT } from '../config/env.token';
-import { RegisterDto, LoginDto } from '../models/user';
 
 interface AuthTokens {
   accessToken: string;
@@ -31,7 +29,7 @@ export class AuthService {
    * Register a new account. Backend returns { user } only (no tokens),
    * so we redirect to /login after a successful registration.
    */
-  async register(dto: RegisterDto): Promise<{ user: any }> {
+  async register(dto: { username: string; email: string; password: string; public_key: string }): Promise<{ user: any }> {
     const response = await firstValueFrom(this.api.post<any>('/auth/register', dto));
     const user = response?.user;
     if (!user) {
@@ -43,7 +41,7 @@ export class AuthService {
   /**
    * Log in. Backend returns { user, tokens }. Store tokens and return them.
    */
-  async login(dto: LoginDto): Promise<{ user: any; tokens: AuthTokens }> {
+  async login(dto: { email: string; password: string }): Promise<{ user: any; tokens: AuthTokens }> {
     const response = await firstValueFrom(this.api.post<any>('/auth/login', dto));
     const user = response?.user;
     const tokens = response?.tokens;

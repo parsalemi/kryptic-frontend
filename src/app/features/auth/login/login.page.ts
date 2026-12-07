@@ -38,7 +38,7 @@ export class LoginPage {
       });
 
       // Navigate to account page. The authGuard verifies the token and allows access.
-      await this.router.navigateByUrl('/account');
+      await this.router.navigate(['/account']);
     } catch (err: any) {
       this.error = err?.message || 'Login failed. Please try again.';
     } finally {

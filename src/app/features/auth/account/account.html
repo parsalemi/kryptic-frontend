@@ -30,8 +30,12 @@
       </div>
       <div class="account-field">
         <span class="label">Public key</span>
-        <span class="value key">{{ (user.publicKey || '').slice(0, 24) }}…</span>
+        <span class="value key">{{ (user.public_key || user.publicKey || '').slice(0, 24) }}…</span>
       </div>
     </div>
+  }
+
+  @if (!user && !loading && !error) {
+    <div class="empty">No account data available. Please log in again.</div>
   }
 </div>

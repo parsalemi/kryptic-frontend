@@ -3,6 +3,11 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 
+/**
+ * Account page — shows the authenticated user's profile.
+ * Loaded after login. Fetches the user profile from GET /api/users/me
+ * using the stored access token.
+ */
 @Component({
   selector: 'app-account',
   standalone: true,
@@ -21,9 +26,20 @@ export class AccountPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      this.user = await this.userService.me();
+      const user = await this.userService.me();
+      if (!user) {
+        throw new Error('No user data returned from server');
+      }
+      this.user = user;
     } catch (err: any) {
-      this.error = err?.message || 'Unable to load account.';
+      this.error = err?.message || 'Unable to load account. Please log in again.';
+      // If we can't load the profile, the session may be invalid — go to login
+      if (err?.status === 401 || err?.message?.includes('401')) {
+        await this.auth.logout().catch(() => {
+          /* best-effort */
+        });
+        await this.router.navigateByUrl('/login');
+      }
     } finally {
       this.loading = false;
     }

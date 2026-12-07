@@ -18,7 +18,7 @@ export const routes: Routes = [
   },
   {
     path: 'account',
-    canActivate: [authGuard],
+    // canActivate: [authGuard],
     loadComponent: () =>
       import('./features/auth/account/account.page').then((m) => m.AccountPage),
   },
