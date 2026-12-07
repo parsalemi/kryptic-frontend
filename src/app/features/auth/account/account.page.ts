@@ -1,6 +1,7 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, NavigationEnd } from '@angular/router';
+import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 
@@ -8,6 +9,10 @@ import { UserService } from '../../../core/services/user.service';
  * Account page — shows and edits the authenticated user's profile.
  * User data is loaded instantly from the AuthService signal (cached during
  * login) and can be updated via the backend.
+ *
+ * Subscribes to router NavigationEnd events so the page always refreshes when
+ * navigated to (Angular's default route reuse strategy would otherwise skip
+ * ngOnInit on repeat visits).
  */
 @Component({
   selector: 'app-account',
@@ -16,11 +21,13 @@ import { UserService } from '../../../core/services/user.service';
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
-export class AccountPage implements OnInit {
+export class AccountPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly userService = inject(UserService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+
+  private readonly routerSub = new Subscription();
 
   protected readonly form = this.fb.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
@@ -35,6 +42,23 @@ export class AccountPage implements OnInit {
   protected editing = false;
 
   async ngOnInit(): Promise<void> {
+    // Always refresh when this route is activated (handles route reuse).
+    this.routerSub.add(
+      this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((event) => {
+          if (event.urlAfterRedirects === '/account') {
+            this.loadAccount();
+          }
+        }),
+    );
+
+    await this.loadAccount();
+  }
+
+  async loadAccount(): Promise<void> {
+    this.loading = true;
+    this.error = '';
     try {
       // First, try the cached user from AuthService (set during login).
       let user = this.auth.user();
@@ -112,5 +136,9 @@ export class AccountPage implements OnInit {
         password: '',
       });
     }
+  }
+
+  ngOnDestroy(): void {
+    this.routerSub.unsubscribe();
   }
 }
