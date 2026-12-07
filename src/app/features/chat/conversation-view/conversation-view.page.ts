@@ -1,7 +1,7 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { MessageService } from '../../../core/services/message.service';
@@ -47,9 +47,30 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   private conversationId = '';
   private sub?: Subscription;
+  private readonly routerSub = new Subscription();
 
   async ngOnInit(): Promise<void> {
-    this.otherUserId = this.route.snapshot.paramMap.get('userId')!;
+    // Always refresh when this route is activated (handles route reuse).
+    this.routerSub.add(
+      this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((event) => {
+          const userId = this.route.snapshot.paramMap.get('userId');
+          if (userId && event.urlAfterRedirects === `/conversations/${userId}`) {
+            this.initConversation(userId);
+          }
+        }),
+    );
+
+    const userId = this.route.snapshot.paramMap.get('userId')!;
+    await this.initConversation(userId);
+  }
+
+  private async initConversation(userId: string): Promise<void> {
+    this.otherUserId = userId;
+    this.loading = true;
+    this.error = '';
+
     this.socket.connect(this.auth.accessToken);
 
     const [me, keyPair] = await Promise.all([
@@ -72,12 +93,13 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     await this.loadHistory();
     await this.markHistoryRead();
 
+    // Unsubscribe old socket listener before creating a new one.
+    this.sub?.unsubscribe();
     this.sub = this.socket.messageReceived.subscribe((event: any) => {
       if (event.conversationId !== this.conversationId) {
         return;
       }
       const m = event.message;
-      // Our own message was already added when the send callback resolved.
       if (m.sender_id === this.currentUserId) {
         return;
       }
@@ -265,6 +287,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.routerSub.unsubscribe();
     this.sub?.unsubscribe();
   }
 }

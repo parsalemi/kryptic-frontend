@@ -1,6 +1,6 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Router, NavigationEnd } from '@angular/router';
+import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { MessageService } from '../../../core/services/message.service';
@@ -12,6 +12,10 @@ import { conversationIdFor } from '../../../core/models/message';
  * Conversation list page.
  * Shows the user's conversations (seeded from unread messages and updated in
  * real time via Socket.io) and lets them open a conversation.
+ *
+ * Subscribes to router NavigationEnd events so the page always refreshes when
+ * navigated to (Angular's default route reuse strategy would otherwise skip
+ * ngOnInit on repeat visits).
  */
 @Component({
   selector: 'app-conversation-list',
@@ -31,13 +35,25 @@ export class ConversationListPage implements OnInit, OnDestroy {
   private currentUserId = '';
   private privateKeyPem = '';
   private readonly convs = new Map<string, any>();
-  private sub?: Subscription;
+  private readonly routerSub = new Subscription();
+  private socketSub?: Subscription;
 
   protected conversations: any[] = [];
-  protected loading = true;
+  protected loading = false;
   protected error = '';
 
   async ngOnInit(): Promise<void> {
+    // Always refresh when this route is activated (handles route reuse).
+    this.routerSub.add(
+      this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((event) => {
+          if (event.urlAfterRedirects === '/conversations') {
+            this.refresh();
+          }
+        }),
+    );
+
     this.socket.connect(this.auth.accessToken);
 
     const [me, keyPair] = await Promise.all([
@@ -50,14 +66,13 @@ export class ConversationListPage implements OnInit, OnDestroy {
     await this.refresh();
 
     // Real-time: a new message arrived for us.
-    this.sub = this.socket.newMessage.subscribe((event) => {
+    this.socketSub = this.socket.newMessage.subscribe((event) => {
       this.handleNewMessage(event);
     });
   }
 
   private async loadKeyPair(): Promise<{ privateKeyPem: string } | null> {
     try {
-      // Try to load existing key pair from IndexedDB
       const { loadKeyPair } = await import(
         '../../../core/storage/indexed-db'
       );
@@ -205,6 +220,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.sub?.unsubscribe();
+    this.routerSub.unsubscribe();
+    this.socketSub?.unsubscribe();
   }
 }
