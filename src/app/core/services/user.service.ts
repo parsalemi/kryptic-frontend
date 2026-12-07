@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { ApiService } from './api.service';
 
 /**
@@ -17,7 +17,13 @@ export class UserService {
 
   /** Own profile (GET /users/me). Backend returns { user } directly. */
   async me(): Promise<any> {
-    const response = await firstValueFrom(this.api.get<any>('/users/me'));
-    return response?.user ?? null;
+    console.log('[UserService.me] Calling GET /api/users/me');
+    const response = await firstValueFrom(
+      this.api.get<any>('/users/me').pipe(timeout(10000)),
+    );
+    console.log('[UserService.me] Raw response:', response);
+    const user = response?.user ?? null;
+    console.log('[UserService.me] Extracted user:', user);
+    return user;
   }
 }

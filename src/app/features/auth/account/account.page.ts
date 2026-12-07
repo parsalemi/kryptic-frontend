@@ -25,15 +25,18 @@ export class AccountPage implements OnInit {
   protected error = '';
 
   async ngOnInit(): Promise<void> {
+    console.log('[AccountPage.ngOnInit] Starting, isAuthenticated:', this.auth.isAuthenticated());
+    console.log('[AccountPage.ngOnInit] accessToken:', this.auth.accessToken ? 'present' : 'missing');
     try {
       const user = await this.userService.me();
+      console.log('[AccountPage.ngOnInit] Got user:', user);
       if (!user) {
         throw new Error('No user data returned from server');
       }
       this.user = user;
     } catch (err: any) {
+      console.log('[AccountPage.ngOnInit] Error:', err);
       this.error = err?.message || 'Unable to load account. Please log in again.';
-      // If we can't load the profile, the session may be invalid — go to login
       if (err?.status === 401 || err?.message?.includes('401')) {
         await this.auth.logout().catch(() => {
           /* best-effort */
@@ -42,6 +45,7 @@ export class AccountPage implements OnInit {
       }
     } finally {
       this.loading = false;
+      console.log('[AccountPage.ngOnInit] Done, loading=false, user=', !!this.user, 'error=', this.error);
     }
   }
 
