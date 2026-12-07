@@ -1,25 +1,21 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
-import { ApiResponse } from '../models/api-response';
 
 /**
  * User-related API: own profile.
+ *
+ * Backend response shape (from kryptic-backend UserController):
+ *   GET /users/me        -> 200 { user }
+ *   GET /users/:userId   -> 200 { user }
  */
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private readonly api = inject(ApiService);
 
-  /** Own profile (GET /users/me). */
+  /** Own profile (GET /users/me). Backend returns { user } directly. */
   async me(): Promise<any> {
     const response = await firstValueFrom(this.api.get<any>('/users/me'));
-    return extractData(response);
+    return response?.user;
   }
-}
-
-function extractData(response: ApiResponse): any {
-  if (!response.success) {
-    throw new Error(response.error || response.message || 'Request failed');
-  }
-  return response.data;
 }

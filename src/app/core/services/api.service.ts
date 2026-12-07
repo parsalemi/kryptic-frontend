@@ -2,13 +2,14 @@ import { Injectable, Inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ENVIRONMENT, Environment } from '../config/env.token';
-import { ApiResponse } from '../models/api-response';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 
 /**
- * Typed wrapper around HttpClient. All requests go through the same-origin
- * /api proxy (nginx in Docker, proxy.conf.json in dev), so no CORS.
+ * Typed wrapper around HttpClient.
+ * Returns the raw response body. The kryptic backend does NOT wrap responses
+ * in a { success, data } envelope for most endpoints, so we do not assume
+ * an ApiResponse shape here. Each service extracts the fields it needs.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -23,8 +24,8 @@ export class ApiService {
     path: string,
     body?: unknown,
     options?: Record<string, unknown>,
-  ): Observable<ApiResponse<T>> {
-    return this.http.request<ApiResponse<T>>(method, `${this.base}${path}`, {
+  ): Observable<T> {
+    return this.http.request<T>(method, `${this.base}${path}`, {
       ...options,
       body,
       responseType: 'json',
@@ -32,15 +33,15 @@ export class ApiService {
     });
   }
 
-  get<T>(path: string, options?: Record<string, unknown>): Observable<ApiResponse<T>> {
+  get<T>(path: string, options?: Record<string, unknown>): Observable<T> {
     return this.request<T>('GET', path, undefined, options);
   }
 
-  post<T>(path: string, body: unknown, options?: Record<string, unknown>): Observable<ApiResponse<T>> {
+  post<T>(path: string, body: unknown, options?: Record<string, unknown>): Observable<T> {
     return this.request<T>('POST', path, body, options);
   }
 
-  delete<T>(path: string, options?: Record<string, unknown>): Observable<ApiResponse<T>> {
+  delete<T>(path: string, options?: Record<string, unknown>): Observable<T> {
     return this.request<T>('DELETE', path, undefined, options);
   }
 }
