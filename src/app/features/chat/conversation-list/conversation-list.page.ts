@@ -176,6 +176,29 @@ export class ConversationListPage implements OnInit, OnDestroy {
       .slice(0, 2);
   }
 
+  avatarColor(name: string): string {
+    const colors = [
+      '#818cf8', '#c084fc', '#f472b6', '#fb923c', '#60a5fa', '#34d399',
+      '#fbbf24', '#a78bfa', '#22d3ee', '#f43f5e',
+    ];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return colors[Math.abs(hash) % colors.length];
+  }
+
+  formatTime(iso: string): string {
+    try {
+      return new Date(iso).toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return iso;
+    }
+  }
+
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
   }
