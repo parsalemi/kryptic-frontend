@@ -24,29 +24,25 @@ export class LoginPage {
   protected loading = false;
 
   async submit(): Promise<void> {
-    console.log('[LoginPage.submit] Form submitted');
     this.error = '';
     this.loading = true;
     try {
       if (this.form.invalid) {
-        console.log('[LoginPage.submit] Form invalid');
         this.form.markAllAsTouched();
         return;
       }
-      console.log('[LoginPage.submit] Calling auth.login');
+
       await this.auth.login({
         email: this.form.value.email!,
         password: this.form.value.password!,
       });
-      console.log('[LoginPage.submit] auth.login succeeded, navigating to /account');
-      const navResult = await this.router.navigateByUrl('/account');
-      console.log('[LoginPage.submit] Navigation result:', navResult);
+
+      // Navigate to account page. The authGuard verifies the token and allows access.
+      await this.router.navigateByUrl('/account');
     } catch (err: any) {
-      console.log('[LoginPage.submit] Error:', err?.message);
       this.error = err?.message || 'Login failed. Please try again.';
     } finally {
       this.loading = false;
-      console.log('[LoginPage.submit] Done, loading=false');
     }
   }
 }

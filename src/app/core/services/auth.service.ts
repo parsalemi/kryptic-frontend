@@ -26,7 +26,6 @@ interface AuthTokens {
 export class AuthService {
   private readonly api = inject(ApiService);
   private readonly tokenStorage = inject(TokenStorage);
-  private readonly env = inject(ENVIRONMENT);
 
   /**
    * Register a new account. Backend returns { user } only (no tokens),
@@ -45,20 +44,13 @@ export class AuthService {
    * Log in. Backend returns { user, tokens }. Store tokens and return them.
    */
   async login(dto: LoginDto): Promise<{ user: any; tokens: AuthTokens }> {
-    console.log('[AuthService.login] Sending login request', { email: dto.email });
     const response = await firstValueFrom(this.api.post<any>('/auth/login', dto));
-    console.log('[AuthService.login] Raw response', response);
-
     const user = response?.user;
     const tokens = response?.tokens;
-    console.log('[AuthService.login] Extracted', { user: !!user, tokens: !!tokens, hasAccessToken: !!tokens?.accessToken });
-
     if (!user || !tokens?.accessToken) {
       throw new Error(response?.error || response?.message || 'Login failed: invalid response');
     }
-
     this.tokenStorage.set(tokens, tokens.expiresIn * 1000);
-    console.log('[AuthService.login] Tokens stored, isAuthenticated:', this.isAuthenticated());
     return { user, tokens };
   }
 
@@ -80,8 +72,6 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     const token = this.tokenStorage.getAccessToken();
-    const result = !!token && !this.tokenStorage.isExpired(this.env.tokenExpiryBufferMs);
-    console.log('[AuthService.isAuthenticated]', result, { hasToken: !!token });
-    return result;
+    return !!token && !this.tokenStorage.isExpired();
   }
 }
