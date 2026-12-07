@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { saveKeyPair } from '../../../core/storage/indexed-db';
 
 @Component({
   selector: 'app-register',
@@ -52,7 +53,9 @@ export class RegisterPage {
       }
 
       // Generate RSA key pair client-side; only the public key goes to the server.
-      const { publicKeyPem } = await this.encryption.generateKeyPair();
+      const { publicKeyPem, privateKeyPem } = await this.encryption.generateKeyPair();
+      // Persist the private key in IndexedDB so messages stay decryptable after refresh.
+      await saveKeyPair(publicKeyPem, privateKeyPem);
 
       await this.auth.register({
         username: this.form.value.username!,

@@ -1,0 +1,182 @@
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
+import { EncryptionService } from '../../../core/services/encryption.service';
+import { MessageService } from '../../../core/services/message.service';
+import { SocketService } from '../../../core/services/socket.service';
+import { UserService } from '../../../core/services/user.service';
+import { conversationIdFor } from '../../../core/models/message';
+
+/**
+ * Conversation list page.
+ * Shows the user's conversations (seeded from unread messages and updated in
+ * real time via Socket.io) and lets them open a conversation.
+ */
+@Component({
+  selector: 'app-conversation-list',
+  standalone: true,
+  imports: [],
+  templateUrl: './conversation-list.html',
+  styleUrl: './conversation-list.scss',
+})
+export class ConversationListPage implements OnInit, OnDestroy {
+  private readonly auth = inject(AuthService);
+  private readonly userService = inject(UserService);
+  private readonly messageService = inject(MessageService);
+  private readonly socket = inject(SocketService);
+  private readonly encryption = inject(EncryptionService);
+  private readonly router = inject(Router);
+
+  private currentUserId = '';
+  private privateKeyPem = '';
+  private readonly convs = new Map<string, any>();
+  private sub?: Subscription;
+
+  protected conversations: any[] = [];
+  protected loading = true;
+
+  async ngOnInit(): Promise<void> {
+    this.socket.connect(this.auth.accessToken);
+
+    const [me, keyPair] = await Promise.all([
+      this.userService.me(),
+      this.loadKeyPair(),
+    ]);
+    this.currentUserId = me.id;
+    this.privateKeyPem = keyPair?.privateKeyPem || '';
+
+    await this.refresh();
+
+    // Real-time: a new message arrived for us.
+    this.sub = this.socket.newMessage.subscribe((event) => {
+      this.handleNewMessage(event);
+    });
+  }
+
+  private async loadKeyPair(): Promise<{ privateKeyPem: string } | null> {
+    try {
+      // Try to load existing key pair from IndexedDB
+      const { loadKeyPair } = await import(
+        '../../../core/storage/indexed-db'
+      );
+      return await loadKeyPair();
+    } catch {
+      return null;
+    }
+  }
+
+  async refresh(): Promise<void> {
+    this.loading = true;
+    try {
+      const unread = await this.messageService.getUnread();
+      for (const m of unread) {
+        await this.upsert(m);
+      }
+    } finally {
+      this.conversations = Array.from(this.convs.values()).sort(
+        (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+      );
+      this.loading = false;
+    }
+  }
+
+  /** Create or refresh a conversation entry for another user. */
+  private async upsert(message: any): Promise<void> {
+    const otherId =
+      message.sender_id === this.currentUserId
+        ? message.receiver_id
+        : message.sender_id;
+    let entry = this.convs.get(otherId);
+    if (!entry) {
+      let otherUser = null;
+      try {
+        otherUser = await this.userService.getById(otherId);
+      } catch {
+        /* profile unavailable */
+      }
+      entry = {
+        otherUserId: otherId,
+        otherUser,
+        lastPreview: '',
+        unreadCount: 0,
+        updatedAt: message.created_at,
+      };
+      this.convs.set(otherId, entry);
+    }
+    if (!message.is_read) {
+      entry.unreadCount += 1;
+    }
+    if (message.created_at > entry.updatedAt) {
+      entry.updatedAt = message.created_at;
+    }
+    entry.lastPreview = await this.preview(message);
+  }
+
+  /** Decrypt a preview of the last message (best-effort). */
+  private async preview(message: any): Promise<string> {
+    try {
+      if (!this.privateKeyPem) {
+        return 'Encrypted message';
+      }
+      const plain = await this.encryption.decryptMessage(
+        message.content,
+        message.iv,
+        message.auth_tag,
+        message.session_key,
+        this.privateKeyPem,
+      );
+      return plain.length > 40 ? plain.slice(0, 40) + '…' : plain;
+    } catch {
+      return 'Encrypted message';
+    }
+  }
+
+  private handleNewMessage(event: any): void {
+    const m = event.message;
+    const otherId =
+      m.sender_id === this.currentUserId ? m.receiver_id : m.sender_id;
+    let entry = this.convs.get(otherId);
+    if (!entry) {
+      entry = {
+        otherUserId: otherId,
+        otherUser: null,
+        lastPreview: 'New message',
+        unreadCount: 0,
+        updatedAt: m.created_at,
+      };
+      this.convs.set(otherId, entry);
+    }
+    entry.unreadCount += 1;
+    entry.updatedAt = m.created_at;
+    entry.lastPreview = 'New message';
+    this.conversations = Array.from(this.convs.values()).sort(
+      (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+    );
+  }
+
+  open(otherUserId: string): void {
+    this.router.navigate(['/conversations', otherUserId]);
+  }
+
+  conversationId(otherUserId: string): string {
+    return conversationIdFor(this.currentUserId, otherUserId);
+  }
+
+  statusClass(status: string): string {
+    return 'badge ' + status;
+  }
+
+  initials(name: string): string {
+    return name
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  }
+
+  ngOnDestroy(): void {
+    this.sub?.unsubscribe();
+  }
+}

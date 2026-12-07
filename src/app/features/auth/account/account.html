@@ -1,20 +1,65 @@
 <div class="page">
   <div class="page-header">
     <h1>My Account</h1>
-    <button class="btn btn-outline" (click)="logout()">Logout</button>
+    <div class="header-actions">
+      <button class="btn btn-outline" (click)="toggleEdit()">
+        {{ editing ? 'Cancel' : 'Edit' }}
+      </button>
+      <button class="btn btn-outline" (click)="logout()">Logout</button>
+    </div>
   </div>
 
   @if (error) {
     <div class="alert alert-error">{{ error }}</div>
-  } @else if (user) {
+  }
+
+  @if (loading && !user) {
+    <div class="empty">Loading account…</div>
+  }
+
+  @if (user && !loading) {
     <div class="account-card">
       <div class="account-field">
         <span class="label">Username</span>
-        <span class="value">{{ user.username }}</span>
+        @if (editing) {
+          <input
+            formControlName="username"
+            type="text"
+            required
+            minlength="3"
+            maxlength="50"
+            class="edit-input"
+          />
+        } @else {
+          <span class="value">{{ user.username }}</span>
+        }
       </div>
       <div class="account-field">
         <span class="label">Email</span>
-        <span class="value">{{ user.email }}</span>
+        @if (editing) {
+          <input
+            formControlName="email"
+            type="email"
+            required
+            class="edit-input"
+          />
+        } @else {
+          <span class="value">{{ user.email }}</span>
+        }
+      </div>
+      <div class="account-field">
+        <span class="label">Password</span>
+        @if (editing) {
+          <input
+            formControlName="password"
+            type="password"
+            minlength="8"
+            class="edit-input"
+            placeholder="Leave blank to keep current"
+          />
+        } @else {
+          <span class="value">••••••••</span>
+        }
       </div>
       <div class="account-field">
         <span class="label">Status</span>
@@ -26,8 +71,15 @@
         <span class="label">Public key</span>
         <span class="value key">{{ (user.public_key || user.publicKey || '').slice(0, 24) }}…</span>
       </div>
+
+      @if (editing) {
+        <div class="account-actions">
+          <button class="btn btn-primary" (click)="updateProfile()" [disabled]="saving || form.invalid">
+            {{ saving ? 'Saving…' : 'Save changes' }}
+          </button>
+          <button class="btn btn-outline" (click)="toggleEdit()">Cancel</button>
+        </div>
+      }
     </div>
-  } @else {
-    <div class="empty">Loading account…</div>
   }
 </div>
