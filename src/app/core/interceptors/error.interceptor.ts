@@ -4,11 +4,6 @@ import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { Router } from '@angular/router';
 
-/**
- * Functional HTTP interceptor that handles global error cases.
- * On 401 responses the session is considered invalid: the user is logged out
- * and redirected to the login page.
- */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -17,7 +12,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((err: HttpErrorResponse) => {
       if (err.status === 401) {
         auth.logout().catch(() => {
-          /* logout best-effort */
+          /* best-effort */
         });
         router.navigateByUrl('/login');
       }

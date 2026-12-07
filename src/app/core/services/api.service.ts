@@ -7,19 +7,14 @@ import { ApiResponse } from '../models/api-response';
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 
 /**
- * Thin, typed wrapper around HttpClient.
- * All requests go through the same-origin /api proxy (nginx in Docker,
- * proxy.conf.json in local dev), so the browser never talks to the backend
- * directly and no CORS is involved.
+ * Typed wrapper around HttpClient. All requests go through the same-origin
+ * /api proxy (nginx in Docker, proxy.conf.json in dev), so no CORS.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly base: string;
 
-  constructor(
-    private readonly http: HttpClient,
-    @Inject(ENVIRONMENT) env: Environment,
-  ) {
+  constructor(private readonly http: HttpClient, @Inject(ENVIRONMENT) env: Environment) {
     this.base = env.apiBase;
   }
 
@@ -29,8 +24,7 @@ export class ApiService {
     body?: unknown,
     options?: Record<string, unknown>,
   ): Observable<ApiResponse<T>> {
-    const url = `${this.base}${path}`;
-    return this.http.request<ApiResponse<T>>(method, url, {
+    return this.http.request<ApiResponse<T>>(method, `${this.base}${path}`, {
       ...options,
       body,
       responseType: 'json',

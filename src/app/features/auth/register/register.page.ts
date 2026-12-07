@@ -1,20 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { saveKeyPair } from '../../../core/storage/indexed-db';
 
-/**
- * Register page.
- * Generates an RSA key pair client-side (private key never leaves the
- * browser), persists it in IndexedDB, and sends the public key to the
- * backend at registration so other users can encrypt messages for us.
- */
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './register.html',
   styleUrl: './register.scss',
 })
@@ -31,13 +24,13 @@ export class RegisterPage {
       password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
     },
-    { validators: this.passwordsMatch },
+    { validators: this.passwordsMatch.bind(this) },
   );
 
   protected error = '';
   protected loading = false;
 
-  private passwordsMatch(group: any) {
+  passwordsMatch(group: any) {
     const p = group.get('password')?.value;
     const c = group.get('confirmPassword')?.value;
     return p === c ? null : { mismatch: true };
@@ -58,9 +51,8 @@ export class RegisterPage {
         return;
       }
 
-      // Generate the RSA key pair; only the public key is sent to the server.
-      const { publicKeyPem, privateKeyPem } = await this.encryption.generateKeyPair();
-      await saveKeyPair(publicKeyPem, privateKeyPem);
+      // Generate RSA key pair client-side; only the public key goes to the server.
+      const { publicKeyPem } = await this.encryption.generateKeyPair();
 
       await this.auth.register({
         username: this.form.value.username!,
@@ -69,7 +61,7 @@ export class RegisterPage {
         public_key: publicKeyPem,
       });
 
-      await this.router.navigateByUrl('/conversations');
+      await this.router.navigateByUrl('/account');
     } catch (err: any) {
       this.error = err?.message || 'Registration failed. Please try again.';
     } finally {

@@ -1,18 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
-/**
- * Login page.
- * Authenticates with email + password. Access/refresh tokens are stored by
- * AuthService; the RSA private key (if any) was already persisted at
- * registration and stays in IndexedDB.
- */
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -41,7 +35,7 @@ export class LoginPage {
         email: this.form.value.email!,
         password: this.form.value.password!,
       });
-      await this.router.navigateByUrl('/conversations');
+      await this.router.navigateByUrl('/account');
     } catch (err: any) {
       this.error = err?.message || 'Login failed. Please try again.';
     } finally {
