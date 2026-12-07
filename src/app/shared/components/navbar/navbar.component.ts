@@ -10,12 +10,8 @@ import { AuthService } from '../../../core/services/auth.service';
   styleUrl: './navbar.scss',
 })
 export class NavbarComponent {
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-
-  isAuthenticated(): boolean {
-    return this.auth.isAuthenticated();
-  }
 
   async logout(): Promise<void> {
     await this.auth.logout().catch(() => {

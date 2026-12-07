@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { TokenStorage } from '../storage/token-storage';
@@ -12,6 +12,8 @@ interface AuthTokens {
 /**
  * Authentication session management.
  * Tokens are stored via TokenStorage (memory + localStorage).
+ * Authentication state is exposed as a Signal so templates reactively
+ * re-render when login/logout changes the state.
  *
  * Backend response shapes (from kryptic-backend AuthController):
  *   POST /auth/register -> 201 { user }            (NO tokens)
@@ -24,6 +26,10 @@ interface AuthTokens {
 export class AuthService {
   private readonly api = inject(ApiService);
   private readonly tokenStorage = inject(TokenStorage);
+
+  /** Reactive authentication state. True when an access token exists. */
+  private readonly _isAuthenticated = signal<boolean>(!!this.tokenStorage.getAccessToken());
+  readonly isAuthenticated = this._isAuthenticated.asReadonly();
 
   /**
    * Register a new account. Backend returns { user } only (no tokens),
@@ -39,7 +45,7 @@ export class AuthService {
   }
 
   /**
-   * Log in. Backend returns { user, tokens }. Store tokens and return them.
+   * Log in. Backend returns { user, tokens }. Store tokens and signal auth state.
    */
   async login(dto: { email: string; password: string }): Promise<{ user: any; tokens: AuthTokens }> {
     const response = await firstValueFrom(this.api.post<any>('/auth/login', dto));
@@ -49,6 +55,7 @@ export class AuthService {
       throw new Error(response?.error || response?.message || 'Login failed: invalid response');
     }
     this.tokenStorage.set(tokens, tokens.expiresIn * 1000);
+    this._isAuthenticated.set(true);
     return { user, tokens };
   }
 
@@ -62,13 +69,10 @@ export class AuthService {
       }
     }
     this.tokenStorage.clear();
+    this._isAuthenticated.set(false);
   }
 
   get accessToken(): string {
     return this.tokenStorage.getAccessToken();
-  }
-
-  isAuthenticated(): boolean {
-    return !!this.tokenStorage.getAccessToken();
   }
 }

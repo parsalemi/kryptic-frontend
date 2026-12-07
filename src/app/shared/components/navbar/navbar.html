@@ -1,8 +1,8 @@
 <nav class="navbar">
   <div class="navbar-inner">
-    <a class="brand" [routerLink]="isAuthenticated() ? '/account' : '/login'">Kryptic</a>
+    <a class="brand" [routerLink]="auth.isAuthenticated() ? '/account' : '/login'">Kryptic</a>
     <div class="nav-links">
-      @if (isAuthenticated()) {
+      @if (auth.isAuthenticated()) {
         <a routerLink="/account" routerLinkActive="active" class="nav-link">My Account</a>
         <button class="btn btn-outline" (click)="logout()">Logout</button>
       } @else {
