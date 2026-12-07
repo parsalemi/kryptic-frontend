@@ -35,6 +35,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
   protected conversations: any[] = [];
   protected loading = true;
+  protected error = '';
 
   async ngOnInit(): Promise<void> {
     this.socket.connect(this.auth.accessToken);
@@ -68,11 +69,15 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
   async refresh(): Promise<void> {
     this.loading = true;
+    this.error = '';
     try {
       const unread = await this.messageService.getUnread();
       for (const m of unread) {
         await this.upsert(m);
       }
+    } catch (err: any) {
+      this.error = err?.message || 'Failed to load conversations.';
+      console.error('[ConversationListPage] refresh error:', err);
     } finally {
       this.conversations = Array.from(this.convs.values()).sort(
         (a, b) => b.updatedAt.localeCompare(a.updatedAt),

@@ -6,7 +6,9 @@
     </div>
   </div>
 
-  @if (loading) {
+  @if (error) {
+    <div class="alert alert-error">{{ error }}</div>
+  } @else if (loading) {
     <div class="empty">Loading conversations…</div>
   } @else if (conversations.length === 0) {
     <div class="empty">
