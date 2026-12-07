@@ -1,42 +1,37 @@
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
 /**
- * In-memory + persistent storage for JWT tokens.
- *
- * Tokens are held in memory for fast access and mirrored to localStorage so
- * they survive a page refresh. The backend does not issue HttpOnly cookies, so
- * localStorage is the practical choice. In a production app you would encrypt
- * these at rest and/or use short-lived tokens with refresh rotation.
+ * Persistent token storage (localStorage + memory mirror).
  */
 export class TokenStorage {
   private accessToken = '';
   private refreshToken = '';
-  private expiresAt = 0; // epoch ms
+  private expiresAt = 0;
 
   constructor(
     private readonly accessTokenKey: string,
     private readonly refreshTokenKey: string,
   ) {
-    this.loadFromStorage();
+    this.load();
   }
 
-  private loadFromStorage(): void {
+  private load(): void {
     if (typeof localStorage === 'undefined') {
       return;
     }
     try {
       const access = localStorage.getItem(this.accessTokenKey);
       const refresh = localStorage.getItem(this.refreshTokenKey);
-      const expiresAt = localStorage.getItem(`${this.accessTokenKey}_expires_at`);
-      if (access) {
-        this.accessToken = access;
-      }
-      if (refresh) {
-        this.refreshToken = refresh;
-      }
-      if (expiresAt) {
-        this.expiresAt = parseInt(expiresAt, 10) || 0;
-      }
+      const at = localStorage.getItem(`${this.accessTokenKey}_expires_at`);
+      if (access) this.accessToken = access;
+      if (refresh) this.refreshToken = refresh;
+      if (at) this.expiresAt = parseInt(at, 10) || 0;
     } catch {
-      // Ignore storage errors (e.g. private mode quota)
+      /* ignore storage errors */
     }
   }
 
@@ -49,15 +44,14 @@ export class TokenStorage {
       localStorage.setItem(this.refreshTokenKey, this.refreshToken);
       localStorage.setItem(`${this.accessTokenKey}_expires_at`, String(this.expiresAt));
     } catch {
-      // Ignore storage errors
+      /* ignore */
     }
   }
 
   set(tokens: AuthTokens, expiresAt?: number): void {
     this.accessToken = tokens.accessToken;
     this.refreshToken = tokens.refreshToken;
-    this.expiresAt =
-      expiresAt ?? Date.now() + tokens.expiresIn * 1000;
+    this.expiresAt = expiresAt ?? Date.now() + tokens.expiresIn * 1000;
     this.persist();
   }
 
@@ -89,13 +83,7 @@ export class TokenStorage {
       localStorage.removeItem(this.refreshTokenKey);
       localStorage.removeItem(`${this.accessTokenKey}_expires_at`);
     } catch {
-      // Ignore
+      /* ignore */
     }
   }
-}
-
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
 }

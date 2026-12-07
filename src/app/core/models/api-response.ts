@@ -1,7 +1,3 @@
-/**
- * Standard envelope used by every backend response.
- * See src/types/index.ts and the controllers in kryptic-backend.
- */
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;

@@ -4,9 +4,7 @@
 }
 
 html,
-body,
-#app-root,
-app-root {
+body {
   height: 100%;
   margin: 0;
 }
@@ -24,7 +22,7 @@ body {
     'Apple Color Emoji',
     'Segoe UI Emoji',
     'Segoe UI Symbol';
-  background: #0f172a; // slate-900
+  background: #0f172a;
   color: #f8fafc;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

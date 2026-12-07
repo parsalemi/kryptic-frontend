@@ -1,15 +1,13 @@
 import { Injectable } from '@angular/core';
-import { SendMessageDto } from '../models/message';
 
 /**
  * Client-side hybrid encryption (Web Crypto API).
  *
- * Scheme mirrors kryptic-backend:
- *   - Content: AES-256-GCM with a random per-message session key + IV.
- *   - Session key: RSA-4096 OAEP/SHA-256 wrapped with the recipient's public key.
+ * Mirrors kryptic-backend:
+ *   - Content: AES-256-GCM with random per-message session key + IV.
+ *   - Session key: RSA-4096 OAEP/SHA-256 wrapped with recipient's public key.
  *
- * The RSA private key never leaves the browser. It is generated at registration
- * and persisted in IndexedDB so messages stay decryptable after a refresh.
+ * The RSA private key never leaves the browser.
  */
 @Injectable({ providedIn: 'root' })
 export class EncryptionService {
@@ -19,7 +17,6 @@ export class EncryptionService {
   private readonly AES_ALG: 'AES-GCM' = 'AES-GCM';
   private readonly AES_KEY_SIZE = 256;
 
-  /** Generate a new RSA key pair and return PEM-encoded keys. */
   async generateKeyPair(): Promise<{ publicKeyPem: string; privateKeyPem: string }> {
     const keyPair = await crypto.subtle.generateKey(
       {
@@ -36,25 +33,23 @@ export class EncryptionService {
     return { publicKeyPem, privateKeyPem };
   }
 
-  /** Import a PEM public key (SPKI) as a CryptoKey usable for encryption. */
   async importPublicKey(pem: string): Promise<CryptoKey> {
     const spki = this.pemToArrayBuffer(pem, 'PUBLIC KEY');
     return crypto.subtle.importKey(
       'spki',
       spki,
-      { name: this.RSA_ALG, hash: this.RSA_HASH },
+      { name: this.RSA_ALG, hash: this.RSA_HASH } as RsaOaepParams,
       true,
       ['encrypt'],
     );
   }
 
-  /** Import a PEM private key (PKCS#8) as a CryptoKey usable for decryption. */
   async importPrivateKey(pem: string): Promise<CryptoKey> {
     const pkcs8 = this.pemToArrayBuffer(pem, 'PRIVATE KEY');
     return crypto.subtle.importKey(
       'pkcs8',
       pkcs8,
-      { name: this.RSA_ALG, hash: this.RSA_HASH },
+      { name: this.RSA_ALG, hash: this.RSA_HASH } as RsaOaepParams,
       true,
       ['decrypt'],
     );
@@ -70,36 +65,16 @@ export class EncryptionService {
     return this.arrayBufferToPem(buffer, 'PRIVATE KEY');
   }
 
-  /**
-   * Encrypt a plaintext message for a recipient.
-   * Returns the wire payload: AES ciphertext, IV, auth tag, and RSA-wrapped session key.
-   * (receiverId is added by the caller.)
-   */
   async encryptMessage(
     plaintext: string,
     recipientPublicKeyPem: string,
-  ): Promise<Omit<SendMessageDto, 'receiverId'>> {
+  ): Promise<{ content: string; sessionKey: string; iv: string; authTag: string }> {
     const sessionKey = await this.generateSessionKey();
-    const { iv, cipherText, authTag } = await this.encryptContent(
-      plaintext,
-      sessionKey,
-    );
-    const sessionKeyWrapped = await this.wrapSessionKey(
-      sessionKey,
-      recipientPublicKeyPem,
-    );
-    return {
-      content: cipherText,
-      sessionKey: sessionKeyWrapped,
-      iv,
-      authTag,
-    };
+    const { iv, cipherText, authTag } = await this.encryptContent(plaintext, sessionKey);
+    const sessionKeyWrapped = await this.wrapSessionKey(sessionKey, recipientPublicKeyPem);
+    return { content: cipherText, sessionKey: sessionKeyWrapped, iv, authTag };
   }
 
-  /**
-   * Decrypt an incoming message: unwrap the session key with our private key,
-   * then decrypt the AES-GCM content.
-   */
   async decryptMessage(
     cipherText: string,
     iv: string,
@@ -107,19 +82,14 @@ export class EncryptionService {
     wrappedSessionKey: string,
     privateKeyPem: string,
   ): Promise<string> {
-    const sessionKey = await this.unwrapSessionKey(
-      wrappedSessionKey,
-      privateKeyPem,
-    );
+    const sessionKey = await this.unwrapSessionKey(wrappedSessionKey, privateKeyPem);
     return this.decryptContent(cipherText, iv, authTag, sessionKey);
   }
 
-  /** 32 random bytes (AES-256 session key). */
   async generateSessionKey(): Promise<Uint8Array> {
     return crypto.getRandomValues(new Uint8Array(32));
   }
 
-  /** AES-256-GCM encrypt. Web Crypto returns ciphertext || authTag (last 16 bytes). */
   private async encryptContent(
     plaintext: string,
     sessionKey: Uint8Array,
@@ -133,11 +103,7 @@ export class EncryptionService {
       ['encrypt'],
     );
     const encoded = new TextEncoder().encode(plaintext);
-    const encrypted = await crypto.subtle.encrypt(
-      { name: this.AES_ALG, iv },
-      aesKey,
-      encoded,
-    );
+    const encrypted = await crypto.subtle.encrypt({ name: this.AES_ALG, iv }, aesKey, encoded);
     const combined = new Uint8Array(encrypted);
     const cipherText = combined.slice(0, combined.byteLength - 16);
     const authTag = combined.slice(combined.byteLength - 16);
@@ -148,7 +114,6 @@ export class EncryptionService {
     };
   }
 
-  /** AES-256-GCM decrypt (ciphertext + authTag concatenated, as Web Crypto produces). */
   private async decryptContent(
     cipherText: string,
     iv: string,
@@ -174,7 +139,6 @@ export class EncryptionService {
     return new TextDecoder().decode(decrypted);
   }
 
-  /** RSA-wrap a session key with the recipient's public key (OAEP/SHA-256). */
   private async wrapSessionKey(
     sessionKey: Uint8Array,
     publicKeyPem: string,
@@ -188,7 +152,6 @@ export class EncryptionService {
     return this.arrayBufferToBase64(new Uint8Array(encrypted));
   }
 
-  /** RSA-unwrap a session key with our private key. */
   private async unwrapSessionKey(
     wrappedSessionKey: string,
     privateKeyPem: string,

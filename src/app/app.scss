@@ -1,10 +1,11 @@
 :host {
   display: block;
   min-height: 100dvh;
+  background: #0f172a;
+  color: #f8fafc;
 }
 
 .app-body {
-  padding: 1.5rem 1rem;
-  max-width: 1100px;
-  margin: 0 auto;
+  min-height: calc(100dvh - 64px);
+  padding: 0;
 }
