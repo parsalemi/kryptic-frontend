@@ -5,8 +5,10 @@ import { UserService } from '../../../core/services/user.service';
 
 /**
  * Account page — shows the authenticated user's profile.
- * Loaded after login. Fetches the user profile from GET /api/users/me
- * using the stored access token.
+ *
+ * Loaded after login. Shows the user profile cached in AuthService (set during
+ * login) so the page renders instantly without waiting for a second API call.
+ * Falls back to GET /api/users/me if the cached profile is missing.
  */
 @Component({
   selector: 'app-account',
@@ -26,9 +28,14 @@ export class AccountPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const user = await this.userService.me();
+      // First, try the cached user from AuthService (set during login).
+      let user = this.auth.user();
       if (!user) {
-        throw new Error('No user data returned from server');
+        // Fallback: fetch from backend if not cached.
+        user = await this.userService.me();
+      }
+      if (!user) {
+        throw new Error('No user data available. Please log in again.');
       }
       this.user = user;
     } catch (err: any) {

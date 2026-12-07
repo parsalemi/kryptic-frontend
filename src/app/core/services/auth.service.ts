@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { TokenStorage } from '../storage/token-storage';
@@ -11,9 +11,9 @@ interface AuthTokens {
 
 /**
  * Authentication session management.
- * Tokens are stored via TokenStorage (memory + localStorage).
- * Authentication state is exposed as a Signal so templates reactively
- * re-render when login/logout changes the state.
+ * Tokens and user profile are stored via TokenStorage (memory + localStorage).
+ * Authentication state and user profile are exposed as Signals so templates
+ * reactively re-render when login/logout changes the state.
  *
  * Backend response shapes (from kryptic-backend AuthController):
  *   POST /auth/register -> 201 { user }            (NO tokens)
@@ -31,6 +31,10 @@ export class AuthService {
   private readonly _isAuthenticated = signal<boolean>(!!this.tokenStorage.getAccessToken());
   readonly isAuthenticated = this._isAuthenticated.asReadonly();
 
+  /** Reactive user profile. Populated during login, cleared during logout. */
+  private readonly _user = signal<any>(null);
+  readonly user = this._user.asReadonly();
+
   /**
    * Register a new account. Backend returns { user } only (no tokens),
    * so we redirect to /login after a successful registration.
@@ -45,7 +49,8 @@ export class AuthService {
   }
 
   /**
-   * Log in. Backend returns { user, tokens }. Store tokens and signal auth state.
+   * Log in. Backend returns { user, tokens }. Store tokens, cache user profile,
+   * and signal auth state.
    */
   async login(dto: { email: string; password: string }): Promise<{ user: any; tokens: AuthTokens }> {
     const response = await firstValueFrom(this.api.post<any>('/auth/login', dto));
@@ -55,6 +60,7 @@ export class AuthService {
       throw new Error(response?.error || response?.message || 'Login failed: invalid response');
     }
     this.tokenStorage.set(tokens, tokens.expiresIn * 1000);
+    this._user.set(user);
     this._isAuthenticated.set(true);
     return { user, tokens };
   }
@@ -69,6 +75,7 @@ export class AuthService {
       }
     }
     this.tokenStorage.clear();
+    this._user.set(null);
     this._isAuthenticated.set(false);
   }
 
