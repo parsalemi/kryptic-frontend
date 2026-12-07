@@ -61,7 +61,8 @@ export class RegisterPage {
         public_key: publicKeyPem,
       });
 
-      await this.router.navigateByUrl('/account');
+      // Backend returns { user } only (no tokens), so redirect to login
+      await this.router.navigateByUrl('/login');
     } catch (err: any) {
       this.error = err?.message || 'Registration failed. Please try again.';
     } finally {

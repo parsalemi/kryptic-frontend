@@ -15,12 +15,12 @@ interface AuthTokens {
  * Authentication session management.
  * Tokens are stored via TokenStorage (memory + localStorage).
  *
- * Backend response shape (from kryptic-backend AuthController):
- *   POST /auth/register  -> 201 { user, tokens }
- *   POST /auth/login     -> 200 { user, tokens }
- *   POST /auth/refresh   -> 200 { accessToken }
- *   POST /auth/logout    -> 204 (no body)
- *   GET  /auth/me        -> 200 { user }
+ * Backend response shapes (from kryptic-backend AuthController):
+ *   POST /auth/register -> 201 { user }            (NO tokens)
+ *   POST /auth/login    -> 200 { user, tokens }
+ *   POST /auth/refresh  -> 200 { accessToken }
+ *   POST /auth/logout   -> 204 (no body)
+ *   GET  /auth/me       -> 200 { user }
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -28,22 +28,27 @@ export class AuthService {
   private readonly tokenStorage = inject(TokenStorage);
   private readonly env = inject(ENVIRONMENT);
 
-  async register(dto: RegisterDto): Promise<{ user: any; tokens: AuthTokens }> {
+  /**
+   * Register a new account. Backend returns { user } only (no tokens),
+   * so we redirect to /login after a successful registration.
+   */
+  async register(dto: RegisterDto): Promise<{ user: any }> {
     const response = await firstValueFrom(this.api.post<any>('/auth/register', dto));
     const user = response?.user;
-    const tokens = response?.tokens;
-    if (!tokens?.accessToken) {
+    if (!user) {
       throw new Error(response?.error || response?.message || 'Registration failed');
     }
-    this.tokenStorage.set(tokens, tokens.expiresIn * 1000);
-    return { user, tokens };
+    return { user };
   }
 
+  /**
+   * Log in. Backend returns { user, tokens }. Store tokens and return them.
+   */
   async login(dto: LoginDto): Promise<{ user: any; tokens: AuthTokens }> {
     const response = await firstValueFrom(this.api.post<any>('/auth/login', dto));
     const user = response?.user;
     const tokens = response?.tokens;
-    if (!tokens?.accessToken) {
+    if (!user || !tokens?.accessToken) {
       throw new Error(response?.error || response?.message || 'Login failed');
     }
     this.tokenStorage.set(tokens, tokens.expiresIn * 1000);
