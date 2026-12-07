@@ -1,3 +1,6 @@
+import { Injectable, inject } from '@angular/core';
+import { ENVIRONMENT, Environment } from '../config/env.token';
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
@@ -6,16 +9,18 @@ export interface AuthTokens {
 
 /**
  * Persistent token storage (localStorage + memory mirror).
+ *
+ * Key names come from the environment config so there are no plain-string
+ * constructor parameters that Angular's DI cannot resolve.
  */
+@Injectable({ providedIn: 'root' })
 export class TokenStorage {
+  private readonly env = inject(ENVIRONMENT);
   private accessToken = '';
   private refreshToken = '';
   private expiresAt = 0;
 
-  constructor(
-    private readonly accessTokenKey: string,
-    private readonly refreshTokenKey: string,
-  ) {
+  constructor() {
     this.load();
   }
 
@@ -24,9 +29,9 @@ export class TokenStorage {
       return;
     }
     try {
-      const access = localStorage.getItem(this.accessTokenKey);
-      const refresh = localStorage.getItem(this.refreshTokenKey);
-      const at = localStorage.getItem(`${this.accessTokenKey}_expires_at`);
+      const access = localStorage.getItem(this.env.accessTokenKey);
+      const refresh = localStorage.getItem(this.env.refreshTokenKey);
+      const at = localStorage.getItem(`${this.env.accessTokenKey}_expires_at`);
       if (access) this.accessToken = access;
       if (refresh) this.refreshToken = refresh;
       if (at) this.expiresAt = parseInt(at, 10) || 0;
@@ -40,9 +45,12 @@ export class TokenStorage {
       return;
     }
     try {
-      localStorage.setItem(this.accessTokenKey, this.accessToken);
-      localStorage.setItem(this.refreshTokenKey, this.refreshToken);
-      localStorage.setItem(`${this.accessTokenKey}_expires_at`, String(this.expiresAt));
+      localStorage.setItem(this.env.accessTokenKey, this.accessToken);
+      localStorage.setItem(this.env.refreshTokenKey, this.refreshToken);
+      localStorage.setItem(
+        `${this.env.accessTokenKey}_expires_at`,
+        String(this.expiresAt),
+      );
     } catch {
       /* ignore */
     }
@@ -79,9 +87,9 @@ export class TokenStorage {
       return;
     }
     try {
-      localStorage.removeItem(this.accessTokenKey);
-      localStorage.removeItem(this.refreshTokenKey);
-      localStorage.removeItem(`${this.accessTokenKey}_expires_at`);
+      localStorage.removeItem(this.env.accessTokenKey);
+      localStorage.removeItem(this.env.refreshTokenKey);
+      localStorage.removeItem(`${this.env.accessTokenKey}_expires_at`);
     } catch {
       /* ignore */
     }
