@@ -1,0 +1,42 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Conversations</h1>
+    <div class="header-actions">
+      <a routerLink="/users/search" class="btn btn-outline">Find users</a>
+    </div>
+  </div>
+
+  @if (loading) {
+    <div class="empty">Loading conversations…</div>
+  } @else if (conversations.length === 0) {
+    <div class="empty">
+      No conversations yet.
+      <a routerLink="/users/search">Find a user</a> to start one.
+    </div>
+  } @else {
+    <ul class="conversation-list">
+      @for (conv of conversations; track conv.otherUserId) {
+        <li class="conversation-item" (click)="open(conv.otherUserId)">
+          <div class="avatar" [style.backgroundColor]="avatarColor(conv.otherUser?.username || conv.otherUserId)">
+            {{ initials(conv.otherUser?.username || conv.otherUserId) }}
+          </div>
+          <div class="body">
+            <div class="header">
+              <span class="name">{{ conv.otherUser?.username || conv.otherUserId }}</span>
+              <span class="time">{{ formatTime(conv.updatedAt) }}</span>
+            </div>
+            <div class="meta">
+              <span class="badge" [class]="statusClass(conv.otherUser?.status || 'offline')">{{
+                conv.otherUser?.status || 'offline'
+              }}</span>
+              @if (conv.unreadCount > 0) {
+                <span class="unread">{{ conv.unreadCount }}</span>
+              }
+            </div>
+            <div class="preview">{{ conv.lastPreview }}</div>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</div>

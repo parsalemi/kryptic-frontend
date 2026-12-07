@@ -82,4 +82,14 @@ export class AuthService {
   get accessToken(): string {
     return this.tokenStorage.getAccessToken();
   }
+
+  /** Fetch own profile (GET /auth/me). Backend returns { user }. */
+  async me(): Promise<any> {
+    const response = await firstValueFrom(this.api.get<any>('/auth/me'));
+    const user = response?.user;
+    if (user) {
+      this._user.set(user);
+    }
+    return user;
+  }
 }

@@ -18,9 +18,33 @@ export const routes: Routes = [
   },
   {
     path: 'account',
-    // canActivate: [authGuard],
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/auth/account/account.page').then((m) => m.AccountPage),
+  },
+  {
+    path: 'conversations',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/chat/conversation-list/conversation-list.page').then(
+        (m) => m.ConversationListPage,
+      ),
+  },
+  {
+    path: 'conversations/:userId',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/chat/conversation-view/conversation-view.page').then(
+        (m) => m.ConversationViewPage,
+      ),
+  },
+  {
+    path: 'users/search',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/users/user-search/user-search.page').then(
+        (m) => m.UserSearchPage,
+      ),
   },
   { path: '**', redirectTo: '/login' },
 ];

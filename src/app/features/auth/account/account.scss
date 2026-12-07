@@ -20,6 +20,11 @@
   font-size: 1.75rem;
 }
 
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .empty {
   color: #94a3b8;
   font-style: italic;
@@ -66,14 +71,42 @@
   max-width: 60%;
 }
 
+.edit-input {
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 0.5rem;
+  color: #f8fafc;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.95rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-input:focus {
+  outline: none;
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+}
+
+.account-actions {
+  margin-top: 1.25rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
 .btn {
   border: none;
   border-radius: 0.5rem;
-  padding: 0.5rem 0.95rem;
+  padding: 0.6rem 1rem;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
   transition: filter 0.2s;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-outline {
@@ -81,10 +114,17 @@
   border: 1px solid #475569;
   color: #cbd5e1;
 }
-
 .btn-outline:hover {
   border-color: #818cf8;
   color: #818cf8;
+}
+
+.btn-primary {
+  background: linear-gradient(to right, #818cf8, #c084fc);
+  color: #fff;
+}
+.btn-primary:not(:disabled):hover {
+  filter: brightness(1.1);
 }
 
 .alert {
