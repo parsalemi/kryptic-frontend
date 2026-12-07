@@ -69,7 +69,6 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    const token = this.tokenStorage.getAccessToken();
-    return !!token && !this.tokenStorage.isExpired();
+    return !!this.tokenStorage.getAccessToken();
   }
 }

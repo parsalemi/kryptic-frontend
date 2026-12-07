@@ -6,13 +6,7 @@
 
   @if (error) {
     <div class="alert alert-error">{{ error }}</div>
-  }
-
-  @if (loading && !user) {
-    <div class="empty">Loading account…</div>
-  }
-
-  @if (user && !loading) {
+  } @else if (user) {
     <div class="account-card">
       <div class="account-field">
         <span class="label">Username</span>
@@ -33,9 +27,7 @@
         <span class="value key">{{ (user.public_key || user.publicKey || '').slice(0, 24) }}…</span>
       </div>
     </div>
-  }
-
-  @if (!user && !loading && !error) {
-    <div class="empty">No account data available. Please log in again.</div>
+  } @else {
+    <div class="empty">Loading account…</div>
   }
 </div>
