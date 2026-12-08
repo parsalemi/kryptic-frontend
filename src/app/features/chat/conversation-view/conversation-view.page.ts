@@ -84,7 +84,8 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.loading.set(true);
     this.error.set('');
 
-    this.socket.connect(this.auth.accessToken);
+    // Wait for socket to be connected before proceeding
+    await this.socket.connect(this.auth.accessToken);
 
     const [me, keyPair] = await Promise.all([
       this.userService.me(),

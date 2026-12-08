@@ -37,37 +37,51 @@ export class SocketService {
   private readonly _isConnected: WritableSignal<boolean> = signal<boolean>(false);
   readonly isConnected = this._isConnected.asReadonly();
 
-  /** Connect with a Bearer access token. Idempotent. */
-  connect(accessToken: string): void {
+  /** Connect with a Bearer access token. Returns a promise that resolves when connected. */
+  connect(accessToken: string): Promise<void> {
+    // Already connected — resolve immediately
     if (this.socket?.connected) {
-      return;
-    }
-    this.socket = io(this.env.socketPath, {
-      auth: { token: accessToken },
-      transports: ['websocket', 'polling'],
-    });
-
-    this.socket.on('connect', () => {
       this._isConnected.set(true);
-      this.connected$.next(true);
-    });
-    this.socket.on('disconnect', () => {
-      this._isConnected.set(false);
-      this.connected$.next(false);
-    });
+      return Promise.resolve();
+    }
 
-    this.socket.on('message_received', (payload: any) =>
-      this.messageReceived$.next(this.toMessageEvent(payload)),
-    );
-    this.socket.on('new_message', (payload: any) =>
-      this.newMessage$.next(this.toMessageEvent(payload)),
-    );
-    this.socket.on('typing_start', (data: SocketTypingEvent) =>
-      this.typingStart$.next(data),
-    );
-    this.socket.on('typing_stop', (data: SocketTypingEvent) =>
-      this.typingStop$.next(data),
-    );
+    return new Promise((resolve, reject) => {
+      this.socket = io(this.env.socketPath, {
+        auth: { token: accessToken },
+        transports: ['websocket', 'polling'],
+        timeout: 10000,
+      });
+
+      this.socket.on('connect', () => {
+        this._isConnected.set(true);
+        this.connected$.next(true);
+        resolve();
+      });
+
+      this.socket.on('connect_error', (err: any) => {
+        this._isConnected.set(false);
+        this.connected$.next(false);
+        reject(new Error(err?.message || 'Socket connection failed'));
+      });
+
+      this.socket.on('disconnect', () => {
+        this._isConnected.set(false);
+        this.connected$.next(false);
+      });
+
+      this.socket.on('message_received', (payload: any) =>
+        this.messageReceived$.next(this.toMessageEvent(payload)),
+      );
+      this.socket.on('new_message', (payload: any) =>
+        this.newMessage$.next(this.toMessageEvent(payload)),
+      );
+      this.socket.on('typing_start', (data: SocketTypingEvent) =>
+        this.typingStart$.next(data),
+      );
+      this.socket.on('typing_stop', (data: SocketTypingEvent) =>
+        this.typingStop$.next(data),
+      );
+    });
   }
 
   disconnect(): void {
