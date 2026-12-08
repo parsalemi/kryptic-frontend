@@ -50,6 +50,9 @@ export class SocketService {
         auth: { token: accessToken },
         transports: ['websocket', 'polling'],
         timeout: 10000,
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
       });
 
       this.socket.on('connect', () => {
