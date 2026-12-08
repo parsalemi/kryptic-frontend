@@ -5,21 +5,25 @@
  * decrypted after a page refresh. The private key never leaves the browser;
  * only the public key is sent to the backend at registration.
  *
- * Store: keychain
- *   key:   'rsa-key-pair'
- *   value: { publicKeyPem: string, privateKeyPem: string }
+ * Store: keychain (keyPath: id)
+ *   id: userId            -> { id, publicKeyPem, privateKeyPem }
+ *   id: 'rsa-key-pair'    -> legacy single-user record (migrated on read)
+ *
+ * Keying by user id matters: two accounts used in the same browser must not
+ * overwrite each other's private key.
  */
 const DB_NAME = 'kryptic';
 const STORE_NAME = 'keychain';
-const KEY_ID = 'rsa-key-pair';
+const LEGACY_KEY_ID = 'rsa-key-pair';
 
-let dbPromise: Promise<IDBDatabase> | null = null;
+export interface StoredKeyPair {
+  id: string;
+  publicKeyPem: string;
+  privateKeyPem: string;
+}
 
 function openDb(): Promise<IDBDatabase> {
-  if (dbPromise) {
-    return dbPromise;
-  }
-  dbPromise = new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB is not available in this environment'));
       return;
@@ -34,57 +38,94 @@ function openDb(): Promise<IDBDatabase> {
       }
     };
   });
-  return dbPromise;
 }
 
-/** Persist the RSA key pair. Returns a promise that resolves once written. */
+function readRecord(
+  database: IDBDatabase,
+  id: string,
+): Promise<StoredKeyPair | null> {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(STORE_NAME, 'readonly');
+    const request = tx.objectStore(STORE_NAME).get(id);
+    request.onsuccess = () => resolve((request.result as StoredKeyPair) ?? null);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function putRecord(database: IDBDatabase, record: StoredKeyPair): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Persist a user's RSA key pair. */
 export async function saveKeyPair(
+  userId: string,
   publicKeyPem: string,
   privateKeyPem: string,
 ): Promise<void> {
   const database = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = database.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const request = store.put({ id: KEY_ID, publicKeyPem, privateKeyPem });
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-    tx.oncomplete = () => database.close();
-  });
+  try {
+    await putRecord(database, { id: userId, publicKeyPem, privateKeyPem });
+  } finally {
+    database.close();
+  }
 }
 
-/** Load the stored RSA key pair, or null if none exists. */
-export async function loadKeyPair(): Promise<
-  { publicKeyPem: string; privateKeyPem: string } | null
-> {
+/**
+ * Load a user's RSA key pair, or null if none exists.
+ *
+ * If only the legacy single-user record exists and it matches the user's
+ * public key, it is migrated to a per-user record automatically.
+ */
+export async function loadKeyPair(
+  userId: string,
+  expectedPublicKeyPem?: string,
+): Promise<StoredKeyPair | null> {
   if (typeof indexedDB === 'undefined') {
     return null;
   }
+
   const database = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = database.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const request = store.get(KEY_ID);
-    request.onsuccess = () => {
-      resolve(request.result ?? null);
-      database.close();
-    };
-    request.onerror = () => {
-      reject(request.error);
-      database.close();
-    };
-  });
+  try {
+    const record = await readRecord(database, userId);
+    if (record) {
+      return record;
+    }
+
+    const legacy = await readRecord(database, LEGACY_KEY_ID);
+    if (!legacy) {
+      return null;
+    }
+    if (expectedPublicKeyPem && legacy.publicKeyPem !== expectedPublicKeyPem) {
+      return null;
+    }
+
+    await putRecord(database, {
+      id: userId,
+      publicKeyPem: legacy.publicKeyPem,
+      privateKeyPem: legacy.privateKeyPem,
+    });
+    return legacy;
+  } finally {
+    database.close();
+  }
 }
 
-/** Remove the stored key pair (logout). */
-export async function clearKeyPair(): Promise<void> {
+/** Remove a user's stored key pair. */
+export async function clearKeyPair(userId: string): Promise<void> {
   const database = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = database.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const request = store.delete(KEY_ID);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-    tx.oncomplete = () => database.close();
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = database.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(userId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    database.close();
+  }
 }

@@ -1,12 +1,27 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
-import { TokenStorage } from '../storage/token-storage';
+import { AuthTokens, TokenStorage } from '../storage/token-storage';
+import { LoginDto, mapUserDto, RegisterDto, User, UserDtoData } from '../models/user';
 
-interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
+interface LoginResponse {
+  user?: UserDtoData;
+  tokens?: AuthTokens;
+  message?: string;
+}
+
+interface RegisterResponse {
+  user?: UserDtoData;
+  message?: string;
+}
+
+interface ErrorResponse {
+  message?: string;
+  error?: string;
+}
+
+function errorMessage(response: ErrorResponse | null | undefined, fallback: string): string {
+  return response?.message || response?.error || fallback;
 }
 
 /**
@@ -32,37 +47,39 @@ export class AuthService {
   readonly isAuthenticated = this._isAuthenticated.asReadonly();
 
   /** Reactive user profile. Populated during login, cleared during logout. */
-  private readonly _user = signal<any>(null);
-  readonly user = this._user.asReadonly();
+  private readonly _user = signal<User | null>(null);
+  readonly user: Signal<User | null> = this._user.asReadonly();
 
   /**
    * Register a new account. Backend returns { user } only (no tokens),
    * so we redirect to /login after a successful registration.
    */
-  async register(dto: { username: string; email: string; password: string; public_key: string }): Promise<{ user: any }> {
-    const response = await firstValueFrom(this.api.post<any>('/auth/register', dto));
-    const user = response?.user;
-    if (!user) {
-      throw new Error(response?.error || response?.message || 'Registration failed');
+  async register(dto: RegisterDto): Promise<User> {
+    const response = await firstValueFrom(
+      this.api.post<RegisterResponse>('/auth/register', dto),
+    );
+    if (!response?.user) {
+      throw new Error(errorMessage(response, 'Registration failed'));
     }
-    return { user };
+    return mapUserDto({ user: response.user });
   }
 
   /**
-   * Log in. Backend returns { user, tokens }. Store tokens, cache user profile,
-   * and signal auth state.
+   * Log in. Backend returns { user, tokens }. Store tokens, cache the user
+   * profile, and signal auth state.
    */
-  async login(dto: { email: string; password: string }): Promise<{ user: any; tokens: AuthTokens }> {
-    const response = await firstValueFrom(this.api.post<any>('/auth/login', dto));
-    const user = response?.user;
-    const tokens = response?.tokens;
-    if (!user || !tokens?.accessToken) {
-      throw new Error(response?.error || response?.message || 'Login failed: invalid response');
+  async login(dto: LoginDto): Promise<{ user: User; tokens: AuthTokens }> {
+    const response = await firstValueFrom(
+      this.api.post<LoginResponse>('/auth/login', dto),
+    );
+    if (!response?.user || !response.tokens?.accessToken) {
+      throw new Error(errorMessage(response, 'Login failed: invalid response'));
     }
-    this.tokenStorage.set(tokens, tokens.expiresIn * 1000);
+    const user = mapUserDto({ user: response.user });
+    this.tokenStorage.set(response.tokens, response.tokens.expiresIn * 1000);
     this._user.set(user);
     this._isAuthenticated.set(true);
-    return { user, tokens };
+    return { user, tokens: response.tokens };
   }
 
   async logout(): Promise<void> {
@@ -84,12 +101,18 @@ export class AuthService {
   }
 
   /** Fetch own profile (GET /auth/me). Backend returns { user }. */
-  async me(): Promise<any> {
-    const response = await firstValueFrom(this.api.get<any>('/auth/me'));
-    const user = response?.user;
-    if (user) {
-      this._user.set(user);
+  async me(): Promise<User | null> {
+    const response = await firstValueFrom(this.api.get<{ user: UserDtoData }>('/auth/me'));
+    if (!response?.user) {
+      return null;
     }
+    const user = mapUserDto({ user: response.user });
+    this._user.set(user);
     return user;
+  }
+
+  /** Cache a freshly fetched profile (used after profile updates). */
+  setUser(user: User): void {
+    this._user.set(user);
   }
 }

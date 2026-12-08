@@ -1,4 +1,11 @@
-import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { Router, NavigationEnd, RouterLink } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
@@ -6,18 +13,21 @@ import { EncryptionService } from '../../../core/services/encryption.service';
 import { MessageService } from '../../../core/services/message.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
-import { conversationIdFor } from '../../../core/models/message';
+import {
+  ConversationEntry,
+  MessageDto,
+  SocketMessageEvent,
+} from '../../../core/models/message';
+import { PublicUser } from '../../../core/models/user';
+import { loadKeyPair } from '../../../core/storage/indexed-db';
 
 /**
  * Conversation list page.
- * Shows the user's conversations (seeded from unread messages and updated in
- * real time via Socket.io) and lets them open a conversation.
+ *
+ * Shows the latest message per conversation (GET /messages/conversations),
+ * unread counts (GET /messages/unread), and updates in real time via Socket.io.
  *
  * All state is exposed as Angular Signals for reactive rendering.
- *
- * Subscribes to router NavigationEnd events so the page always refreshes when
- * navigated to (Angular's default route reuse strategy would otherwise skip
- * ngOnInit on repeat visits).
  */
 @Component({
   selector: 'app-conversation-list',
@@ -36,170 +46,206 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
   private currentUserId = '';
   private privateKeyPem = '';
-  private readonly convs = new Map<string, any>();
-  private readonly routerSub = new Subscription();
-  private socketSub?: Subscription;
+  private readonly profiles = new Map<string, PublicUser | null>();
+  private readonly seenMessageIds = new Set<string>();
+  private readonly subscriptions = new Subscription();
 
-  /** Reactive conversations list. */
-  protected readonly conversations: WritableSignal<any[]> = signal<any[]>([]);
+  /** Reactive conversations list, newest first. */
+  protected readonly conversations: WritableSignal<ConversationEntry[]> = signal<ConversationEntry[]>([]);
   /** Reactive loading state. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(false);
   /** Reactive error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
+  /** Live socket connection state. */
+  protected readonly connected = this.socket.connected;
 
   async ngOnInit(): Promise<void> {
-    // Always refresh when this route is activated (handles route reuse).
-    this.routerSub.add(
+    this.subscriptions.add(
       this.router.events
-        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
         .subscribe((event) => {
           if (event.urlAfterRedirects === '/conversations') {
-            this.refresh();
+            void this.refresh();
           }
         }),
     );
 
-    this.socket.connect(this.auth.accessToken);
+    const connectPromise = this.socket.connect(this.auth.accessToken);
 
-    const [me, keyPair] = await Promise.all([
-      this.userService.me(),
-      this.loadKeyPair(),
-    ]);
+    const me = await this.userService.me();
+    if (!me) {
+      this.error.set('Could not load your profile. Please log in again.');
+      this.loading.set(false);
+      return;
+    }
     this.currentUserId = me.id;
-    this.privateKeyPem = keyPair?.privateKeyPem || '';
 
+    const keyPair = await loadKeyPair(me.id, me.publicKey || undefined);
+    this.privateKeyPem = keyPair?.privateKeyPem ?? '';
+
+    await connectPromise;
     await this.refresh();
 
-    // Real-time: a new message arrived for us.
-    this.socketSub = this.socket.newMessage.subscribe((event) => {
-      this.handleNewMessage(event);
-    });
-  }
-
-  private async loadKeyPair(): Promise<{ privateKeyPem: string } | null> {
-    try {
-      const { loadKeyPair } = await import(
-        '../../../core/storage/indexed-db'
-      );
-      return await loadKeyPair();
-    } catch {
-      return null;
-    }
+    this.subscriptions.add(
+      this.socket.messageReceived.subscribe((event) => this.handleIncoming(event)),
+    );
+    this.subscriptions.add(
+      this.socket.newMessage.subscribe((event) => this.handleIncoming(event)),
+    );
+    this.subscriptions.add(
+      this.socket.presenceUpdate.subscribe((event) => this.handlePresence(event.userId, event.status)),
+    );
   }
 
   async refresh(): Promise<void> {
+    if (!this.currentUserId) {
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
     try {
-      const unread = await this.messageService.getUnread();
-      for (const m of unread) {
-        await this.upsert(m);
+      const [latestMessages, unreadMessages] = await Promise.all([
+        this.messageService.getConversations(),
+        this.messageService.getUnread(),
+      ]);
+
+      const entries = new Map<string, ConversationEntry>();
+
+      for (const dto of latestMessages) {
+        const otherId = this.otherIdOf(dto);
+        if (!otherId) {
+          continue;
+        }
+        const otherUser = await this.loadProfile(otherId);
+        entries.set(otherId, {
+          otherUserId: otherId,
+          otherUser,
+          lastPreview: await this.preview(dto),
+          unreadCount: 0,
+          updatedAt: dto.created_at,
+        });
       }
-    } catch (err: any) {
-      this.error.set(err?.message || 'Failed to load conversations.');
-      console.error('[ConversationListPage] refresh error:', err);
+
+      for (const dto of unreadMessages) {
+        if (dto.sender_id === this.currentUserId) {
+          continue;
+        }
+        const entry = entries.get(dto.sender_id);
+        if (entry) {
+          entry.unreadCount += 1;
+        } else {
+          entries.set(dto.sender_id, {
+            otherUserId: dto.sender_id,
+            otherUser: await this.loadProfile(dto.sender_id),
+            lastPreview: await this.preview(dto),
+            unreadCount: 1,
+            updatedAt: dto.created_at,
+          });
+        }
+      }
+
+      this.conversations.set(this.sort(Array.from(entries.values())));
+    } catch (err: unknown) {
+      this.error.set(this.messageOf(err, 'Failed to load conversations.'));
     } finally {
-      this.conversations.set(
-        Array.from(this.convs.values()).sort(
-          (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-        ),
-      );
       this.loading.set(false);
     }
   }
 
-  /** Create or refresh a conversation entry for another user. */
-  private async upsert(message: any): Promise<void> {
-    const otherId =
-      message.sender_id === this.currentUserId
-        ? message.receiver_id
-        : message.sender_id;
-    let entry = this.convs.get(otherId);
-    if (!entry) {
-      let otherUser = null;
-      try {
-        otherUser = await this.userService.getById(otherId);
-      } catch {
-        /* profile unavailable */
-      }
-      entry = {
-        otherUserId: otherId,
-        otherUser,
-        lastPreview: '',
-        unreadCount: 0,
-        updatedAt: message.created_at,
-      };
-      this.convs.set(otherId, entry);
+  private async handleIncoming(event: SocketMessageEvent): Promise<void> {
+    const dto = event.message;
+    if (dto.receiver_id !== this.currentUserId) {
+      return;
     }
-    if (!message.is_read) {
-      entry.unreadCount += 1;
+    // The same message arrives on both `message_received` and `new_message`;
+    // ignore the duplicate so the unread badge is not incremented twice.
+    if (this.seenMessageIds.has(dto.id)) {
+      return;
     }
-    if (message.created_at > entry.updatedAt) {
-      entry.updatedAt = message.created_at;
+    this.seenMessageIds.add(dto.id);
+    if (this.seenMessageIds.size > 500) {
+      this.seenMessageIds.clear();
     }
-    entry.lastPreview = await this.preview(message);
+
+    const otherId = dto.sender_id;
+    const existing = this.conversations().find((entry) => entry.otherUserId === otherId);
+    const otherUser = existing?.otherUser ?? (await this.loadProfile(otherId));
+    const preview = await this.preview(dto);
+
+    const entries = this.conversations().filter((entry) => entry.otherUserId !== otherId);
+    entries.push({
+      otherUserId: otherId,
+      otherUser,
+      lastPreview: preview,
+      unreadCount: (existing?.unreadCount ?? 0) + 1,
+      updatedAt: dto.created_at,
+    });
+    this.conversations.set(this.sort(entries));
+  }
+
+  private handlePresence(userId: string, status: PublicUser['status']): void {
+    this.conversations.update((entries) =>
+      entries.map((entry) =>
+        entry.otherUserId === userId && entry.otherUser
+          ? { ...entry, otherUser: { ...entry.otherUser, status } }
+          : entry,
+      ),
+    );
+  }
+
+  private otherIdOf(dto: MessageDto): string {
+    return dto.sender_id === this.currentUserId ? dto.receiver_id : dto.sender_id;
+  }
+
+  private async loadProfile(userId: string): Promise<PublicUser | null> {
+    if (this.profiles.has(userId)) {
+      return this.profiles.get(userId) ?? null;
+    }
+    try {
+      const profile = await this.userService.getById(userId);
+      this.profiles.set(userId, profile);
+      return profile;
+    } catch {
+      this.profiles.set(userId, null);
+      return null;
+    }
   }
 
   /** Decrypt a preview of the last message (best-effort). */
-  private async preview(message: any): Promise<string> {
+  private async preview(dto: MessageDto): Promise<string> {
+    if (!this.privateKeyPem) {
+      return 'Encrypted message';
+    }
     try {
-      if (!this.privateKeyPem) {
-        return 'Encrypted message';
-      }
       const plain = await this.encryption.decryptMessage(
-        message.content,
-        message.iv,
-        message.auth_tag,
-        message.session_key,
+        dto.content,
+        dto.iv,
+        dto.auth_tag,
+        dto.session_key,
         this.privateKeyPem,
       );
-      return plain.length > 40 ? plain.slice(0, 40) + '…' : plain;
+      return plain.length > 40 ? `${plain.slice(0, 40)}…` : plain;
     } catch {
       return 'Encrypted message';
     }
   }
 
-  private handleNewMessage(event: any): void {
-    const m = event.message;
-    const otherId =
-      m.sender_id === this.currentUserId ? m.receiver_id : m.sender_id;
-    let entry = this.convs.get(otherId);
-    if (!entry) {
-      entry = {
-        otherUserId: otherId,
-        otherUser: null,
-        lastPreview: 'New message',
-        unreadCount: 0,
-        updatedAt: m.created_at,
-      };
-      this.convs.set(otherId, entry);
-    }
-    entry.unreadCount += 1;
-    entry.updatedAt = m.created_at;
-    entry.lastPreview = 'New message';
-    this.conversations.set(
-      Array.from(this.convs.values()).sort(
-        (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-      ),
-    );
+  private sort(entries: ConversationEntry[]): ConversationEntry[] {
+    return entries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   open(otherUserId: string): void {
-    this.router.navigate(['/conversations', otherUserId]);
-  }
-
-  conversationId(otherUserId: string): string {
-    return conversationIdFor(this.currentUserId, otherUserId);
+    void this.router.navigate(['/conversations', otherUserId]);
   }
 
   statusClass(status: string): string {
-    return 'badge ' + status;
+    return `badge ${status}`;
   }
 
   initials(name: string): string {
     return name
       .split(' ')
-      .map((part) => part[0])
+      .map((part) => part[0] ?? '')
       .join('')
       .toUpperCase()
       .slice(0, 2);
@@ -218,18 +264,24 @@ export class ConversationListPage implements OnInit, OnDestroy {
   }
 
   formatTime(iso: string): string {
-    try {
-      return new Date(iso).toLocaleTimeString(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
       return iso;
     }
+    return date.toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  private messageOf(error: unknown, fallback: string): string {
+    if (error instanceof Error && error.message) {
+      return error.message;
+    }
+    return fallback;
   }
 
   ngOnDestroy(): void {
-    this.routerSub.unsubscribe();
-    this.socketSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 }

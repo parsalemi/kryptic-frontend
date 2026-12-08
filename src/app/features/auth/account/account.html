@@ -63,7 +63,7 @@
       </div>
       <div class="account-field">
         <span class="label">Status</span>
-        <!-- <span class="badge" [class]="statusClass(user()?.status)">{{ user()?.status }}</span> -->
+        <span class="badge" [class]="statusClass(user()?.status || 'offline')">{{ user()?.status || 'offline' }}</span>
       </div>
       <div class="account-field">
         <span class="label">Public key</span>

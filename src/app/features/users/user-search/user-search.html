@@ -38,7 +38,7 @@
         </li>
       }
     </ul>
-  } @else if (results().length === 0 && !loading() && !error()) {
+  } @else if (results().length === 0 && !loading() && !error() && searched()) {
     <div class="empty">No users found.</div>
   }
 </div>

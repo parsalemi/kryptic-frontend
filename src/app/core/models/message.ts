@@ -1,3 +1,5 @@
+import { PublicUser, UserStatus } from './user';
+
 /**
  * Message domain model and wire DTOs.
  *
@@ -6,44 +8,79 @@
  *   - Content: AES-256-GCM ciphertext (base64)
  *   - Session key: RSA-4096 OAEP/SHA-256 wrapped with recipient's public key (base64)
  */
-export interface Message {
+
+/** Raw message row as returned by the backend (REST and Socket.io). */
+export interface MessageDto {
   id: string;
-  conversationId: string;
+  sender_id: string;
+  receiver_id: string;
+  content: string;
+  session_key: string;
+  iv: string;
+  auth_tag: string;
+  media_id?: string;
+  media_type?: 'image' | 'video' | 'audio';
+  media_path?: string;
+  media_enc_key?: string;
+  is_read: boolean;
+  read_at?: string | null;
+  is_delivered: boolean;
+  delivered_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A message ready to render in the conversation view. */
+export interface ChatMessage {
+  id: string;
   senderId: string;
-  receiverId: string;
-  content: string; // decrypted plaintext (UI) / ciphertext (wire)
-  encrypted: boolean;
-  sessionKey?: string; // RSA-wrapped session key (base64, wire only)
-  iv?: string; // AES IV (base64, wire only)
-  authTag?: string; // AES-GCM auth tag (base64, wire only)
-  mediaType?: 'image' | 'video' | 'audio';
-  mediaUrl?: string;
-  isRead: boolean;
-  readAt?: string;
-  isDelivered: boolean;
-  deliveredAt?: string;
+  text: string;
   createdAt: string;
-  updatedAt: string;
+  isMine: boolean;
+  isRead: boolean;
 }
 
-export interface SendMessageDto {
-  receiverId: string;
-  content: string; // AES-GCM ciphertext (base64)
-  sessionKey: string; // RSA-wrapped session key (base64)
-  iv: string; // base64
-  authTag: string; // base64
-  mediaType?: 'image' | 'video' | 'audio';
-  mediaUrl?: string;
-  mediaEncKey?: string;
-}
-
-export interface Conversation {
-  id: string;
-  participants: string[];
-  otherUser?: any;
-  lastMessage?: Message;
+/** A conversation list row. */
+export interface ConversationEntry {
+  otherUserId: string;
+  otherUser: PublicUser | null;
+  lastPreview: string;
   unreadCount: number;
   updatedAt: string;
+}
+
+/** Encrypted payload sent through Socket.io. */
+export interface SendMessagePayload {
+  receiverId: string;
+  content: string;
+  sessionKey: string;
+  iv: string;
+  authTag: string;
+}
+
+/** Acknowledgement returned by the `send_message` socket handler. */
+export interface SendMessageAck {
+  ok: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+/** Payload of `message_received` / `new_message` socket events. */
+export interface SocketMessageEvent {
+  message: MessageDto;
+  conversationId: string;
+}
+
+/** Payload of `typing_start` / `typing_stop` socket events. */
+export interface SocketTypingEvent {
+  conversationId: string;
+  senderId: string;
+}
+
+/** Payload of the `presence_update` socket event. */
+export interface PresenceUpdateEvent {
+  userId: string;
+  status: UserStatus;
 }
 
 export function conversationIdFor(userId: string, otherUserId: string): string {

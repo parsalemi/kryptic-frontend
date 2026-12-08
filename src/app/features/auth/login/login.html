@@ -6,8 +6,8 @@
     </div>
 
     <form [formGroup]="form" (ngSubmit)="submit()">
-      @if (error) {
-        <div class="alert alert-error">{{ error }}</div>
+      @if (error()) {
+        <div class="alert alert-error">{{ error() }}</div>
       }
 
       <div class="field">
@@ -34,8 +34,8 @@
         />
       </div>
 
-      <button type="submit" class="btn btn-primary" [disabled]="loading || form.invalid">
-        {{ loading ? 'Signing in...' : 'Sign in' }}
+      <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
+        {{ loading() ? 'Signing in...' : 'Sign in' }}
       </button>
     </form>
 

@@ -1,10 +1,18 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { saveKeyPair } from '../../../core/storage/indexed-db';
 
+/**
+ * Registration page.
+ *
+ * Generates the RSA key pair client-side. Only the public key is sent to the
+ * backend; the private key is persisted in IndexedDB keyed by the new user id
+ * so it survives refreshes and never collides with another local account.
+ */
 @Component({
   selector: 'app-register',
   standalone: true,
@@ -28,13 +36,13 @@ export class RegisterPage {
     { validators: this.passwordsMatch.bind(this) },
   );
 
-  protected error = '';
-  protected loading = false;
+  protected readonly error = signal<string>('');
+  protected readonly loading = signal<boolean>(false);
 
-  passwordsMatch(group: any) {
-    const p = group.get('password')?.value;
-    const c = group.get('confirmPassword')?.value;
-    return p === c ? null : { mismatch: true };
+  passwordsMatch(group: AbstractControl): ValidationErrors | null {
+    const password = group.get('password')?.value;
+    const confirmPassword = group.get('confirmPassword')?.value;
+    return password === confirmPassword ? null : { mismatch: true };
   }
 
   get passwordMismatch(): boolean {
@@ -44,32 +52,34 @@ export class RegisterPage {
   }
 
   async submit(): Promise<void> {
-    this.error = '';
-    this.loading = true;
+    this.error.set('');
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.loading.set(true);
     try {
-      if (this.form.invalid) {
-        this.form.markAllAsTouched();
-        return;
-      }
-
-      // Generate RSA key pair client-side; only the public key goes to the server.
       const { publicKeyPem, privateKeyPem } = await this.encryption.generateKeyPair();
-      // Persist the private key in IndexedDB so messages stay decryptable after refresh.
-      await saveKeyPair(publicKeyPem, privateKeyPem);
 
-      await this.auth.register({
+      const user = await this.auth.register({
         username: this.form.value.username!,
         email: this.form.value.email!,
         password: this.form.value.password!,
         public_key: publicKeyPem,
       });
 
-      // Backend returns { user } only (no tokens), so redirect to login
+      // IndexedDB by user id: two accounts in the same browser keep their keys.
+      await saveKeyPair(user.id, publicKeyPem, privateKeyPem);
+
+      // Backend returns { user } only (no tokens), so redirect to login.
       await this.router.navigateByUrl('/login');
-    } catch (err: any) {
-      this.error = err?.message || 'Registration failed. Please try again.';
+    } catch (err: unknown) {
+      this.error.set(
+        err instanceof Error ? err.message : 'Registration failed. Please try again.',
+      );
     } finally {
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 }

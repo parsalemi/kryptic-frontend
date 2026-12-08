@@ -2,6 +2,7 @@ import { Component, inject, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UserService } from '../../../core/services/user.service';
+import { PublicUser } from '../../../core/models/user';
 
 /**
  * User search page.
@@ -26,11 +27,13 @@ export class UserSearchPage {
   });
 
   /** Reactive search results. */
-  protected readonly results: WritableSignal<any[]> = signal<any[]>([]);
+  protected readonly results: WritableSignal<PublicUser[]> = signal<PublicUser[]>([]);
   /** Reactive loading state. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(false);
   /** Reactive error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
+  /** Whether a search has been performed (to distinguish empty state). */
+  protected readonly searched = signal<boolean>(false);
 
   async search(): Promise<void> {
     const username = this.form.value.username?.trim();
@@ -40,6 +43,7 @@ export class UserSearchPage {
     this.loading.set(true);
     this.error.set('');
     this.results.set([]);
+    this.searched.set(false);
     try {
       const user = await this.userService.search(username);
       if (user) {
@@ -47,21 +51,22 @@ export class UserSearchPage {
       } else {
         this.error.set('No user found with that username.');
       }
-    } catch (err: any) {
-      this.error.set(err?.message || 'Search failed.');
+    } catch (err: unknown) {
+      this.error.set(err instanceof Error ? err.message : 'Search failed.');
       this.results.set([]);
     } finally {
       this.loading.set(false);
+      this.searched.set(true);
     }
   }
 
-  openConversation(user: any): void {
-    if (user?.id) {
-      this.router.navigate(['/conversations', user.id]);
+  openConversation(user: PublicUser): void {
+    if (user.id) {
+      void this.router.navigate(['/conversations', user.id]);
     }
   }
 
   statusClass(status: string): string {
-    return 'badge ' + status;
+    return `badge ${status}`;
   }
 }

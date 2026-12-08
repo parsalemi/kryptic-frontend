@@ -1,3 +1,6 @@
+import { UserDtoData } from './user';
+
+/** Shared authentication response types (wire shapes). */
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
@@ -5,12 +8,12 @@ export interface AuthTokens {
 }
 
 export interface AuthResponse {
-  user: any;
+  user: UserDtoData;
   tokens: AuthTokens;
   requiresTwoFactor?: boolean;
   twoFactorSessionId?: string;
 }
 
 export interface MeResponse {
-  user: any;
+  user: UserDtoData;
 }

@@ -1,13 +1,23 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
 import { SocketService } from './socket.service';
-import { SendMessageDto } from '../models/message';
+import {
+  MessageDto,
+  PresenceUpdateEvent,
+  SocketMessageEvent,
+  SocketTypingEvent,
+} from '../models/message';
+
+interface MessagesResponse {
+  messages: MessageDto[];
+}
 
 /**
  * Message API + real-time delivery.
  *
- * REST for history/unread/read/delete.
+ * REST for history, conversation summaries, unread and read receipts.
  * Socket.io for sending and receiving messages in real time.
  *
  * Backend message wire format (snake_case):
@@ -21,19 +31,29 @@ export class MessageService {
   private readonly socket = inject(SocketService);
 
   /** Messages between the current user and another user (GET /messages/:userId). */
-  async getBetween(otherUserId: string, limit = 50, offset = 0): Promise<any[]> {
+  async getBetween(otherUserId: string, limit = 50, offset = 0): Promise<MessageDto[]> {
     const response = await firstValueFrom(
-      this.api.get<any>(`/messages/${otherUserId}`, {
+      this.api.get<MessagesResponse>(`/messages/${otherUserId}`, {
         params: { limit: String(limit), offset: String(offset) },
       }),
     );
-    return response?.messages ?? response ?? [];
+    return response?.messages ?? [];
+  }
+
+  /** Latest message per conversation (GET /messages/conversations). */
+  async getConversations(): Promise<MessageDto[]> {
+    const response = await firstValueFrom(
+      this.api.get<MessagesResponse>('/messages/conversations'),
+    );
+    return response?.messages ?? [];
   }
 
   /** Unread messages for the current user (GET /messages/unread). */
-  async getUnread(): Promise<any[]> {
-    const response = await firstValueFrom(this.api.get<any>('/messages/unread'));
-    return response?.messages ?? response ?? [];
+  async getUnread(): Promise<MessageDto[]> {
+    const response = await firstValueFrom(
+      this.api.get<MessagesResponse>('/messages/unread'),
+    );
+    return response?.messages ?? [];
   }
 
   /** Mark a message as read (POST /messages/:messageId/read). */
@@ -46,40 +66,25 @@ export class MessageService {
     await firstValueFrom(this.api.delete(`/messages/${messageId}`));
   }
 
-  /** Map wire DTOs (snake_case) to domain messages (camelCase). */
-  mapDtos(dtos: any[], currentUserId: string): any[] {
-    return dtos.map((dto) => this.mapDto(dto, currentUserId));
-  }
-
-  private mapDto(dto: any, currentUserId: string): any {
-    return {
-      id: dto.id,
-      conversationId: [dto.sender_id, dto.receiver_id].sort().join(':'),
-      senderId: dto.sender_id,
-      receiverId: dto.receiver_id,
-      content: dto.content,
-      encrypted: true,
-      sessionKey: dto.session_key,
-      iv: dto.iv,
-      authTag: dto.auth_tag,
-      mediaType: dto.media_type,
-      mediaUrl: dto.media_path,
-      isRead: dto.is_read,
-      readAt: dto.read_at,
-      isDelivered: dto.is_delivered,
-      deliveredAt: dto.delivered_at,
-      createdAt: dto.created_at,
-      updatedAt: dto.updated_at,
-    };
-  }
-
   /** Expose socket event streams. */
-  get messageReceived() {
+  get messageReceived(): Observable<SocketMessageEvent> {
     return this.socket.messageReceived;
   }
 
-  get newMessage() {
+  get newMessage(): Observable<SocketMessageEvent> {
     return this.socket.newMessage;
+  }
+
+  get typingStart(): Observable<SocketTypingEvent> {
+    return this.socket.typingStart;
+  }
+
+  get typingStop(): Observable<SocketTypingEvent> {
+    return this.socket.typingStop;
+  }
+
+  get presenceUpdate(): Observable<PresenceUpdateEvent> {
+    return this.socket.presenceUpdate;
   }
 
   /** Join the conversation room with another user. */
@@ -90,14 +95,5 @@ export class MessageService {
   /** Mark a message as read via Socket.io. */
   markReadSocket(messageId: string): void {
     this.socket.markRead(messageId);
-  }
-
-  /** Emit typing start/stop via Socket.io. */
-  typingStart(conversationId: string, receiverId: string): void {
-    this.socket.emitTypingStart(conversationId, receiverId);
-  }
-
-  typingStop(conversationId: string, receiverId: string): void {
-    this.socket.emitTypingStop(conversationId, receiverId);
   }
 }

@@ -2,102 +2,154 @@ import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { ENVIRONMENT } from '../config/env.token';
+import {
+  PresenceUpdateEvent,
+  SendMessageAck,
+  SendMessagePayload,
+  SocketMessageEvent,
+  SocketTypingEvent,
+} from '../models/message';
 
-export interface SocketMessageEvent {
-  message: any;
-  conversationId: string;
+interface ServerToClientEvents {
+  message_received: (payload: SocketMessageEvent) => void;
+  new_message: (payload: SocketMessageEvent) => void;
+  typing_start: (payload: SocketTypingEvent) => void;
+  typing_stop: (payload: SocketTypingEvent) => void;
+  presence_update: (payload: PresenceUpdateEvent) => void;
 }
 
-export interface SocketTypingEvent {
-  conversationId: string;
-  senderId: string;
+interface ClientToServerEvents {
+  join_conversation: (otherUserId: string) => void;
+  send_message: (
+    payload: SendMessagePayload,
+    callback: (result: SendMessageAck) => void,
+  ) => void;
+  mark_read: (
+    payload: { messageId: string },
+    callback: (result: { ok: boolean; error?: string }) => void,
+  ) => void;
+  typing_start: (payload: { conversationId: string; receiverId: string }) => void;
+  typing_stop: (payload: { conversationId: string; receiverId: string }) => void;
 }
+
+type KrypticSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 /**
  * Socket.io client wrapper for real-time encrypted chat.
  *
- * Connects through the same-origin /socket.io proxy (nginx in Docker,
- * proxy.conf.json in dev). Authentication via Socket.io `auth` option
- * (Bearer access token), verified by the backend on every connection.
+ * Connection notes — important:
+ *   `io(path)` treats its first argument as a NAMESPACE. Passing '/socket.io'
+ *   therefore asks the server for namespace "/socket.io" and fails with
+ *   "Invalid namespace". The Engine.IO endpoint must be passed as the `path`
+ *   option instead, so we connect to the default namespace:
  *
- * All state is exposed as Angular Signals for reactive rendering.
+ *       io({ path: '/socket.io', auth: { token } })
+ *
+ * This keeps the same-origin proxy working (proxy.conf.json in dev, nginx in
+ * Docker) without CORS.
+ *
+ * All reactive state is exposed as Angular Signals.
  */
 @Injectable({ providedIn: 'root' })
 export class SocketService {
   private readonly env = inject(ENVIRONMENT);
-  private socket: Socket | null = null;
+  private socket: KrypticSocket | null = null;
+  private connectPromise: Promise<void> | null = null;
+  private currentToken = '';
 
-  private readonly connected$ = new Subject<boolean>();
   private readonly messageReceived$ = new Subject<SocketMessageEvent>();
   private readonly newMessage$ = new Subject<SocketMessageEvent>();
   private readonly typingStart$ = new Subject<SocketTypingEvent>();
   private readonly typingStop$ = new Subject<SocketTypingEvent>();
+  private readonly presenceUpdate$ = new Subject<PresenceUpdateEvent>();
 
   /** Reactive socket connection state. */
-  private readonly _isConnected: WritableSignal<boolean> = signal<boolean>(false);
-  readonly isConnected = this._isConnected.asReadonly();
+  private readonly _connected: WritableSignal<boolean> = signal<boolean>(false);
+  readonly connected = this._connected.asReadonly();
 
-  /** Connect with a Bearer access token. Returns a promise that resolves when connected. */
+  /** Last connection error, if any. Cleared on a successful connection. */
+  private readonly _connectionError: WritableSignal<string> = signal<string>('');
+  readonly connectionError = this._connectionError.asReadonly();
+
+  /**
+   * Connect (or reuse an existing connection) and resolve once the handshake
+   * completes. Never rejects: a failed connection is reported through the
+   * `connectionError` signal so the UI can still render history and retry.
+   */
   connect(accessToken: string): Promise<void> {
-    // Already connected — resolve immediately
-    if (this.socket?.connected) {
-      this._isConnected.set(true);
+    if (this.socket?.connected && this.currentToken === accessToken) {
+      this._connected.set(true);
       return Promise.resolve();
     }
 
-    return new Promise((resolve, reject) => {
-      this.socket = io(this.env.socketPath, {
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+
+    this.currentToken = accessToken;
+    this._connectionError.set('');
+
+    this.connectPromise = new Promise<void>((resolve) => {
+      // Tear down any stale socket before creating a new one.
+      this.socket?.removeAllListeners();
+      this.socket?.disconnect();
+
+      const socket = io({
+        path: this.env.socketPath,
         auth: { token: accessToken },
         transports: ['websocket', 'polling'],
         timeout: 10000,
         reconnection: true,
-        reconnectionAttempts: 5,
+        reconnectionAttempts: 10,
         reconnectionDelay: 1000,
-      });
+      }) as KrypticSocket;
 
-      this.socket.on('connect', () => {
-        this._isConnected.set(true);
-        this.connected$.next(true);
+      this.socket = socket;
+
+      const settle = (): void => {
+        this.connectPromise = null;
         resolve();
+      };
+
+      socket.on('connect', () => {
+        this._connected.set(true);
+        this._connectionError.set('');
+        settle();
       });
 
-      this.socket.on('connect_error', (err: any) => {
-        console.error('[SocketService] connect_error:', err?.message || err);
-        this._isConnected.set(false);
-        this.connected$.next(false);
-        // Don't reject — let the page still work without real-time features
-        resolve();
+      socket.on('connect_error', (error: Error) => {
+        this._connected.set(false);
+        this._connectionError.set(error?.message || 'Unable to connect to chat');
+        // Resolve so pages can still load; sends will surface a clear error.
+        settle();
       });
 
-      this.socket.on('disconnect', () => {
-        this._isConnected.set(false);
-        this.connected$.next(false);
+      socket.on('disconnect', () => {
+        this._connected.set(false);
       });
 
-      this.socket.on('message_received', (payload: any) =>
-        this.messageReceived$.next(this.toMessageEvent(payload)),
-      );
-      this.socket.on('new_message', (payload: any) =>
-        this.newMessage$.next(this.toMessageEvent(payload)),
-      );
-      this.socket.on('typing_start', (data: SocketTypingEvent) =>
-        this.typingStart$.next(data),
-      );
-      this.socket.on('typing_stop', (data: SocketTypingEvent) =>
-        this.typingStop$.next(data),
-      );
+      socket.on('message_received', (payload) => this.messageReceived$.next(payload));
+      socket.on('new_message', (payload) => this.newMessage$.next(payload));
+      socket.on('typing_start', (payload) => this.typingStart$.next(payload));
+      socket.on('typing_stop', (payload) => this.typingStop$.next(payload));
+      socket.on('presence_update', (payload) => this.presenceUpdate$.next(payload));
     });
+
+    return this.connectPromise;
+  }
+
+  /** True when the transport is connected. */
+  isConnected(): boolean {
+    return this.socket?.connected === true;
   }
 
   disconnect(): void {
+    this.socket?.removeAllListeners();
     this.socket?.disconnect();
     this.socket = null;
-    this._isConnected.set(false);
-    this.connected$.next(false);
-  }
-
-  get connected(): Observable<boolean> {
-    return this.connected$.asObservable();
+    this.connectPromise = null;
+    this.currentToken = '';
+    this._connected.set(false);
   }
 
   get messageReceived(): Observable<SocketMessageEvent> {
@@ -116,6 +168,10 @@ export class SocketService {
     return this.typingStop$.asObservable();
   }
 
+  get presenceUpdate(): Observable<PresenceUpdateEvent> {
+    return this.presenceUpdate$.asObservable();
+  }
+
   /** Join the conversation room with another user. */
   joinConversation(otherUserId: string): void {
     this.socket?.emit('join_conversation', otherUserId);
@@ -123,26 +179,29 @@ export class SocketService {
 
   /**
    * Send an already-encrypted message through Socket.io.
-   * The backend expects { receiverId, content, sessionKey, iv, authTag }.
+   * The callback always fires (immediately with an error if disconnected),
+   * so callers can never hang on a missing acknowledgement.
    */
   sendMessage(
-    payload: {
-      receiverId: string;
-      content: string;
-      sessionKey: string;
-      iv: string;
-      authTag: string;
-    },
-    callback?: (result: { ok: boolean; messageId?: string; error?: string }) => void,
+    payload: SendMessagePayload,
+    callback: (result: SendMessageAck) => void,
   ): void {
-    this.socket?.emit('send_message', payload, callback);
+    if (!this.socket?.connected) {
+      callback({ ok: false, error: 'Socket not connected. Please try again.' });
+      return;
+    }
+    this.socket.emit('send_message', payload, callback);
   }
 
   markRead(
     messageId: string,
-    callback?: (result: { ok: boolean }) => void,
+    callback?: (result: { ok: boolean; error?: string }) => void,
   ): void {
-    this.socket?.emit('mark_read', { messageId }, callback);
+    if (!this.socket?.connected) {
+      callback?.({ ok: false, error: 'Socket not connected' });
+      return;
+    }
+    this.socket.emit('mark_read', { messageId }, (result) => callback?.(result));
   }
 
   emitTypingStart(conversationId: string, receiverId: string): void {
@@ -151,12 +210,5 @@ export class SocketService {
 
   emitTypingStop(conversationId: string, receiverId: string): void {
     this.socket?.emit('typing_stop', { conversationId, receiverId });
-  }
-
-  private toMessageEvent(payload: any): SocketMessageEvent {
-    return {
-      message: payload.message ?? payload,
-      conversationId: payload.conversationId ?? '',
-    };
   }
 }

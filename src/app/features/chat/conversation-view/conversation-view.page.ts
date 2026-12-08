@@ -1,4 +1,11 @@
-import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { filter, Subscription } from 'rxjs';
@@ -7,11 +14,26 @@ import { EncryptionService } from '../../../core/services/encryption.service';
 import { MessageService } from '../../../core/services/message.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
-import { conversationIdFor } from '../../../core/models/message';
+import {
+  ChatMessage,
+  conversationIdFor,
+  MessageDto,
+  SendMessageAck,
+  SocketMessageEvent,
+} from '../../../core/models/message';
+import { PublicUser } from '../../../core/models/user';
+import { loadKeyPair } from '../../../core/storage/indexed-db';
 
 /**
  * Conversation view page.
  * End-to-end encrypted real-time chat with one other user.
+ *
+ * Flow:
+ *   1. Connect the socket (awaited, so sends never race the handshake).
+ *   2. Load our profile + RSA private key from IndexedDB (keyed by user id).
+ *   3. Load the recipient's profile and public key.
+ *   4. Load and decrypt history.
+ *   5. Subscribe to incoming messages + typing + presence.
  *
  * All state is exposed as Angular Signals for reactive rendering.
  */
@@ -32,163 +54,218 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
 
   private conversationId = '';
-  private sub?: Subscription;
-  private readonly routerSub = new Subscription();
+  private initToken = 0;
+  private readonly subscriptions = new Subscription();
+  private socketSubscriptions = new Subscription();
+  private typingTimer: ReturnType<typeof setTimeout> | null = null;
+  private typingCooldown: ReturnType<typeof setTimeout> | null = null;
 
+  /** The other user's id (from the route). */
   protected readonly otherUserId = signal<string>('');
+  /** The current user's id. */
   protected readonly currentUserId = signal<string>('');
-  protected readonly otherUser: WritableSignal<any> = signal<any>(null);
+  /** The other user's public profile. */
+  protected readonly otherUser: WritableSignal<PublicUser | null> = signal<PublicUser | null>(null);
+  /** The other user's RSA public key PEM. */
   protected readonly recipientPublicKeyPem = signal<string>('');
+  /** Our RSA private key PEM (from IndexedDB). */
   protected readonly privateKeyPem = signal<string>('');
-  protected readonly messages: WritableSignal<any[]> = signal<any[]>([]);
+  /** Messages rendered in the thread. */
+  protected readonly messages: WritableSignal<ChatMessage[]> = signal<ChatMessage[]>([]);
+  /** Whether the initial load is in flight. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
+  /** The draft message text. */
   protected readonly draft = signal<string>('');
+  /** Whether a message is being sent. */
   protected readonly sending: WritableSignal<boolean> = signal<boolean>(false);
+  /** Whether the other user is typing. */
   protected readonly remoteTyping: WritableSignal<boolean> = signal<boolean>(false);
+  /** Last error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
+  /** Live socket connection state. */
+  protected readonly connected = this.socket.connected;
+  /** Last socket connection error. */
+  protected readonly connectionError = this.socket.connectionError;
 
   async ngOnInit(): Promise<void> {
-    this.routerSub.add(
+    // Refresh whenever this route is (re)activated. Angular may reuse the
+    // component instance when only the `:userId` param changes.
+    this.subscriptions.add(
       this.router.events
-        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
         .subscribe((event) => {
           const userId = this.route.snapshot.paramMap.get('userId');
-          if (userId && event.urlAfterRedirects === `/conversations/${userId}`) {
+          if (userId && event.urlAfterRedirects.startsWith(`/conversations/${userId}`)) {
             void this.initConversation(userId);
           }
         }),
     );
 
-    const userId = this.route.snapshot.paramMap.get('userId')!;
-    await this.initConversation(userId);
+    const userId = this.route.snapshot.paramMap.get('userId');
+    if (userId) {
+      await this.initConversation(userId);
+    } else {
+      this.error.set('No conversation selected.');
+      this.loading.set(false);
+    }
   }
 
   private async initConversation(userId: string): Promise<void> {
+    const token = ++this.initToken;
     this.otherUserId.set(userId);
     this.loading.set(true);
     this.error.set('');
+    this.messages.set([]);
+
+    // Start the socket handshake immediately; it is awaited below.
+    const connectPromise = this.socket.connect(this.auth.accessToken);
 
     try {
-      // Connect socket first
-      await this.socket.connect(this.auth.accessToken);
-
-      const [me, keyPair] = await Promise.all([
-        this.userService.me(),
-        this.loadKeyPair(),
-      ]);
+      const me = await this.userService.me();
+      if (!me) {
+        throw new Error('Could not load your profile. Please log in again.');
+      }
+      if (token !== this.initToken) {
+        return;
+      }
       this.currentUserId.set(me.id);
-      this.privateKeyPem.set(keyPair?.privateKeyPem || '');
 
-      this.conversationId = conversationIdFor(this.currentUserId(), this.otherUserId());
-      this.socket.joinConversation(this.otherUserId());
+      const keyPair = await loadKeyPair(me.id, me.publicKey || undefined);
+      this.privateKeyPem.set(keyPair?.privateKeyPem ?? '');
 
-      // Fetch recipient's public key and profile
-      const [publicKey, otherUser] = await Promise.all([
-        this.userService.getPublicKey(this.otherUserId()).catch((err) => {
-          console.error('[ConversationView] getPublicKey failed:', err);
-          return null;
-        }),
-        this.userService.getById(this.otherUserId()).catch((err) => {
-          console.error('[ConversationView] getById failed:', err);
-          return null;
-        }),
-      ]);
-
-      this.recipientPublicKeyPem.set(publicKey || '');
-      if (otherUser) {
-        this.otherUser.set(otherUser);
+      await connectPromise;
+      if (token !== this.initToken) {
+        return;
       }
 
+      this.conversationId = conversationIdFor(me.id, userId);
+      this.socket.joinConversation(userId);
+
+      const [fetchedPublicKey, otherProfile] = await Promise.all([
+        this.userService.getPublicKey(userId).catch(() => ''),
+        this.userService.getById(userId).catch(() => null),
+      ]);
+      if (token !== this.initToken) {
+        return;
+      }
+
+      this.otherUser.set(otherProfile);
+      this.recipientPublicKeyPem.set(
+        fetchedPublicKey || otherProfile?.publicKey || '',
+      );
+
       await this.loadHistory();
+      if (token !== this.initToken) {
+        return;
+      }
+      this.setupSocketListeners();
       await this.markHistoryRead();
 
-      // Set up socket listeners
-      this.sub?.unsubscribe();
-      this.sub = this.socket.messageReceived.subscribe((event: any) => {
-        if (event.conversationId !== this.conversationId) {
-          return;
-        }
-        const m = event.message;
-        if (m.sender_id === this.currentUserId()) {
-          return;
-        }
-        this.addIncoming(m);
-      });
+      this.loading.set(false);
+    } catch (err: unknown) {
+      if (token !== this.initToken) {
+        return;
+      }
+      this.error.set(this.messageOf(err, 'Failed to load conversation.'));
+      this.loading.set(false);
+    }
+  }
 
-      this.socket.typingStart.subscribe((d: any) => {
-        if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
+  private setupSocketListeners(): void {
+    // Route reuse can call initConversation again; replace old listeners.
+    this.socketSubscriptions.unsubscribe();
+    this.socketSubscriptions = new Subscription();
+
+    this.socketSubscriptions.add(
+      this.socket.messageReceived.subscribe((event) => this.handleIncoming(event)),
+    );
+    this.socketSubscriptions.add(
+      this.socket.newMessage.subscribe((event) => this.handleIncoming(event)),
+    );
+    this.socketSubscriptions.add(
+      this.socket.typingStart.subscribe((event) => {
+        if (
+          event.conversationId === this.conversationId &&
+          event.senderId === this.otherUserId()
+        ) {
           this.remoteTyping.set(true);
         }
-      });
-      this.socket.typingStop.subscribe((d: any) => {
-        if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
+      }),
+    );
+    this.socketSubscriptions.add(
+      this.socket.typingStop.subscribe((event) => {
+        if (
+          event.conversationId === this.conversationId &&
+          event.senderId === this.otherUserId()
+        ) {
           this.remoteTyping.set(false);
         }
-      });
-
-      this.loading.set(false);
-    } catch (err: any) {
-      this.error.set(err?.message || 'Failed to load conversation.');
-      this.loading.set(false);
-    }
+      }),
+    );
+    this.socketSubscriptions.add(
+      this.socket.presenceUpdate.subscribe((event) => {
+        const user = this.otherUser();
+        if (user && event.userId === user.id) {
+          this.otherUser.set({ ...user, status: event.status });
+        }
+      }),
+    );
   }
 
-  private async loadKeyPair(): Promise<{ privateKeyPem: string } | null> {
-    try {
-      const { loadKeyPair } = await import(
-        '../../../core/storage/indexed-db'
-      );
-      return await loadKeyPair();
-    } catch {
-      return null;
+  private handleIncoming(event: SocketMessageEvent): void {
+    if (event.message.sender_id === this.currentUserId()) {
+      return;
     }
+    if (event.message.receiver_id !== this.currentUserId()) {
+      return;
+    }
+    void this.addIncoming(event.message);
   }
 
-  async loadHistory(): Promise<void> {
+  private async loadHistory(): Promise<void> {
     const dtos = await this.messageService.getBetween(this.otherUserId(), 50, 0);
-    const decrypted: any[] = [];
-    for (const dto of dtos) {
-      const text = await this.decryptMessage(dto);
-      decrypted.push({
+    const decrypted = await Promise.all(
+      dtos.map(async (dto): Promise<ChatMessage> => ({
         id: dto.id,
         senderId: dto.sender_id,
-        text,
+        text: await this.decryptDto(dto),
         createdAt: dto.created_at,
         isMine: dto.sender_id === this.currentUserId(),
         isRead: dto.is_read,
-      });
-    }
+      })),
+    );
     decrypted.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    this.messages.set(decrypted);
+    this.messages.set(this.dedupe(decrypted));
     this.scrollToBottom();
   }
 
-  private async decryptMessage(dto: any): Promise<string> {
+  private async decryptDto(dto: MessageDto): Promise<string> {
+    const privateKeyPem = this.privateKeyPem();
+    if (!privateKeyPem) {
+      return '[encrypted — private key unavailable]';
+    }
     try {
-      if (!this.privateKeyPem()) {
-        return '[encrypted]';
-      }
       return await this.encryption.decryptMessage(
         dto.content,
         dto.iv,
         dto.auth_tag,
         dto.session_key,
-        this.privateKeyPem(),
+        privateKeyPem,
       );
     } catch {
-      return '[encrypted]';
+      return '[unable to decrypt]';
     }
   }
 
-  async markHistoryRead(): Promise<void> {
-    for (const m of this.messages()) {
-      if (m.isMine || m.isRead) {
-        continue;
-      }
+  private async markHistoryRead(): Promise<void> {
+    const unread = this.messages().filter((message) => !message.isMine && !message.isRead);
+    for (const message of unread) {
       try {
-        await this.messageService.markRead(m.id);
-        this.messageService.markReadSocket(m.id);
-        m.isRead = true;
+        await this.messageService.markRead(message.id);
+        this.messageService.markReadSocket(message.id);
+        this.messages.update((messages) =>
+          messages.map((m) => (m.id === message.id ? { ...m, isRead: true } : m)),
+        );
       } catch {
         /* best-effort */
       }
@@ -201,8 +278,11 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.recipientPublicKeyPem()) {
-      this.error.set('Cannot send: recipient public key not available.');
+    const publicKey = this.recipientPublicKeyPem();
+    if (!publicKey) {
+      this.error.set(
+        'Cannot send: this user has no public key. They must log in once so their key is registered.',
+      );
       return;
     }
 
@@ -211,120 +291,197 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.error.set('');
 
     try {
-      const payload = await this.encryption.encryptMessage(
-        text,
-        this.recipientPublicKeyPem(),
-      );
+      const payload = await this.encryption.encryptMessage(text, publicKey);
 
+      // Retry the connection once if the socket dropped or never came up.
       if (!this.socket.isConnected()) {
-        throw new Error('Socket not connected. Please try again.');
+        await this.socket.connect(this.auth.accessToken);
+      }
+      if (!this.socket.isConnected()) {
+        throw new Error(
+          this.socket.connectionError() ||
+            'Chat connection is unavailable. Please refresh and try again.',
+        );
       }
 
-      await new Promise<void>((resolve, reject) => {
-        const timeoutId = setTimeout(() => {
-          reject(new Error('Message send timed out. Please try again.'));
-        }, 10000);
-
-        this.socket.sendMessage(
-          {
-            receiverId: this.otherUserId(),
-            content: payload.content,
-            sessionKey: payload.sessionKey,
-            iv: payload.iv,
-            authTag: payload.authTag,
-          },
-          (result) => {
-            clearTimeout(timeoutId);
-            if (result?.ok) {
-              resolve();
-            } else {
-              reject(new Error(result?.error || 'send failed'));
-            }
-          },
-        );
+      const messageId = await this.sendOverSocket({
+        receiverId: this.otherUserId(),
+        content: payload.content,
+        sessionKey: payload.sessionKey,
+        iv: payload.iv,
+        authTag: payload.authTag,
       });
-      this.messages.update((msgs) => [
-        ...msgs,
-        {
-          id: `msg-${Date.now()}`,
-          senderId: this.currentUserId(),
-          text,
-          createdAt: new Date().toISOString(),
-          isMine: true,
-          isRead: true,
-        },
-      ]);
-      this.scrollToBottom();
-    } catch (err: any) {
-      this.error.set(err?.message || 'Failed to send message');
+
+      this.appendMessage({
+        id: messageId,
+        senderId: this.currentUserId(),
+        text,
+        createdAt: new Date().toISOString(),
+        isMine: true,
+        isRead: false,
+      });
+    } catch (err: unknown) {
+      this.error.set(this.messageOf(err, 'Failed to send message.'));
       this.draft.set(text);
     } finally {
       this.sending.set(false);
     }
   }
 
-  private addIncoming(message: any): void {
-    this.decryptMessage({
-      content: message.content,
-      iv: message.iv,
-      auth_tag: message.auth_tag,
-      session_key: message.session_key,
-    }).then((text) => {
-      this.messages.update((msgs) => [
-        ...msgs,
-        {
-          id: message.id,
-          senderId: message.sender_id,
-          text,
-          createdAt: message.created_at,
-          isMine: false,
-          isRead: false,
-        },
-      ]);
-      this.scrollToBottom();
+  private sendOverSocket(payload: {
+    receiverId: string;
+    content: string;
+    sessionKey: string;
+    iv: string;
+    authTag: string;
+  }): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      const timeoutId = setTimeout(() => {
+        reject(new Error('Message send timed out. Please try again.'));
+      }, 15000);
+
+      const callback = (result: SendMessageAck): void => {
+        clearTimeout(timeoutId);
+        if (result.ok) {
+          resolve(result.messageId ?? `local-${Date.now()}`);
+        } else {
+          reject(new Error(result.error || 'Failed to send message.'));
+        }
+      };
+
+      try {
+        this.socket.sendMessage(payload, callback);
+      } catch (err: unknown) {
+        clearTimeout(timeoutId);
+        reject(err);
+      }
     });
   }
 
+  private async addIncoming(dto: MessageDto): Promise<void> {
+    if (this.messages().some((message) => message.id === dto.id)) {
+      return;
+    }
+    const text = await this.decryptDto(dto);
+    this.appendMessage({
+      id: dto.id,
+      senderId: dto.sender_id,
+      text,
+      createdAt: dto.created_at,
+      isMine: false,
+      isRead: false,
+    });
+
+    try {
+      await this.messageService.markRead(dto.id);
+      this.messageService.markReadSocket(dto.id);
+      this.messages.update((messages) =>
+        messages.map((m) => (m.id === dto.id ? { ...m, isRead: true } : m)),
+      );
+    } catch {
+      /* best-effort */
+    }
+  }
+
+  private appendMessage(message: ChatMessage): void {
+    this.messages.update((messages) => this.dedupe([...messages, message]));
+    this.scrollToBottom();
+  }
+
+  private dedupe(messages: ChatMessage[]): ChatMessage[] {
+    const seen = new Set<string>();
+    const result: ChatMessage[] = [];
+    for (const message of messages) {
+      if (seen.has(message.id)) {
+        continue;
+      }
+      seen.add(message.id);
+      result.push(message);
+    }
+    return result;
+  }
+
   onTyping(): void {
+    if (this.typingCooldown) {
+      return;
+    }
     this.socket.emitTypingStart(this.conversationId, this.otherUserId());
+    this.typingCooldown = setTimeout(() => {
+      this.typingCooldown = null;
+    }, 2000);
+
+    if (this.typingTimer) {
+      clearTimeout(this.typingTimer);
+    }
+    this.typingTimer = setTimeout(() => this.onTypingStop(), 2500);
   }
 
   onTypingStop(): void {
+    if (this.typingTimer) {
+      clearTimeout(this.typingTimer);
+      this.typingTimer = null;
+    }
     this.socket.emitTypingStop(this.conversationId, this.otherUserId());
   }
 
-  trackById = (_index: number, m: { id?: string }) => m.id || '';
+  onEnter(event: Event): void {
+    const keyboardEvent = event as KeyboardEvent;
+    if (keyboardEvent.shiftKey) {
+      return;
+    }
+    keyboardEvent.preventDefault();
+    void this.send();
+  }
+
+  trackById = (_index: number, message: ChatMessage): string => message.id;
 
   private scrollToBottom(): void {
     setTimeout(() => {
-      const el = document.querySelector('.messages');
-      if (el) {
-        el.scrollTop = el.scrollHeight;
+      const element = document.querySelector('.messages');
+      if (element) {
+        element.scrollTop = element.scrollHeight;
       }
     }, 80);
   }
 
   goBack(): void {
-    this.router.navigate(['/conversations']);
+    void this.router.navigate(['/conversations']);
   }
 
   formatTime(iso: string): string {
-    try {
-      return new Date(iso).toLocaleTimeString(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
       return iso;
     }
+    return date.toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   statusClass(status: string): string {
-    return 'badge ' + status;
+    return `badge ${status}`;
+  }
+
+  private messageOf(error: unknown, fallback: string): string {
+    if (error instanceof Error && error.message) {
+      return error.message;
+    }
+    return fallback;
   }
 
   ngOnDestroy(): void {
-    this.routerSub.unsubscribe();
-    this.sub?.unsubscribe();
+    this.initToken++;
+    this.subscriptions.unsubscribe();
+    this.socketSubscriptions.unsubscribe();
+    if (this.typingTimer) {
+      clearTimeout(this.typingTimer);
+    }
+    if (this.typingCooldown) {
+      clearTimeout(this.typingCooldown);
+    }
+    if (this.socket.isConnected()) {
+      this.socket.emitTypingStop(this.conversationId, this.otherUserId());
+    }
   }
 }

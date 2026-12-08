@@ -41,6 +41,10 @@ export class ApiService {
     return this.request<T>('POST', path, body, options);
   }
 
+  put<T>(path: string, body: unknown, options?: Record<string, unknown>): Observable<T> {
+    return this.request<T>('PUT', path, body, options);
+  }
+
   delete<T>(path: string, options?: Record<string, unknown>): Observable<T> {
     return this.request<T>('DELETE', path, undefined, options);
   }

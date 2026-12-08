@@ -84,9 +84,11 @@ export class AccountPage implements OnInit, OnDestroy {
         email: user.email,
         password: '',
       });
-    } catch (err: any) {
-      this.error.set(err?.message || 'Unable to load account. Please log in again.');
-      if (err?.status === 401 || err?.message?.includes('401')) {
+    } catch (err: unknown) {
+      this.error.set(
+        err instanceof Error ? err.message : 'Unable to load account. Please log in again.',
+      );
+      if (err instanceof Error && err.message.includes('401')) {
         await this.auth.logout().catch(() => {
           /* best-effort */
         });
@@ -105,21 +107,30 @@ export class AccountPage implements OnInit, OnDestroy {
     this.saving.set(true);
     this.error.set('');
     try {
-      await this.userService.updateStatus('online');
-      // Note: backend doesn't have a profile update endpoint yet,
-      // so we just refresh the user data
-      const user = await this.userService.me();
-      if (user) {
-        this.user.set(user);
-        this.form.patchValue({
-          username: user.username,
-          email: user.email,
-          password: '',
-        });
-        this.editing.set(false);
+      const username = this.form.value.username?.trim();
+      const email = this.form.value.email?.trim();
+      const password = this.form.value.password?.trim();
+
+      const updated = await this.userService.updateProfile({
+        ...(username ? { username } : {}),
+        ...(email ? { email } : {}),
+        ...(password ? { password } : {}),
+      });
+
+      if (!updated) {
+        throw new Error('Profile update returned no user.');
       }
-    } catch (err: any) {
-      this.error.set(err?.message || 'Failed to update profile.');
+
+      this.user.set(updated);
+      this.auth.setUser(updated);
+      this.form.patchValue({
+        username: updated.username,
+        email: updated.email,
+        password: '',
+      });
+      this.editing.set(false);
+    } catch (err: unknown) {
+      this.error.set(err instanceof Error ? err.message : 'Failed to update profile.');
     } finally {
       this.saving.set(false);
     }
