@@ -62,9 +62,11 @@ export class SocketService {
       });
 
       this.socket.on('connect_error', (err: any) => {
+        console.error('[SocketService] connect_error:', err?.message || err);
         this._isConnected.set(false);
         this.connected$.next(false);
-        reject(new Error(err?.message || 'Socket connection failed'));
+        // Don't reject — let the page still work without real-time features
+        resolve();
       });
 
       this.socket.on('disconnect', () => {
