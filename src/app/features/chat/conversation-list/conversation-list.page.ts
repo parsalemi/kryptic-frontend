@@ -216,12 +216,17 @@ export class ConversationListPage implements OnInit, OnDestroy {
     if (!this.privateKeyPem) {
       return 'Encrypted message';
     }
+    const isMine = dto.sender_id === this.currentUserId;
+    const wrappedSessionKey = isMine ? dto.sender_key : dto.session_key;
+    if (!wrappedSessionKey) {
+      return 'Encrypted message';
+    }
     try {
       const plain = await this.encryption.decryptMessage(
         dto.content,
         dto.iv,
         dto.auth_tag,
-        dto.session_key,
+        wrappedSessionKey,
         this.privateKeyPem,
       );
       return plain.length > 40 ? `${plain.slice(0, 40)}…` : plain;

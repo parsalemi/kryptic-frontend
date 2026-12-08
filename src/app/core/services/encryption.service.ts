@@ -71,12 +71,21 @@ export class EncryptionService {
 
   /**
    * Encrypt a plaintext message for a recipient.
-   * Returns the wire payload: AES ciphertext, IV, auth tag, and RSA-wrapped session key.
+   * Returns the wire payload: AES ciphertext, IV, auth tag, and RSA-wrapped
+   * session key. When `senderPublicKeyPem` is supplied, the same session key is
+   * also wrapped for the sender so they can decrypt their own history later.
    */
   async encryptMessage(
     plaintext: string,
     recipientPublicKeyPem: string,
-  ): Promise<{ content: string; sessionKey: string; iv: string; authTag: string }> {
+    senderPublicKeyPem?: string,
+  ): Promise<{
+    content: string;
+    sessionKey: string;
+    senderKey?: string;
+    iv: string;
+    authTag: string;
+  }> {
     const sessionKey = await this.generateSessionKey();
     const { iv, cipherText, authTag } = await this.encryptContent(
       plaintext,
@@ -86,7 +95,16 @@ export class EncryptionService {
       sessionKey,
       recipientPublicKeyPem,
     );
-    return { content: cipherText, sessionKey: sessionKeyWrapped, iv, authTag };
+    const senderKey = senderPublicKeyPem
+      ? await this.wrapSessionKey(sessionKey, senderPublicKeyPem)
+      : undefined;
+    return {
+      content: cipherText,
+      sessionKey: sessionKeyWrapped,
+      ...(senderKey !== undefined && { senderKey }),
+      iv,
+      authTag,
+    };
   }
 
   /**

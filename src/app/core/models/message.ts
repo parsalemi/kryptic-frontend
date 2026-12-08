@@ -16,6 +16,7 @@ export interface MessageDto {
   receiver_id: string;
   content: string;
   session_key: string;
+  sender_key?: string | null;
   iv: string;
   auth_tag: string;
   media_id?: string;
@@ -54,6 +55,8 @@ export interface SendMessagePayload {
   receiverId: string;
   content: string;
   sessionKey: string;
+  /** Session key wrapped with the sender's own public key (for history). */
+  senderKey?: string;
   iv: string;
   authTag: string;
 }

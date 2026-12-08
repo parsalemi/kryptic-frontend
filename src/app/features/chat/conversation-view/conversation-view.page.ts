@@ -55,6 +55,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   private conversationId = '';
   private initToken = 0;
+  private ownPublicKeyPem = '';
   private readonly subscriptions = new Subscription();
   private socketSubscriptions = new Subscription();
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -129,6 +130,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         return;
       }
       this.currentUserId.set(me.id);
+      this.ownPublicKeyPem = me.publicKey;
 
       const keyPair = await loadKeyPair(me.id, me.publicKey || undefined);
       this.privateKeyPem.set(keyPair?.privateKeyPem ?? '');
@@ -244,12 +246,19 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     if (!privateKeyPem) {
       return '[encrypted — private key unavailable]';
     }
+    const isMine = dto.sender_id === this.currentUserId();
+    // Our own messages carry a copy of the session key wrapped with our public
+    // key; incoming messages use the copy wrapped for the recipient (us).
+    const wrappedSessionKey = isMine ? dto.sender_key : dto.session_key;
+    if (!wrappedSessionKey) {
+      return '[unable to decrypt]';
+    }
     try {
       return await this.encryption.decryptMessage(
         dto.content,
         dto.iv,
         dto.auth_tag,
-        dto.session_key,
+        wrappedSessionKey,
         privateKeyPem,
       );
     } catch {
@@ -291,7 +300,11 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.error.set('');
 
     try {
-      const payload = await this.encryption.encryptMessage(text, publicKey);
+      const payload = await this.encryption.encryptMessage(
+        text,
+        publicKey,
+        this.ownPublicKeyPem || undefined,
+      );
 
       // Retry the connection once if the socket dropped or never came up.
       if (!this.socket.isConnected()) {
@@ -308,6 +321,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         receiverId: this.otherUserId(),
         content: payload.content,
         sessionKey: payload.sessionKey,
+        ...(payload.senderKey !== undefined && { senderKey: payload.senderKey }),
         iv: payload.iv,
         authTag: payload.authTag,
       });
@@ -332,6 +346,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     receiverId: string;
     content: string;
     sessionKey: string;
+    senderKey?: string;
     iv: string;
     authTag: string;
   }): Promise<string> {
