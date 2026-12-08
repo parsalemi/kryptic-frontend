@@ -72,6 +72,7 @@ export class UserService {
     username?: string;
     email?: string;
     password?: string;
+    public_key?: string;
   }): Promise<User | null> {
     const response = await firstValueFrom(
       this.api.put<UserDto>('/users/me', updates),

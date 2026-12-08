@@ -212,6 +212,18 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         }
       }),
     );
+    this.socketSubscriptions.add(
+      this.socket.messageRead.subscribe((event) => {
+        if (event.readerId !== this.otherUserId()) {
+          return;
+        }
+        this.messages.update((messages) =>
+          messages.map((message) =>
+            message.id === event.messageId ? { ...message, isRead: true } : message,
+          ),
+        );
+      }),
+    );
   }
 
   private handleIncoming(event: SocketMessageEvent): void {

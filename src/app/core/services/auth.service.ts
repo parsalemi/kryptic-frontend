@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
+import { SocketService } from './socket.service';
 import { AuthTokens, TokenStorage } from '../storage/token-storage';
 import { LoginDto, mapUserDto, RegisterDto, User, UserDtoData } from '../models/user';
 
@@ -41,6 +42,7 @@ function errorMessage(response: ErrorResponse | null | undefined, fallback: stri
 export class AuthService {
   private readonly api = inject(ApiService);
   private readonly tokenStorage = inject(TokenStorage);
+  private readonly socket = inject(SocketService);
 
   /** Reactive authentication state. True when an access token exists. */
   private readonly _isAuthenticated = signal<boolean>(!!this.tokenStorage.getAccessToken());
@@ -79,6 +81,9 @@ export class AuthService {
     this.tokenStorage.set(response.tokens, response.tokens.expiresIn * 1000);
     this._user.set(user);
     this._isAuthenticated.set(true);
+    // Connect immediately so presence is accurate while the user is anywhere
+    // in the app, and so real-time notifications arrive before opening chat.
+    void this.socket.connect(response.tokens.accessToken);
     return { user, tokens: response.tokens };
   }
 
@@ -91,6 +96,10 @@ export class AuthService {
         /* ignore server errors during logout */
       }
     }
+    // Close the socket explicitly so the server marks the user offline
+    // immediately; otherwise presence would stay "online" until the token
+    // expires or the tab closes.
+    this.socket.disconnect();
     this.tokenStorage.clear();
     this._user.set(null);
     this._isAuthenticated.set(false);

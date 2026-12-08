@@ -3,6 +3,7 @@ import { Observable, Subject } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { ENVIRONMENT } from '../config/env.token';
 import {
+  MessageReadEvent,
   PresenceUpdateEvent,
   SendMessageAck,
   SendMessagePayload,
@@ -16,6 +17,7 @@ interface ServerToClientEvents {
   typing_start: (payload: SocketTypingEvent) => void;
   typing_stop: (payload: SocketTypingEvent) => void;
   presence_update: (payload: PresenceUpdateEvent) => void;
+  message_read: (payload: MessageReadEvent) => void;
 }
 
 interface ClientToServerEvents {
@@ -62,6 +64,7 @@ export class SocketService {
   private readonly typingStart$ = new Subject<SocketTypingEvent>();
   private readonly typingStop$ = new Subject<SocketTypingEvent>();
   private readonly presenceUpdate$ = new Subject<PresenceUpdateEvent>();
+  private readonly messageRead$ = new Subject<MessageReadEvent>();
 
   /** Reactive socket connection state. */
   private readonly _connected: WritableSignal<boolean> = signal<boolean>(false);
@@ -133,6 +136,7 @@ export class SocketService {
       socket.on('typing_start', (payload) => this.typingStart$.next(payload));
       socket.on('typing_stop', (payload) => this.typingStop$.next(payload));
       socket.on('presence_update', (payload) => this.presenceUpdate$.next(payload));
+      socket.on('message_read', (payload) => this.messageRead$.next(payload));
     });
 
     return this.connectPromise;
@@ -170,6 +174,10 @@ export class SocketService {
 
   get presenceUpdate(): Observable<PresenceUpdateEvent> {
     return this.presenceUpdate$.asObservable();
+  }
+
+  get messageRead(): Observable<MessageReadEvent> {
+    return this.messageRead$.asObservable();
   }
 
   /** Join the conversation room with another user. */

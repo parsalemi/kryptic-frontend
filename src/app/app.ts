@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
+import { AuthService } from './core/services/auth.service';
+import { SocketService } from './core/services/socket.service';
 
 @Component({
   selector: 'app-root',
@@ -9,4 +11,16 @@ import { NavbarComponent } from './shared/components/navbar/navbar.component';
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App {}
+export class App {
+  private readonly auth = inject(AuthService);
+  private readonly socket = inject(SocketService);
+
+  constructor() {
+    // Restore presence after a page reload: the access token survives in
+    // storage, so reconnect the chat socket even if the user never opens a
+    // conversation page.
+    if (this.auth.isAuthenticated()) {
+      void this.socket.connect(this.auth.accessToken);
+    }
+  }
+}

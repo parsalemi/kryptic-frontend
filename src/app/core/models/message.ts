@@ -86,6 +86,13 @@ export interface PresenceUpdateEvent {
   status: UserStatus;
 }
 
+/** Payload of the `message_read` socket event (live read receipt). */
+export interface MessageReadEvent {
+  messageId: string;
+  readerId: string;
+  readAt: string;
+}
+
 export function conversationIdFor(userId: string, otherUserId: string): string {
   return [userId, otherUserId].sort().join(':');
 }
