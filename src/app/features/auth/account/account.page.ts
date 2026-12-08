@@ -1,14 +1,20 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
+import { User } from '../../../core/models/user';
 
 /**
  * Account page — shows and edits the authenticated user's profile.
- * User data is loaded instantly from the AuthService signal (cached during
- * login) and can be updated via the backend.
+ *
+ * All state is exposed as Angular Signals for reactive rendering:
+ *   - user      - cached profile from AuthService (set during login)
+ *   - loading   - whether a request is in flight
+ *   - error     - last error message
+ *   - saving    - whether the save request is in flight
+ *   - editing   - whether the form is in edit mode
  *
  * Subscribes to router NavigationEnd events so the page always refreshes when
  * navigated to (Angular's default route reuse strategy would otherwise skip
@@ -35,21 +41,24 @@ export class AccountPage implements OnInit, OnDestroy {
     password: ['', [Validators.minLength(8)]],
   });
 
-  protected user: any = null;
-  protected loading = true;
-  protected error = '';
-  protected saving = false;
-  protected editing = false;
+  /** Reactive user profile. Populated from AuthService signal or backend. */
+  protected readonly user: WritableSignal<User | null> = signal<User | null>(null);
+  /** Reactive loading state. */
+  protected readonly loading: WritableSignal<boolean> = signal<boolean>(false);
+  /** Reactive error message. */
+  protected readonly error: WritableSignal<string> = signal<string>('');
+  /** Reactive saving state. */
+  protected readonly saving: WritableSignal<boolean> = signal<boolean>(false);
+  /** Reactive editing state. */
+  protected readonly editing: WritableSignal<boolean> = signal<boolean>(false);
 
   async ngOnInit(): Promise<void> {
     // Always refresh when this route is activated (handles route reuse).
     this.routerSub.add(
       this.router.events
         .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-        .subscribe((event) => {
-          if (event.urlAfterRedirects === '/account') {
-            this.loadAccount();
-          }
+        .subscribe(() => {
+          void this.loadAccount();
         }),
     );
 
@@ -57,8 +66,8 @@ export class AccountPage implements OnInit, OnDestroy {
   }
 
   async loadAccount(): Promise<void> {
-    this.loading = true;
-    this.error = '';
+    this.loading.set(true);
+    this.error.set('');
     try {
       // First, try the cached user from AuthService (set during login).
       let user = this.auth.user();
@@ -69,14 +78,14 @@ export class AccountPage implements OnInit, OnDestroy {
       if (!user) {
         throw new Error('No user data available. Please log in again.');
       }
-      this.user = user;
+      this.user.set(user);
       this.form.patchValue({
         username: user.username,
         email: user.email,
         password: '',
       });
     } catch (err: any) {
-      this.error = err?.message || 'Unable to load account. Please log in again.';
+      this.error.set(err?.message || 'Unable to load account. Please log in again.');
       if (err?.status === 401 || err?.message?.includes('401')) {
         await this.auth.logout().catch(() => {
           /* best-effort */
@@ -84,7 +93,7 @@ export class AccountPage implements OnInit, OnDestroy {
         await this.router.navigateByUrl('/login');
       }
     } finally {
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 
@@ -93,26 +102,26 @@ export class AccountPage implements OnInit, OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
-    this.saving = true;
-    this.error = '';
+    this.saving.set(true);
+    this.error.set('');
     try {
       await this.userService.updateStatus('online');
       // Note: backend doesn't have a profile update endpoint yet,
       // so we just refresh the user data
       const user = await this.userService.me();
       if (user) {
-        this.user = user;
+        this.user.set(user);
         this.form.patchValue({
           username: user.username,
           email: user.email,
           password: '',
         });
-        this.editing = false;
+        this.editing.set(false);
       }
     } catch (err: any) {
-      this.error = err?.message || 'Failed to update profile.';
+      this.error.set(err?.message || 'Failed to update profile.');
     } finally {
-      this.saving = false;
+      this.saving.set(false);
     }
   }
 
@@ -128,11 +137,11 @@ export class AccountPage implements OnInit, OnDestroy {
   }
 
   toggleEdit(): void {
-    this.editing = !this.editing;
-    if (!this.editing) {
+    this.editing.set(!this.editing());
+    if (!this.editing()) {
       this.form.patchValue({
-        username: this.user?.username,
-        email: this.user?.email,
+        username: this.user()?.username,
+        email: this.user()?.email,
         password: '',
       });
     }

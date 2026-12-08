@@ -9,13 +9,15 @@ export interface User {
 }
 
 export interface UserDto {
-  id: string;
-  username: string;
-  email: string;
-  public_key: string;
-  avatar_url?: string;
-  status: string;
-  two_factor_enabled: boolean;
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    public_key: string;
+    avatar_url?: string;
+    status: string;
+    two_factor_enabled: boolean;
+  }
 }
 
 export interface RegisterDto {
@@ -31,13 +33,14 @@ export interface LoginDto {
 }
 
 export function mapUserDto(dto: UserDto): User {
+  let res = dto.user;
   return {
-    id: dto.id,
-    username: dto.username,
-    email: dto.email,
-    publicKey: dto.public_key,
-    avatarUrl: dto.avatar_url,
-    status: (dto.status as User['status']) || 'offline',
-    twoFactorEnabled: dto.two_factor_enabled,
+    id: res.id,
+    username: res.username,
+    email: res.email,
+    publicKey: res.public_key,
+    avatarUrl: res.avatar_url,
+    status: (res.status as User['status']) || 'offline',
+    twoFactorEnabled: res.two_factor_enabled,
   };
 }

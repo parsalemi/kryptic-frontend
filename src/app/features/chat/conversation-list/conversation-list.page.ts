@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
@@ -12,6 +12,8 @@ import { conversationIdFor } from '../../../core/models/message';
  * Conversation list page.
  * Shows the user's conversations (seeded from unread messages and updated in
  * real time via Socket.io) and lets them open a conversation.
+ *
+ * All state is exposed as Angular Signals for reactive rendering.
  *
  * Subscribes to router NavigationEnd events so the page always refreshes when
  * navigated to (Angular's default route reuse strategy would otherwise skip
@@ -38,9 +40,12 @@ export class ConversationListPage implements OnInit, OnDestroy {
   private readonly routerSub = new Subscription();
   private socketSub?: Subscription;
 
-  protected conversations: any[] = [];
-  protected loading = false;
-  protected error = '';
+  /** Reactive conversations list. */
+  protected readonly conversations: WritableSignal<any[]> = signal<any[]>([]);
+  /** Reactive loading state. */
+  protected readonly loading: WritableSignal<boolean> = signal<boolean>(false);
+  /** Reactive error message. */
+  protected readonly error: WritableSignal<string> = signal<string>('');
 
   async ngOnInit(): Promise<void> {
     // Always refresh when this route is activated (handles route reuse).
@@ -83,21 +88,23 @@ export class ConversationListPage implements OnInit, OnDestroy {
   }
 
   async refresh(): Promise<void> {
-    this.loading = true;
-    this.error = '';
+    this.loading.set(true);
+    this.error.set('');
     try {
       const unread = await this.messageService.getUnread();
       for (const m of unread) {
         await this.upsert(m);
       }
     } catch (err: any) {
-      this.error = err?.message || 'Failed to load conversations.';
+      this.error.set(err?.message || 'Failed to load conversations.');
       console.error('[ConversationListPage] refresh error:', err);
     } finally {
-      this.conversations = Array.from(this.convs.values()).sort(
-        (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+      this.conversations.set(
+        Array.from(this.convs.values()).sort(
+          (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+        ),
       );
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 
@@ -170,8 +177,10 @@ export class ConversationListPage implements OnInit, OnDestroy {
     entry.unreadCount += 1;
     entry.updatedAt = m.created_at;
     entry.lastPreview = 'New message';
-    this.conversations = Array.from(this.convs.values()).sort(
-      (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+    this.conversations.set(
+      Array.from(this.convs.values()).sort(
+        (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+      ),
     );
   }
 

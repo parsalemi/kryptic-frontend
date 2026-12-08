@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
+import { mapUserDto, User, UserDto } from '../models/user';
 
 /**
  * User-related API: own profile, search, public keys.
@@ -18,9 +19,9 @@ export class UserService {
   private readonly api = inject(ApiService);
 
   /** Own profile (GET /users/me). Backend returns { user } directly. */
-  async me(): Promise<any> {
-    const response = await firstValueFrom(this.api.get<any>('/users/me'));
-    return response?.user ?? null;
+  async me(): Promise<User> {
+    const response = await firstValueFrom(this.api.get<UserDto>('/users/me'));
+    return mapUserDto(response) ?? null;
   }
 
   /** Profile of another user by id (GET /users/:userId). */

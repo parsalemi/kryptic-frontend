@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { filter, Subscription } from 'rxjs';
@@ -16,6 +16,8 @@ import { conversationIdFor } from '../../../core/models/message';
  *   - Outgoing messages are encrypted with the recipient's RSA public key
  *     (hybrid AES-256-GCM + RSA-4096 OAEP) before being sent.
  *   - Socket.io delivers messages in real time.
+ *
+ * All state is exposed as Angular Signals for reactive rendering.
  */
 @Component({
   selector: 'app-conversation-view',
@@ -33,21 +35,32 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
 
-  protected otherUserId = '';
-  protected currentUserId = '';
-  protected otherUser: any = null;
-  protected recipientPublicKeyPem = '';
-  protected privateKeyPem = '';
-  protected messages: any[] = [];
-  protected loading = true;
-  protected draft = '';
-  protected sending = false;
-  protected remoteTyping = false;
-  protected error = '';
-
   private conversationId = '';
   private sub?: Subscription;
   private readonly routerSub = new Subscription();
+
+  /** The other user's ID. */
+  protected readonly otherUserId = signal<string>('');
+  /** The current user's ID. */
+  protected readonly currentUserId = signal<string>('');
+  /** The other user's profile. */
+  protected readonly otherUser: WritableSignal<any> = signal<any>(null);
+  /** The other user's RSA public key PEM. */
+  protected readonly recipientPublicKeyPem = signal<string>('');
+  /** Our RSA private key PEM (from IndexedDB). */
+  protected readonly privateKeyPem = signal<string>('');
+  /** The list of messages in this conversation. */
+  protected readonly messages: WritableSignal<any[]> = signal<any[]>([]);
+  /** Whether a request is in flight. */
+  protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
+  /** The draft message text. */
+  protected readonly draft = signal<string>('');
+  /** Whether a message is being sent. */
+  protected readonly sending: WritableSignal<boolean> = signal<boolean>(false);
+  /** Whether the other user is typing. */
+  protected readonly remoteTyping: WritableSignal<boolean> = signal<boolean>(false);
+  /** Last error message. */
+  protected readonly error: WritableSignal<string> = signal<string>('');
 
   async ngOnInit(): Promise<void> {
     // Always refresh when this route is activated (handles route reuse).
@@ -57,7 +70,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         .subscribe((event) => {
           const userId = this.route.snapshot.paramMap.get('userId');
           if (userId && event.urlAfterRedirects === `/conversations/${userId}`) {
-            this.initConversation(userId);
+            void this.initConversation(userId);
           }
         }),
     );
@@ -67,9 +80,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   private async initConversation(userId: string): Promise<void> {
-    this.otherUserId = userId;
-    this.loading = true;
-    this.error = '';
+    this.otherUserId.set(userId);
+    this.loading.set(true);
+    this.error.set('');
 
     this.socket.connect(this.auth.accessToken);
 
@@ -77,15 +90,15 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       this.userService.me(),
       this.loadKeyPair(),
     ]);
-    this.currentUserId = me.id;
-    this.privateKeyPem = keyPair?.privateKeyPem || '';
+    this.currentUserId.set(me.id);
+    this.privateKeyPem.set(keyPair?.privateKeyPem || '');
 
-    this.conversationId = conversationIdFor(this.currentUserId, this.otherUserId);
-    this.socket.joinConversation(this.otherUserId);
+    this.conversationId = conversationIdFor(this.currentUserId(), this.otherUserId());
+    this.socket.joinConversation(this.otherUserId());
 
-    this.recipientPublicKeyPem = await this.userService.getPublicKey(this.otherUserId);
+    this.recipientPublicKeyPem.set(await this.userService.getPublicKey(this.otherUserId()));
     try {
-      this.otherUser = await this.userService.getById(this.otherUserId);
+      this.otherUser.set(await this.userService.getById(this.otherUserId()));
     } catch {
       /* profile unavailable */
     }
@@ -100,24 +113,24 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         return;
       }
       const m = event.message;
-      if (m.sender_id === this.currentUserId) {
+      if (m.sender_id === this.currentUserId()) {
         return;
       }
       this.addIncoming(m);
     });
 
     this.socket.typingStart.subscribe((d: any) => {
-      if (d.conversationId === this.conversationId && d.senderId === this.otherUserId) {
-        this.remoteTyping = true;
+      if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
+        this.remoteTyping.set(true);
       }
     });
     this.socket.typingStop.subscribe((d: any) => {
-      if (d.conversationId === this.conversationId && d.senderId === this.otherUserId) {
-        this.remoteTyping = false;
+      if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
+        this.remoteTyping.set(false);
       }
     });
 
-    this.loading = false;
+    this.loading.set(false);
   }
 
   private async loadKeyPair(): Promise<{ privateKeyPem: string } | null> {
@@ -132,7 +145,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   async loadHistory(): Promise<void> {
-    const dtos = await this.messageService.getBetween(this.otherUserId, 50, 0);
+    const dtos = await this.messageService.getBetween(this.otherUserId(), 50, 0);
     const decrypted: any[] = [];
     for (const dto of dtos) {
       const text = await this.decryptMessage(dto);
@@ -141,18 +154,18 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         senderId: dto.sender_id,
         text,
         createdAt: dto.created_at,
-        isMine: dto.sender_id === this.currentUserId,
+        isMine: dto.sender_id === this.currentUserId(),
         isRead: dto.is_read,
       });
     }
     decrypted.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    this.messages = decrypted;
+    this.messages.set(decrypted);
     this.scrollToBottom();
   }
 
   private async decryptMessage(dto: any): Promise<string> {
     try {
-      if (!this.privateKeyPem) {
+      if (!this.privateKeyPem()) {
         return '[encrypted]';
       }
       return await this.encryption.decryptMessage(
@@ -160,7 +173,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         dto.iv,
         dto.auth_tag,
         dto.session_key,
-        this.privateKeyPem,
+        this.privateKeyPem(),
       );
     } catch {
       return '[encrypted]';
@@ -168,7 +181,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   async markHistoryRead(): Promise<void> {
-    for (const m of this.messages) {
+    for (const m of this.messages()) {
       if (m.isMine || m.isRead) {
         continue;
       }
@@ -183,22 +196,22 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   async send(): Promise<void> {
-    const text = this.draft.trim();
-    if (!text || this.sending || !this.recipientPublicKeyPem) {
+    const text = this.draft().trim();
+    if (!text || this.sending() || !this.recipientPublicKeyPem()) {
       return;
     }
-    this.sending = true;
-    this.draft = '';
+    this.sending.set(true);
+    this.draft.set('');
 
     try {
       const payload = await this.encryption.encryptMessage(
         text,
-        this.recipientPublicKeyPem,
+        this.recipientPublicKeyPem(),
       );
       await new Promise<void>((resolve, reject) => {
         this.socket.sendMessage(
           {
-            receiverId: this.otherUserId,
+            receiverId: this.otherUserId(),
             content: payload.content,
             sessionKey: payload.sessionKey,
             iv: payload.iv,
@@ -213,19 +226,22 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           },
         );
       });
-      this.messages.push({
-        id: `msg-${Date.now()}`,
-        senderId: this.currentUserId,
-        text,
-        createdAt: new Date().toISOString(),
-        isMine: true,
-        isRead: true,
-      });
+      this.messages.update((msgs) => [
+        ...msgs,
+        {
+          id: `msg-${Date.now()}`,
+          senderId: this.currentUserId(),
+          text,
+          createdAt: new Date().toISOString(),
+          isMine: true,
+          isRead: true,
+        },
+      ]);
       this.scrollToBottom();
     } catch (err: any) {
-      this.error = err?.message || 'Failed to send message';
+      this.error.set(err?.message || 'Failed to send message');
     } finally {
-      this.sending = false;
+      this.sending.set(false);
     }
   }
 
@@ -236,27 +252,30 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       auth_tag: message.auth_tag,
       session_key: message.session_key,
     }).then((text) => {
-      this.messages.push({
-        id: message.id,
-        senderId: message.sender_id,
-        text,
-        createdAt: message.created_at,
-        isMine: false,
-        isRead: false,
-      });
+      this.messages.update((msgs) => [
+        ...msgs,
+        {
+          id: message.id,
+          senderId: message.sender_id,
+          text,
+          createdAt: message.created_at,
+          isMine: false,
+          isRead: false,
+        },
+      ]);
       this.scrollToBottom();
     });
   }
 
   onTyping(): void {
-    this.socket.emitTypingStart(this.conversationId, this.otherUserId);
+    this.socket.emitTypingStart(this.conversationId, this.otherUserId());
   }
 
   onTypingStop(): void {
-    this.socket.emitTypingStop(this.conversationId, this.otherUserId);
+    this.socket.emitTypingStop(this.conversationId, this.otherUserId());
   }
 
-  trackById = (_index: number, m: any) => m.id || '';
+  trackById = (_index: number, m: { id?: string }) => m.id || '';
 
   private scrollToBottom(): void {
     setTimeout(() => {

@@ -2,20 +2,20 @@
   <div class="page-header">
     <button class="btn btn-outline" (click)="goBack()">← Back</button>
     <div class="title">
-      <div class="name">{{ otherUser?.username || otherUserId || 'Loading…' }}</div>
-      <div class="sub">{{ remoteTyping ? 'typing…' : (otherUser?.status || 'offline') }}</div>
+      <div class="name">{{ otherUser()?.username || otherUserId() || 'Loading…' }}</div>
+      <div class="sub">{{ remoteTyping() ? 'typing…' : (otherUser()?.status || 'offline') }}</div>
     </div>
   </div>
 
-  @if (error) {
-    <div class="alert alert-error">{{ error }}</div>
+  @if (error()) {
+    <div class="alert alert-error">{{ error() }}</div>
   }
 
   <div class="messages">
-    @if (messages.length === 0 && !loading) {
+    @if (messages().length === 0 && !loading()) {
       <div class="empty">No messages yet. Send the first one!</div>
     }
-    @for (m of messages; track trackById) {
+    @for (m of messages(); track m.id) {
       <div class="message" [class.mine]="m.isMine">
         <div class="bubble">{{ m.text }}</div>
         <div class="meta">
@@ -36,12 +36,11 @@
       (input)="onTyping()"
       (blur)="onTypingStop()"
       (keydown.enter)="send()"
-      [disabled]="sending || !recipientPublicKeyPem || loading"
     ></textarea>
-    <button class="btn btn-send" (click)="send()" [disabled]="sending || !draft.trim() || !recipientPublicKeyPem || loading">
-      {{ sending ? 'Sending…' : 'Send' }}
+    <button class="btn btn-send" (click)="send()" [disabled]="sending() || !draft().trim() || !recipientPublicKeyPem() || loading()">
+      {{ sending() ? 'Sending…' : 'Send' }}
     </button>
-    @if (!recipientPublicKeyPem && !loading) {
+    @if (!recipientPublicKeyPem() && !loading()) {
       <div class="hint">Unable to encrypt: recipient's public key is unavailable.</div>
     }
   </div>

@@ -3,25 +3,25 @@
     <h1>My Account</h1>
     <div class="header-actions">
       <button class="btn btn-outline" (click)="toggleEdit()">
-        {{ editing ? 'Cancel' : 'Edit' }}
+        {{ editing() ? 'Cancel' : 'Edit' }}
       </button>
       <button class="btn btn-outline" (click)="logout()">Logout</button>
     </div>
   </div>
 
-  @if (error) {
-    <div class="alert alert-error">{{ error }}</div>
+  @if (error()) {
+    <div class="alert alert-error">{{ error() }}</div>
   }
 
-  @if (loading && !user) {
+  @if (loading()) {
     <div class="empty">Loading account…</div>
   }
 
-  @if (user && !loading) {
-    <div class="account-card">
+  @if (user()) {
+    <form [formGroup]="form" class="account-card">
       <div class="account-field">
         <span class="label">Username</span>
-        @if (editing) {
+        @if (editing()) {
           <input
             formControlName="username"
             type="text"
@@ -31,12 +31,12 @@
             class="edit-input"
           />
         } @else {
-          <span class="value">{{ user.username }}</span>
+          <span class="value">{{ user()?.username }}</span>
         }
       </div>
       <div class="account-field">
         <span class="label">Email</span>
-        @if (editing) {
+        @if (editing()) {
           <input
             formControlName="email"
             type="email"
@@ -44,12 +44,12 @@
             class="edit-input"
           />
         } @else {
-          <span class="value">{{ user.email }}</span>
+          <span class="value">{{ user()?.email }}</span>
         }
       </div>
       <div class="account-field">
         <span class="label">Password</span>
-        @if (editing) {
+        @if (editing()) {
           <input
             formControlName="password"
             type="password"
@@ -63,23 +63,21 @@
       </div>
       <div class="account-field">
         <span class="label">Status</span>
-        <span class="badge" [class]="statusClass(user.status)">{{
-          user.status
-        }}</span>
+        <span class="badge" [class]="statusClass(user()?.status)">{{ user()?.status }}</span>
       </div>
       <div class="account-field">
         <span class="label">Public key</span>
-        <span class="value key">{{ (user.public_key || user.publicKey || '').slice(0, 24) }}…</span>
+        <span class="value key">{{ (user()?.publicKey || '').slice(0, 24) }}…</span>
       </div>
 
-      @if (editing) {
+      @if (editing()) {
         <div class="account-actions">
-          <button class="btn btn-primary" (click)="updateProfile()" [disabled]="saving || form.invalid">
-            {{ saving ? 'Saving…' : 'Save changes' }}
+          <button class="btn btn-primary" (click)="updateProfile()" [disabled]="saving() || form.invalid">
+            {{ saving() ? 'Saving…' : 'Save changes' }}
           </button>
           <button class="btn btn-outline" (click)="toggleEdit()">Cancel</button>
         </div>
       }
-    </div>
+    </form>
   }
 </div>

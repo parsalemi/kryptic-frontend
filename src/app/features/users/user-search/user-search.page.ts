@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UserService } from '../../../core/services/user.service';
@@ -6,6 +6,8 @@ import { UserService } from '../../../core/services/user.service';
 /**
  * User search page.
  * Find another user by exact username and open a conversation with them.
+ *
+ * All state is exposed as Angular Signals for reactive rendering.
  */
 @Component({
   selector: 'app-user-search',
@@ -23,29 +25,33 @@ export class UserSearchPage {
     username: ['', [Validators.required, Validators.minLength(3)]],
   });
 
-  protected results: any[] = [];
-  protected loading = false;
-  protected error = '';
+  /** Reactive search results. */
+  protected readonly results: WritableSignal<any[]> = signal<any[]>([]);
+  /** Reactive loading state. */
+  protected readonly loading: WritableSignal<boolean> = signal<boolean>(false);
+  /** Reactive error message. */
+  protected readonly error: WritableSignal<string> = signal<string>('');
 
   async search(): Promise<void> {
     const username = this.form.value.username?.trim();
     if (!username) {
       return;
     }
-    this.loading = true;
-    this.error = '';
-    this.results = [];
+    this.loading.set(true);
+    this.error.set('');
+    this.results.set([]);
     try {
       const user = await this.userService.search(username);
-      this.results = user ? [user] : [];
-      if (!user) {
-        this.error = 'No user found with that username.';
+      if (user) {
+        this.results.set([user]);
+      } else {
+        this.error.set('No user found with that username.');
       }
     } catch (err: any) {
-      this.error = err?.message || 'Search failed.';
-      this.results = [];
+      this.error.set(err?.message || 'Search failed.');
+      this.results.set([]);
     } finally {
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 
