@@ -208,7 +208,18 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         text,
         this.recipientPublicKeyPem(),
       );
+
+      // Check socket is connected before sending
+      if (!this.socket.isConnected()) {
+        throw new Error('Socket not connected. Please try again.');
+      }
+
+      // Send with timeout so we never hang forever
       await new Promise<void>((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          reject(new Error('Message send timed out. Please try again.'));
+        }, 10000);
+
         this.socket.sendMessage(
           {
             receiverId: this.otherUserId(),
@@ -218,6 +229,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
             authTag: payload.authTag,
           },
           (result) => {
+            clearTimeout(timeoutId);
             if (result?.ok) {
               resolve();
             } else {

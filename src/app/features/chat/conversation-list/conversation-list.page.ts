@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
-import { Router, NavigationEnd } from '@angular/router';
+import { Router, NavigationEnd, RouterLink } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
@@ -22,7 +22,7 @@ import { conversationIdFor } from '../../../core/models/message';
 @Component({
   selector: 'app-conversation-list',
   standalone: true,
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './conversation-list.html',
   styleUrl: './conversation-list.scss',
 })

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { ENVIRONMENT } from '../config/env.token';
@@ -20,7 +20,7 @@ export interface SocketTypingEvent {
  * proxy.conf.json in dev). Authentication via Socket.io `auth` option
  * (Bearer access token), verified by the backend on every connection.
  *
- * All events are exposed as Observables so UI components react declaratively.
+ * All state is exposed as Angular Signals for reactive rendering.
  */
 @Injectable({ providedIn: 'root' })
 export class SocketService {
@@ -33,6 +33,10 @@ export class SocketService {
   private readonly typingStart$ = new Subject<SocketTypingEvent>();
   private readonly typingStop$ = new Subject<SocketTypingEvent>();
 
+  /** Reactive socket connection state. */
+  private readonly _isConnected: WritableSignal<boolean> = signal<boolean>(false);
+  readonly isConnected = this._isConnected.asReadonly();
+
   /** Connect with a Bearer access token. Idempotent. */
   connect(accessToken: string): void {
     if (this.socket?.connected) {
@@ -43,8 +47,14 @@ export class SocketService {
       transports: ['websocket', 'polling'],
     });
 
-    this.socket.on('connect', () => this.connected$.next(true));
-    this.socket.on('disconnect', () => this.connected$.next(false));
+    this.socket.on('connect', () => {
+      this._isConnected.set(true);
+      this.connected$.next(true);
+    });
+    this.socket.on('disconnect', () => {
+      this._isConnected.set(false);
+      this.connected$.next(false);
+    });
 
     this.socket.on('message_received', (payload: any) =>
       this.messageReceived$.next(this.toMessageEvent(payload)),
@@ -63,6 +73,7 @@ export class SocketService {
   disconnect(): void {
     this.socket?.disconnect();
     this.socket = null;
+    this._isConnected.set(false);
     this.connected$.next(false);
   }
 
