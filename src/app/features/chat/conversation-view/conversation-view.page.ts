@@ -11,11 +11,7 @@ import { conversationIdFor } from '../../../core/models/message';
 
 /**
  * Conversation view page.
- * End-to-end encrypted real-time chat with one other user:
- *   - History is decrypted client-side with our RSA private key.
- *   - Outgoing messages are encrypted with the recipient's RSA public key
- *     (hybrid AES-256-GCM + RSA-4096 OAEP) before being sent.
- *   - Socket.io delivers messages in real time.
+ * End-to-end encrypted real-time chat with one other user.
  *
  * All state is exposed as Angular Signals for reactive rendering.
  */
@@ -39,31 +35,19 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private sub?: Subscription;
   private readonly routerSub = new Subscription();
 
-  /** The other user's ID. */
   protected readonly otherUserId = signal<string>('');
-  /** The current user's ID. */
   protected readonly currentUserId = signal<string>('');
-  /** The other user's profile. */
   protected readonly otherUser: WritableSignal<any> = signal<any>(null);
-  /** The other user's RSA public key PEM. */
   protected readonly recipientPublicKeyPem = signal<string>('');
-  /** Our RSA private key PEM (from IndexedDB). */
   protected readonly privateKeyPem = signal<string>('');
-  /** The list of messages in this conversation. */
   protected readonly messages: WritableSignal<any[]> = signal<any[]>([]);
-  /** Whether a request is in flight. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
-  /** The draft message text. */
   protected readonly draft = signal<string>('');
-  /** Whether a message is being sent. */
   protected readonly sending: WritableSignal<boolean> = signal<boolean>(false);
-  /** Whether the other user is typing. */
   protected readonly remoteTyping: WritableSignal<boolean> = signal<boolean>(false);
-  /** Last error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
 
   async ngOnInit(): Promise<void> {
-    // Always refresh when this route is activated (handles route reuse).
     this.routerSub.add(
       this.router.events
         .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
@@ -84,54 +68,69 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.loading.set(true);
     this.error.set('');
 
-    // Wait for socket to be connected before proceeding
-    await this.socket.connect(this.auth.accessToken);
-
-    const [me, keyPair] = await Promise.all([
-      this.userService.me(),
-      this.loadKeyPair(),
-    ]);
-    this.currentUserId.set(me.id);
-    this.privateKeyPem.set(keyPair?.privateKeyPem || '');
-
-    this.conversationId = conversationIdFor(this.currentUserId(), this.otherUserId());
-    this.socket.joinConversation(this.otherUserId());
-
-    this.recipientPublicKeyPem.set(await this.userService.getPublicKey(this.otherUserId()));
     try {
-      this.otherUser.set(await this.userService.getById(this.otherUserId()));
-    } catch {
-      /* profile unavailable */
+      // Connect socket first
+      await this.socket.connect(this.auth.accessToken);
+
+      const [me, keyPair] = await Promise.all([
+        this.userService.me(),
+        this.loadKeyPair(),
+      ]);
+      this.currentUserId.set(me.id);
+      this.privateKeyPem.set(keyPair?.privateKeyPem || '');
+
+      this.conversationId = conversationIdFor(this.currentUserId(), this.otherUserId());
+      this.socket.joinConversation(this.otherUserId());
+
+      // Fetch recipient's public key and profile
+      const [publicKey, otherUser] = await Promise.all([
+        this.userService.getPublicKey(this.otherUserId()).catch((err) => {
+          console.error('[ConversationView] getPublicKey failed:', err);
+          return null;
+        }),
+        this.userService.getById(this.otherUserId()).catch((err) => {
+          console.error('[ConversationView] getById failed:', err);
+          return null;
+        }),
+      ]);
+
+      this.recipientPublicKeyPem.set(publicKey || '');
+      if (otherUser) {
+        this.otherUser.set(otherUser);
+      }
+
+      await this.loadHistory();
+      await this.markHistoryRead();
+
+      // Set up socket listeners
+      this.sub?.unsubscribe();
+      this.sub = this.socket.messageReceived.subscribe((event: any) => {
+        if (event.conversationId !== this.conversationId) {
+          return;
+        }
+        const m = event.message;
+        if (m.sender_id === this.currentUserId()) {
+          return;
+        }
+        this.addIncoming(m);
+      });
+
+      this.socket.typingStart.subscribe((d: any) => {
+        if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
+          this.remoteTyping.set(true);
+        }
+      });
+      this.socket.typingStop.subscribe((d: any) => {
+        if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
+          this.remoteTyping.set(false);
+        }
+      });
+
+      this.loading.set(false);
+    } catch (err: any) {
+      this.error.set(err?.message || 'Failed to load conversation.');
+      this.loading.set(false);
     }
-
-    await this.loadHistory();
-    await this.markHistoryRead();
-
-    // Unsubscribe old socket listener before creating a new one.
-    this.sub?.unsubscribe();
-    this.sub = this.socket.messageReceived.subscribe((event: any) => {
-      if (event.conversationId !== this.conversationId) {
-        return;
-      }
-      const m = event.message;
-      if (m.sender_id === this.currentUserId()) {
-        return;
-      }
-      this.addIncoming(m);
-    });
-
-    this.socket.typingStart.subscribe((d: any) => {
-      if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
-        this.remoteTyping.set(true);
-      }
-    });
-    this.socket.typingStop.subscribe((d: any) => {
-      if (d.conversationId === this.conversationId && d.senderId === this.otherUserId()) {
-        this.remoteTyping.set(false);
-      }
-    });
-
-    this.loading.set(false);
   }
 
   private async loadKeyPair(): Promise<{ privateKeyPem: string } | null> {
@@ -198,11 +197,18 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   async send(): Promise<void> {
     const text = this.draft().trim();
-    if (!text || this.sending() || !this.recipientPublicKeyPem()) {
+    if (!text || this.sending()) {
       return;
     }
+
+    if (!this.recipientPublicKeyPem()) {
+      this.error.set('Cannot send: recipient public key not available.');
+      return;
+    }
+
     this.sending.set(true);
     this.draft.set('');
+    this.error.set('');
 
     try {
       const payload = await this.encryption.encryptMessage(
@@ -210,12 +216,10 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         this.recipientPublicKeyPem(),
       );
 
-      // Check socket is connected before sending
       if (!this.socket.isConnected()) {
         throw new Error('Socket not connected. Please try again.');
       }
 
-      // Send with timeout so we never hang forever
       await new Promise<void>((resolve, reject) => {
         const timeoutId = setTimeout(() => {
           reject(new Error('Message send timed out. Please try again.'));
@@ -253,6 +257,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       this.scrollToBottom();
     } catch (err: any) {
       this.error.set(err?.message || 'Failed to send message');
+      this.draft.set(text);
     } finally {
       this.sending.set(false);
     }

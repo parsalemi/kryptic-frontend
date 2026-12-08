@@ -37,7 +37,8 @@
       (blur)="onTypingStop()"
       (keydown.enter)="send()"
     ></textarea>
-    <button class="btn btn-send" (click)="send()" [disabled]="sending() || !draft().trim() || !recipientPublicKeyPem() || loading()">
+    <!-- <button class="btn btn-send" (click)="send()" [disabled]="sending() || !draft().trim() || !recipientPublicKeyPem() || loading()"> -->
+    <button class="btn btn-send" (click)="send()" [disabled]="sending() || !draft().trim()">
       {{ sending() ? 'Sending…' : 'Send' }}
     </button>
     @if (!recipientPublicKeyPem() && !loading()) {
