@@ -7,8 +7,11 @@
 # ---------------------------------------------------------------------------
 
 # Build stage
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
+
+# Angular's esbuild pipeline needs more than the default Node heap.
+ENV NODE_OPTIONS=--max-old-space-size=4096
 
 # Install dependencies first (better layer caching)
 COPY package*.json ./

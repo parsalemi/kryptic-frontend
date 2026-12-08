@@ -1,0 +1,12 @@
+# Keep the Docker build context small and avoid copying host-platform binaries.
+node_modules
+dist
+.angular
+.git
+.gitignore
+*.log
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+coverage
