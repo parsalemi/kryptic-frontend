@@ -140,6 +140,54 @@
   color: #fca5a5;
 }
 
+.alert-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  text-align: left;
+}
+
+.alert-success {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #4ade80;
+}
+
+.key-card {
+  margin-top: 1.25rem;
+}
+
+.key-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.key-card-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.hint {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 0 0 1rem;
+}
+
+.key-card .alert {
+  text-align: left;
+  margin-bottom: 0.75rem;
+}
+
+.key-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .badge {
   font-size: 0.68rem;
   font-weight: 700;

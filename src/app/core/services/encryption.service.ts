@@ -35,6 +35,28 @@ export class EncryptionService {
     return { publicKeyPem, privateKeyPem };
   }
 
+  /**
+   * Human-readable fingerprint of a public key: SHA-256 of the SPKI DER,
+   * grouped in blocks of four hex characters. Shown on the account page so a
+   * user can tell which key this browser actually holds.
+   */
+  async fingerprint(publicKeyPem: string): Promise<string> {
+    if (!publicKeyPem) {
+      return '';
+    }
+    try {
+      const der = this.pemToArrayBuffer(publicKeyPem, 'PUBLIC KEY');
+      const digest = await crypto.subtle.digest('SHA-256', der);
+      const hex = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+      return hex.match(/.{1,4}/g)?.join(' ') ?? hex;
+    } catch {
+      return '';
+    }
+  }
+
   /** Import a PEM public key (SPKI) as a CryptoKey usable for encryption. */
   async importPublicKey(pem: string): Promise<CryptoKey> {
     const spki = this.pemToArrayBuffer(pem, 'PUBLIC KEY');
