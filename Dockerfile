@@ -15,7 +15,7 @@ ENV NODE_OPTIONS=--max-old-space-size=4096
 
 # Install dependencies first (better layer caching)
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=2000 --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 
 # Copy the application source and build for production
 COPY . .

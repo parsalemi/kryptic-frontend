@@ -198,3 +198,15 @@
   border: 1px solid rgba(239, 68, 68, 0.4);
   color: #fca5a5;
 }
+
+.alert-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+.alert a {
+  color: #fbbf24;
+  text-decoration: underline;
+  font-weight: 600;
+}

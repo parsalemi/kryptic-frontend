@@ -20,40 +20,55 @@ stores ciphertext and cannot read them.
   * **Session key** — RSA-4096 OAEP/SHA-256, wrapped with the recipient's public key.
 * Each user generates an RSA key pair at registration. The **public key** is sent
   to the backend; the **private key never leaves the browser** (stored in
-  IndexedDB).
+  IndexedDB, keyed per user id).
 * To send a message: encrypt text with AES, wrap the AES key with the
   recipient's RSA public key, send `{content, sessionKey, iv, authTag}`.
+* The same session key is also wrapped for the **sender** (`senderKey`), so your
+  own message history can be decrypted after a reload.
 * To receive: unwrap the session key with your private key, then decrypt the
   AES content.
+* At login the app also makes sure a key pair exists locally and publishes its
+  public key, which repairs accounts created before keys were uploaded.
 
-Backend routes consumed (see `../kryptic-backend`):
+### Key storage and recovery
+
+* The private key is stored in **IndexedDB, keyed by user id**, so two accounts
+  used in the same browser keep separate keys.
+* The backend stores only the public key. **My Account** shows its SHA-256
+  fingerprint and whether this browser holds the matching private key.
+* A stored pair is only used when its public half matches the backend key, so a
+  stale pair is never silently used to decrypt the wrong messages.
+* If you sign in on a browser without the private key (another device, cleared
+  site data, private window), the account page reports **missing** and every
+  message shows “private key unavailable”. Use **Generate new key pair** to
+  replace it: the new public key is uploaded and the previous local key is
+  deleted. Messages encrypted for the old key can never be recovered, and other
+  devices must generate a new pair before they can read new messages again.
+
+Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| POST | `/auth/register` | register (needs `public_key`) |
-| POST | `/auth/login` | login (returns access + refresh tokens) |
-| POST | `/auth/refresh` | refresh access token |
-| POST | `/auth/logout` | revoke refresh token |
-| GET | `/auth/me` | own profile |
-| GET/POST | `/users/…` | profile, search, public key, status |
-| POST | `/messages` | send an encrypted message |
-| GET | `/messages/:userId` | message history |
-| GET | `/messages/unread` | unread messages |
-| POST | `/messages/:id/read` | mark read |
+| POST | `/api/auth/register` | register (needs `public_key`) |
+| POST | `/api/auth/login` | login (returns access + refresh tokens) |
+| POST | `/api/auth/refresh` | refresh access token |
+| POST | `/api/auth/logout` | revoke refresh token |
+| GET | `/api/users/me` | own profile |
+| PUT | `/api/users/me` | update profile / backfill `public_key` |
+| GET | `/api/users/:id/public-key` | recipient public key |
+| GET | `/api/users/search?username=` | find a user |
+| GET | `/api/messages/conversations` | latest message per contact |
+| GET | `/api/messages/:userId` | message history |
+| GET | `/api/messages/unread` | unread messages |
+| POST | `/api/messages/:id/read` | mark read |
 
-Socket.io (authenticated via `auth:{token}`): `join_conversation`,
-`send_message`, `message_received`, `new_message`, `mark_read`,
-`typing_start/stop`.
+Socket.io (default namespace `/`, authenticated via `auth:{token}`):
+`join_conversation`, `send_message`, `message_received`, `new_message`,
+`presence_update`, `message_read`, `mark_read`, `typing_start/stop`.
 
-> **Backend wiring note:** the backend `src/app.ts` mounts `/messages`,
-> `/users`, `/media` but does **not** mount the auth router. For
-> `/auth/register`, `/auth/login`, etc. to work, add to
-> `kryptic-backend/src/app.ts`:
-> ```ts
-> import authRoute from './routes/auth.route.js';
-> ...
-> app.use('/auth', authRoute);
-> ```
+> **Socket path gotcha:** connect with `io({ path: '/socket.io', auth })`.
+> `io('/socket.io')` treats the argument as a *namespace* and fails with
+> "Invalid namespace".
 
 ## Running locally (without Docker)
 
@@ -89,15 +104,16 @@ docker compose down
 
 ### How docker-compose works from a different folder
 
-Docker Compose resolves every **relative path** (build context, volumes,
-`env_file`) relative to the folder that **contains the compose file** — here
-`kryptic/` — **not** relative to the folder you run the command from.
+Docker Compose resolves every **relative path** (build context, volumes)
+relative to the folder that **contains the compose file** — here `kryptic/` —
+**not** relative to the folder you run the command from. The compose file sits
+next to the two project folders, so it is intentionally outside both git
+repositories.
 
-So `docker compose up` run from `kryptic/` uses:
+So `docker compose up` uses:
 
 * `build: context: ./kryptic-backend` -> `kryptic/kryptic-backend`
 * `build: context: ./kryptic-frontend` -> `kryptic/kryptic-frontend`
-* `env_file: ./kryptic-backend/.env.development` -> backend env
 * `volumes: - postgres_data:/var/lib/postgresql/data`
 
 All three services share the `kryptic-network` bridge, so they reach each other
@@ -108,19 +124,43 @@ by service name. Inside the network the frontend reaches the backend at
 
 The frontend (nginx) proxies `/api` and `/socket.io` to the backend container,
 so the browser talks to the frontend on the same origin — no CORS issues.
-Published ports: frontend `80`, backend `3000`, postgres `5432`.
+
+Only the frontend is published (`http://localhost:80`). Backend and database
+stay on the internal network, so the stack does not clash with a local dev
+server or database. The backend container applies migrations on start, and all
+environment values are set in `docker-compose.yml`; no `.env` file is required.
+
+To wipe the database and start over:
+
+```sh
+docker compose down -v
+```
+
+## Testing
+
+```sh
+npm test           # unit tests (vitest via ng test)
+npm run test:e2e   # protocol e2e against http://localhost:3000
+E2E_BASE=http://localhost npm run test:e2e   # ...or the Docker stack
+```
+
+The e2e script creates throwaway users each run and is safe to repeat.
 
 ## Branch strategy
 
 `master` is never touched directly. `main` is the integration branch. Each area
-of work was developed on its own feature branch and merged into `main` with
-`--no-ff` (preserving branch history):
+of work was developed on its own feature branch and merged into `main`:
 
 * `feature/infrastructure` — docker-compose, Dockerfile, nginx proxy, core
   layer (config, models, services, guards, interceptors, storage)
 * `feature/auth` — login/register, RSA key pair generation
-* `feature/user-profile` — user search + profile pages
-* `feature/chat` — conversation list, conversation view, real-time messaging
+* `feature/user-profile` — user search + account page
+* `feature/chat` / `feature/chat-real` — conversation list, conversation view,
+  real-time encrypted messaging
+* `feature/frontend-rebuild` — clean rewrite of the rendering layer for
+  reliable, Signal-based state
+
+The backend mirrors this on its own `main` branch.
 
 ## Project structure (frontend)
 
@@ -137,8 +177,8 @@ src/
       guards/        - authGuard, guestGuard
       interceptors/  - tokenInterceptor, errorInterceptor
     features/
-      auth/          - login, register
-      users/         - user-search, user-profile
+      auth/          - login, register, account (profile view/edit)
+      users/         - user-search
       chat/          - conversation-list, conversation-view
     shared/
       components/    - navbar

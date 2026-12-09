@@ -28,6 +28,15 @@
     </div>
   }
 
+  @if (!privateKeyPem() && !loading()) {
+    <div class="alert alert-warning">
+      Your private key is not stored in this browser, so encrypted messages cannot be
+      read here.
+      <a routerLink="/account">Create a new key pair</a> to use this browser (older
+      messages will stay unreadable).
+    </div>
+  }
+
   <div class="messages">
     @if (loading()) {
       <div class="empty">Loading messages…</div>

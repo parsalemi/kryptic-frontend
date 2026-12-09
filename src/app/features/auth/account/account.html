@@ -66,8 +66,8 @@
         <span class="badge" [class]="statusClass(user()?.status || 'offline')">{{ user()?.status || 'offline' }}</span>
       </div>
       <div class="account-field">
-        <span class="label">Public key</span>
-        <span class="value key">{{ (user()?.publicKey || '').slice(0, 24) }}…</span>
+        <span class="label">Key fingerprint</span>
+        <span class="value key">{{ keyFingerprint() || '—' }}</span>
       </div>
 
       @if (editing()) {
@@ -79,5 +79,71 @@
         </div>
       }
     </form>
+
+    <section class="account-card key-card">
+      <div class="key-card-header">
+        <h2>Encryption keys</h2>
+        <span class="badge" [class.online]="keyPresent()" [class.offline]="!keyPresent()">
+          {{ keyPresent() ? 'ready' : 'missing' }}
+        </span>
+      </div>
+
+      <p class="hint">
+        Messages are encrypted in this browser with a private key that never leaves
+        this device. This browser
+        {{ keyPresent() ? 'holds the private key for this account' : 'does not hold the private key for this account' }},
+        so messages
+        {{ keyPresent() ? 'can be decrypted here.' : 'cannot be decrypted here until it has a matching key.' }}
+      </p>
+
+      @if (!keyPresent()) {
+        <div class="alert alert-warning">
+          Without the matching private key, every conversation shows
+          “private key unavailable”. Creating a new pair makes this browser
+          usable again, but messages sent before now can never be decrypted.
+        </div>
+      }
+
+      @if (keyNotice()) {
+        <div class="alert alert-success">{{ keyNotice() }}</div>
+      }
+      @if (keyError()) {
+        <div class="alert alert-error">{{ keyError() }}</div>
+      }
+
+      @if (!confirmRegenerate()) {
+        <div class="key-actions">
+          <button
+            class="btn btn-outline"
+            (click)="requestRegenerate()"
+            [disabled]="regeneratingKey()"
+          >
+            Generate new key pair
+          </button>
+        </div>
+      } @else {
+        <div class="alert alert-warning">
+          Replace this account's key pair? Old messages will remain encrypted
+          and unreadable forever, including on this device. Other browsers
+          signed in to this account will stop being able to read new messages.
+        </div>
+        <div class="key-actions">
+          <button
+            class="btn btn-primary"
+            (click)="regenerateKeyPair()"
+            [disabled]="regeneratingKey()"
+          >
+            {{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}
+          </button>
+          <button
+            class="btn btn-outline"
+            (click)="cancelRegenerate()"
+            [disabled]="regeneratingKey()"
+          >
+            Cancel
+          </button>
+        </div>
+      }
+    </section>
   }
 </div>
