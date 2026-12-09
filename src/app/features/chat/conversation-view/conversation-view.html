@@ -45,7 +45,61 @@
     }
     @for (m of messages(); track m.id) {
       <div class="message" [class.mine]="m.isMine">
-        <div class="bubble">{{ m.text }}</div>
+        @if (m.attachment; as attachment) {
+          <div class="bubble bubble-media">
+            @if (!attachment.url && !attachment.error) {
+              <div class="media-placeholder">
+                <span class="spinner" aria-hidden="true"></span>
+                Decrypting {{ attachment.type }}…
+              </div>
+            } @else if (attachment.error) {
+              <div class="media-placeholder media-error">{{ attachment.error }}</div>
+            } @else if (attachment.url) {
+              @switch (attachment.type) {
+                @case ('image') {
+                  <a
+                    class="media-link"
+                    [href]="attachment.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      class="media media-image"
+                      [src]="attachment.url"
+                      [alt]="attachment.name"
+                    />
+                  </a>
+                }
+                @case ('video') {
+                  <video
+                    class="media media-video"
+                    [src]="attachment.url"
+                    controls
+                    preload="metadata"
+                  ></video>
+                }
+                @case ('audio') {
+                  <audio
+                    class="media media-audio"
+                    [src]="attachment.url"
+                    controls
+                    preload="metadata"
+                  ></audio>
+                }
+              }
+            }
+
+            @if (m.text) {
+              <div class="media-caption">{{ m.text }}</div>
+            }
+            <div class="media-info">
+              <span class="media-name">{{ attachment.name }}</span>
+              <span class="media-size">{{ formatFileSize(attachment.size) }}</span>
+            </div>
+          </div>
+        } @else {
+          <div class="bubble">{{ m.text }}</div>
+        }
         <div class="meta">
           <span class="time">{{ formatTime(m.createdAt) }}</span>
           @if (m.isMine) {
@@ -57,19 +111,68 @@
   </div>
 
   <div class="composer">
-    <textarea
-      [(ngModel)]="draft"
-      name="draft"
-      placeholder="Type a message…"
-      (input)="onTyping()"
-      (blur)="onTypingStop()"
-      (keydown.enter)="onEnter($event)"
-    ></textarea>
-    <button class="btn btn-send" (click)="send()" [disabled]="sending()">
-      {{ sending() ? 'Sending…' : 'Send' }}
-    </button>
-    @if (!recipientPublicKeyPem() && !loading()) {
-      <div class="hint">Unable to encrypt: recipient's public key is unavailable.</div>
-    }
+    <div class="composer-inner">
+      @if (pendingFile(); as file) {
+        <div class="pending-file">
+          @if (pendingPreviewUrl()) {
+            <img class="pending-thumb" [src]="pendingPreviewUrl()" alt="" />
+          } @else {
+            <span class="pending-icon" aria-hidden="true">📎</span>
+          }
+          <div class="pending-info">
+            <span class="pending-name">{{ file.name }}</span>
+            <span class="pending-size">{{ formatFileSize(file.size) }}</span>
+          </div>
+          <button
+            class="btn-icon"
+            type="button"
+            (click)="clearPendingFile()"
+            [disabled]="sending()"
+            aria-label="Remove attachment"
+          >
+            ✕
+          </button>
+        </div>
+      }
+
+      @if (pendingFileError()) {
+        <div class="hint">{{ pendingFileError() }}</div>
+      }
+
+      <div class="composer-row">
+        <button
+          class="btn btn-attach"
+          type="button"
+          (click)="fileInput.click()"
+          [disabled]="sending()"
+          title="Attach an image, audio or video file"
+          aria-label="Attach file"
+        >
+          📎
+        </button>
+        <input
+          #fileInput
+          class="file-input"
+          type="file"
+          [attr.accept]="mediaAccept"
+          (change)="onFileSelected($event)"
+        />
+        <textarea
+          [(ngModel)]="draft"
+          name="draft"
+          placeholder="Type a message…"
+          (input)="onTyping()"
+          (blur)="onTypingStop()"
+          (keydown.enter)="onEnter($event)"
+        ></textarea>
+        <button class="btn btn-send" (click)="send()" [disabled]="sending()">
+          {{ sending() ? 'Sending…' : 'Send' }}
+        </button>
+      </div>
+
+      @if (!recipientPublicKeyPem() && !loading()) {
+        <div class="hint">Unable to encrypt: recipient's public key is unavailable.</div>
+      }
+    </div>
   </div>
 </div>

@@ -48,6 +48,25 @@ stores ciphertext and cannot read them.
   fetched from the backend at send time. A key change therefore applies
   immediately, even to conversations that were already open elsewhere.
 
+### Encrypted media (images, audio, video)
+
+Attachments use the same model, with a second layer for the file bytes:
+
+1. The file is encrypted in the browser with a **fresh AES-256-GCM key + IV**.
+2. Only the resulting **ciphertext** is uploaded (`POST /api/media?type=…`); the
+   server stores it as an opaque blob and never sees the file or its key.
+3. The media key, IV, MIME type, file name and size are placed in a versioned
+   JSON envelope (`{ v: 2, text, media }`) which is then encrypted as normal
+   message content. The recipient gets the media key only by decrypting the
+   message.
+4. On render, the client downloads the ciphertext (`GET /api/media/:id`),
+   decrypts it locally and shows a Blob URL. Only the two participants of the
+   message can download a file; anyone else gets a 404.
+
+Attachments are capped at 50 MB. The backend stores them under
+`uploads/media/<uploaderId>/` (not publicly served), links them to the message
+row, and deletes the file together with the message when it expires.
+
 Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 
 | Method | Endpoint | Purpose |
@@ -64,6 +83,8 @@ Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 | GET | `/api/messages/:userId` | message history |
 | GET | `/api/messages/unread` | unread messages |
 | POST | `/api/messages/:id/read` | mark read |
+| POST | `/api/media?type=` | upload encrypted attachment bytes |
+| GET | `/api/media/:id` | download encrypted attachment bytes |
 
 Socket.io (default namespace `/`, authenticated via `auth:{token}`):
 `join_conversation`, `send_message`, `message_received`, `new_message`,
@@ -162,6 +183,8 @@ of work was developed on its own feature branch and merged into `main`:
   real-time encrypted messaging
 * `feature/frontend-rebuild` — clean rewrite of the rendering layer for
   reliable, Signal-based state
+* `feature/encrypted-media` — client-side media encryption, upload/download,
+  attachment rendering and secure storage
 
 The backend mirrors this on its own `main` branch.
 
@@ -175,7 +198,7 @@ src/
     core/
       config/        - environment config + injection token
       models/        - domain models (user, message, conversation, auth)
-      services/      - ApiService, AuthService, EncryptionService, SocketService, UserService, MessageService
+      services/      - ApiService, AuthService, EncryptionService, SocketService, UserService, MessageService, MediaService
       storage/       - TokenStorage, IndexedDB keychain
       guards/        - authGuard, guestGuard
       interceptors/  - tokenInterceptor, errorInterceptor

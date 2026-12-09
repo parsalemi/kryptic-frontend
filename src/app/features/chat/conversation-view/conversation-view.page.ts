@@ -11,14 +11,26 @@ import { FormsModule } from '@angular/forms';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
+import {
+  formatBytes,
+  MAX_MEDIA_BYTES,
+  MEDIA_ACCEPT,
+  MediaService,
+  resolveMediaType,
+} from '../../../core/services/media.service';
 import { MessageService } from '../../../core/services/message.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
 import {
+  ChatAttachment,
   ChatMessage,
   conversationIdFor,
+  decodeMessage,
+  DecodedMessage,
+  encodeMediaMessage,
   MessageDto,
   SendMessageAck,
+  SendMessagePayload,
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
@@ -35,6 +47,10 @@ import { loadKeyPair } from '../../../core/storage/indexed-db';
  *   4. Load and decrypt history.
  *   5. Subscribe to incoming messages + typing + presence.
  *
+ * Media attachments are encrypted with a fresh AES key in the browser. The key
+ * and IV travel inside the encrypted message envelope; the server only sees
+ * opaque ciphertext file bytes.
+ *
  * All state is exposed as Angular Signals for reactive rendering.
  */
 @Component({
@@ -49,6 +65,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly userService = inject(UserService);
   private readonly messageService = inject(MessageService);
+  private readonly media = inject(MediaService);
   private readonly socket = inject(SocketService);
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
@@ -60,6 +77,10 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private ownKeyRefresh: Promise<boolean> | null = null;
   /** Message ids currently being decrypted, preventing duplicate appends. */
   private readonly incomingInFlight = new Set<string>();
+  /** Message ids whose attachment is currently downloading/decrypting. */
+  private readonly attachmentInFlight = new Set<string>();
+  /** Object URLs created for previews and decrypted attachments. */
+  private readonly objectUrls = new Set<string>();
   private readonly subscriptions = new Subscription();
   private socketSubscriptions = new Subscription();
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -81,6 +102,12 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
   /** The draft message text. */
   protected readonly draft = signal<string>('');
+  /** The file selected for the next message, if any. */
+  protected readonly pendingFile = signal<File | null>(null);
+  /** Local preview URL for a pending image. */
+  protected readonly pendingPreviewUrl = signal<string>('');
+  /** Validation error for the selected file. */
+  protected readonly pendingFileError = signal<string>('');
   /** Whether a message is being sent. */
   protected readonly sending: WritableSignal<boolean> = signal<boolean>(false);
   /** Whether the other user is typing. */
@@ -91,6 +118,8 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   protected readonly connected = this.socket.connected;
   /** Last socket connection error. */
   protected readonly connectionError = this.socket.connectionError;
+
+  protected readonly mediaAccept = MEDIA_ACCEPT;
 
   async ngOnInit(): Promise<void> {
     // Refresh whenever this route is (re)activated. Angular may reuse the
@@ -120,6 +149,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.otherUserId.set(userId);
     this.loading.set(true);
     this.error.set('');
+    this.revokeAllObjectUrls();
+    this.clearPendingFile();
+    this.attachmentInFlight.clear();
     this.messages.set([]);
 
     // Start the socket handshake immediately; it is awaited below.
@@ -243,32 +275,48 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private async loadHistory(): Promise<void> {
     const dtos = await this.messageService.getBetween(this.otherUserId(), 50, 0);
     const decrypted = await Promise.all(
-      dtos.map(async (dto): Promise<ChatMessage> => ({
-        id: dto.id,
-        senderId: dto.sender_id,
-        text: await this.decryptDto(dto),
-        createdAt: dto.created_at,
-        isMine: dto.sender_id === this.currentUserId(),
-        isRead: dto.is_read,
-      })),
+      dtos.map(async (dto): Promise<ChatMessage> => {
+        const decoded = await this.decryptDto(dto);
+        return this.toChatMessage(dto, decoded);
+      }),
     );
     decrypted.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     this.messages.set(this.dedupe(decrypted));
     this.scrollToBottom();
+    this.hydrateAllAttachments();
   }
 
-  private async decryptDto(dto: MessageDto, allowKeyRefresh = false): Promise<string> {
+  private toChatMessage(dto: MessageDto, decoded: DecodedMessage): ChatMessage {
+    const attachment: ChatAttachment | undefined = decoded.media
+      ? { ...decoded.media, loading: true }
+      : undefined;
+
+    return {
+      id: dto.id,
+      senderId: dto.sender_id,
+      text: decoded.text,
+      createdAt: dto.created_at,
+      isMine: dto.sender_id === this.currentUserId(),
+      isRead: dto.is_read,
+      ...(attachment !== undefined && { attachment }),
+    };
+  }
+
+  private async decryptDto(
+    dto: MessageDto,
+    allowKeyRefresh = false,
+  ): Promise<DecodedMessage> {
     const isMine = dto.sender_id === this.currentUserId();
     // Our own messages carry a copy of the session key wrapped with our public
     // key; incoming messages use the copy wrapped for the recipient (us).
     const wrappedSessionKey = isMine ? dto.sender_key : dto.session_key;
     if (!wrappedSessionKey) {
-      return '[unable to decrypt]';
+      return { text: '[unable to decrypt]' };
     }
 
     const decrypted = await this.tryDecrypt(dto, wrappedSessionKey);
     if (decrypted !== null) {
-      return decrypted;
+      return decodeMessage(decrypted);
     }
 
     // A live message may have been encrypted for a key pair that replaced ours
@@ -277,10 +325,10 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     if (allowKeyRefresh && (await this.refreshOwnKeyPair())) {
       const retried = await this.tryDecrypt(dto, wrappedSessionKey);
       if (retried !== null) {
-        return retried;
+        return decodeMessage(retried);
       }
     }
-    return '[unable to decrypt]';
+    return { text: '[unable to decrypt]' };
   }
 
   private async tryDecrypt(
@@ -356,13 +404,15 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   async send(): Promise<void> {
     const text = this.draft().trim();
-    if (!text || this.sending()) {
+    const file = this.pendingFile();
+    if ((!text && !file) || this.sending()) {
       return;
     }
 
     this.sending.set(true);
     this.draft.set('');
     this.error.set('');
+    this.pendingFileError.set('');
 
     try {
       // The recipient may have generated a new key pair since this
@@ -375,8 +425,13 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         );
       }
 
+      // Encrypt and upload before building the envelope so the media id is
+      // available inside the encrypted content.
+      const metadata = file ? await this.media.encryptAndUpload(file) : undefined;
+      const plaintext = metadata ? encodeMediaMessage(text, metadata) : text;
+
       const payload = await this.encryption.encryptMessage(
-        text,
+        plaintext,
         publicKey,
         this.ownPublicKeyPem || undefined,
       );
@@ -399,7 +454,20 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         ...(payload.senderKey !== undefined && { senderKey: payload.senderKey }),
         iv: payload.iv,
         authTag: payload.authTag,
+        ...(metadata !== undefined && {
+          mediaId: metadata.id,
+          mediaType: metadata.type,
+        }),
       });
+
+      const attachment =
+        metadata && file
+          ? {
+              ...metadata,
+              url: this.createObjectUrl(file),
+              loading: false,
+            }
+          : undefined;
 
       this.appendMessage({
         id: messageId,
@@ -408,7 +476,10 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         createdAt: new Date().toISOString(),
         isMine: true,
         isRead: false,
+        ...(attachment !== undefined && { attachment }),
       });
+
+      this.clearPendingFile();
     } catch (err: unknown) {
       this.error.set(this.messageOf(err, 'Failed to send message.'));
       this.draft.set(text);
@@ -439,14 +510,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     return this.recipientPublicKeyPem();
   }
 
-  private sendOverSocket(payload: {
-    receiverId: string;
-    content: string;
-    sessionKey: string;
-    senderKey?: string;
-    iv: string;
-    authTag: string;
-  }): Promise<string> {
+  private sendOverSocket(payload: SendMessagePayload): Promise<string> {
     return new Promise<string>((resolve, reject) => {
       const timeoutId = setTimeout(() => {
         reject(new Error('Message send timed out. Please try again.'));
@@ -483,15 +547,12 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.incomingInFlight.add(dto.id);
 
     try {
-      const text = await this.decryptDto(dto, true);
-      this.appendMessage({
-        id: dto.id,
-        senderId: dto.sender_id,
-        text,
-        createdAt: dto.created_at,
-        isMine: false,
-        isRead: false,
-      });
+      const decoded = await this.decryptDto(dto, true);
+      const message = this.toChatMessage(dto, decoded);
+      this.appendMessage(message);
+      if (message.attachment) {
+        void this.hydrateAttachment(message.id);
+      }
 
       try {
         await this.messageService.markRead(dto.id);
@@ -505,6 +566,105 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     } finally {
       this.incomingInFlight.delete(dto.id);
     }
+  }
+
+  private hydrateAllAttachments(): void {
+    for (const message of this.messages()) {
+      if (message.attachment && !message.attachment.url && !message.attachment.error) {
+        void this.hydrateAttachment(message.id);
+      }
+    }
+  }
+
+  /**
+   * Download and decrypt one attachment, then swap its placeholder for a Blob
+   * URL. Failures stay visible in the bubble instead of breaking the thread.
+   */
+  private async hydrateAttachment(messageId: string): Promise<void> {
+    if (this.attachmentInFlight.has(messageId)) {
+      return;
+    }
+    const message = this.messages().find((item) => item.id === messageId);
+    const attachment = message?.attachment;
+    if (!attachment || attachment.url || attachment.error) {
+      return;
+    }
+
+    this.attachmentInFlight.add(messageId);
+    try {
+      const blob = await this.media.downloadAndDecrypt(attachment);
+      const url = this.createObjectUrl(blob);
+      this.patchAttachment(messageId, { url, loading: false });
+      this.scrollToBottom();
+    } catch {
+      this.patchAttachment(messageId, {
+        loading: false,
+        error: 'Unable to load this attachment.',
+      });
+    } finally {
+      this.attachmentInFlight.delete(messageId);
+    }
+  }
+
+  private patchAttachment(
+    messageId: string,
+    patch: Partial<ChatAttachment>,
+  ): void {
+    this.messages.update((messages) =>
+      messages.map((message) =>
+        message.id === messageId && message.attachment
+          ? { ...message, attachment: { ...message.attachment, ...patch } }
+          : message,
+      ),
+    );
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    // Allow selecting the same file again after removing it.
+    input.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    this.revokeObjectUrl(this.pendingPreviewUrl());
+    this.pendingPreviewUrl.set('');
+    this.pendingFileError.set('');
+
+    const type = resolveMediaType(file);
+    if (!type) {
+      this.pendingFile.set(null);
+      this.pendingFileError.set(
+        'Unsupported file type. Choose an image, audio or video file.',
+      );
+      return;
+    }
+    if (file.size === 0) {
+      this.pendingFile.set(null);
+      this.pendingFileError.set('The selected file is empty.');
+      return;
+    }
+    if (file.size > MAX_MEDIA_BYTES) {
+      this.pendingFile.set(null);
+      this.pendingFileError.set(
+        `Media files must be ${formatBytes(MAX_MEDIA_BYTES)} or smaller.`,
+      );
+      return;
+    }
+
+    this.pendingFile.set(file);
+    if (type === 'image') {
+      this.pendingPreviewUrl.set(this.createObjectUrl(file));
+    }
+  }
+
+  clearPendingFile(): void {
+    this.revokeObjectUrl(this.pendingPreviewUrl());
+    this.pendingPreviewUrl.set('');
+    this.pendingFile.set(null);
+    this.pendingFileError.set('');
   }
 
   private appendMessage(message: ChatMessage): void {
@@ -583,8 +743,34 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     });
   }
 
+  formatFileSize(bytes: number): string {
+    return formatBytes(bytes);
+  }
+
   statusClass(status: string): string {
     return `badge ${status}`;
+  }
+
+  private createObjectUrl(blob: Blob): string {
+    const url = URL.createObjectURL(blob);
+    this.objectUrls.add(url);
+    return url;
+  }
+
+  private revokeObjectUrl(url: string | undefined): void {
+    if (!url) {
+      return;
+    }
+    if (this.objectUrls.delete(url)) {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  private revokeAllObjectUrls(): void {
+    for (const url of this.objectUrls) {
+      URL.revokeObjectURL(url);
+    }
+    this.objectUrls.clear();
   }
 
   private messageOf(error: unknown, fallback: string): string {
@@ -598,6 +784,8 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.initToken++;
     this.subscriptions.unsubscribe();
     this.socketSubscriptions.unsubscribe();
+    this.revokeAllObjectUrls();
+    this.clearPendingFile();
     if (this.typingTimer) {
       clearTimeout(this.typingTimer);
     }
