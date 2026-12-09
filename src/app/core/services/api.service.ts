@@ -37,8 +37,31 @@ export class ApiService {
     return this.request<T>('GET', path, undefined, options);
   }
 
+  /** GET a raw binary response (encrypted media downloads). */
+  getBinary(path: string, options?: Record<string, unknown>): Observable<ArrayBuffer> {
+    return this.http.get(`${this.base}${path}`, {
+      ...options,
+      responseType: 'arraybuffer',
+      observe: 'body',
+    });
+  }
+
   post<T>(path: string, body: unknown, options?: Record<string, unknown>): Observable<T> {
     return this.request<T>('POST', path, body, options);
+  }
+
+  /** POST a raw binary body and parse a JSON response (encrypted media uploads). */
+  postBinary<T>(
+    path: string,
+    body: ArrayBuffer,
+    options?: Record<string, unknown>,
+  ): Observable<T> {
+    return this.http.request<T>('POST', `${this.base}${path}`, {
+      ...options,
+      body,
+      responseType: 'json',
+      observe: 'body',
+    });
   }
 
   put<T>(path: string, body: unknown, options?: Record<string, unknown>): Observable<T> {

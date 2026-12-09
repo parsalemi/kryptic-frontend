@@ -15,6 +15,8 @@ import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
 import {
   ConversationEntry,
+  decodeMessage,
+  mediaPreviewText,
   MessageDto,
   SocketMessageEvent,
 } from '../../../core/models/message';
@@ -229,7 +231,8 @@ export class ConversationListPage implements OnInit, OnDestroy {
         wrappedSessionKey,
         this.privateKeyPem,
       );
-      return plain.length > 40 ? `${plain.slice(0, 40)}…` : plain;
+      const decoded = decodeMessage(plain);
+      return mediaPreviewText(decoded.text, decoded.media?.type);
     } catch {
       return 'Encrypted message';
     }

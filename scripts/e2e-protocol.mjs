@@ -49,6 +49,59 @@ async function api(path, options = {}, token) {
   return body;
 }
 
+async function uploadMedia(token, bytes, type) {
+  const res = await fetch(`${BASE}/api/media?type=${type}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/octet-stream',
+      authorization: `Bearer ${token}`,
+    },
+    body: bytes,
+  });
+  const text = await res.text();
+  let body = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = text;
+  }
+  if (!res.ok) {
+    throw new Error(`POST /api/media -> ${res.status}: ${text}`);
+  }
+  return body;
+}
+
+async function downloadMedia(token, mediaId) {
+  const res = await fetch(`${BASE}/api/media/${mediaId}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`GET /api/media/${mediaId} -> ${res.status}`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+async function statusOf(path, token) {
+  const res = await fetch(BASE + path, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  return res.status;
+}
+
+async function aesEncrypt(keyBytes, ivBytes, plain) {
+  const key = await subtle.importKey('raw', keyBytes, { name: 'AES-GCM', length: 256 }, false, [
+    'encrypt',
+  ]);
+  return new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: ivBytes }, key, plain));
+}
+
+async function aesDecrypt(keyBytes, ivBytes, cipher) {
+  const key = await subtle.importKey('raw', keyBytes, { name: 'AES-GCM', length: 256 }, false, [
+    'decrypt',
+  ]);
+  return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: ivBytes }, key, cipher));
+}
+
 async function generateKeys() {
   return subtle.generateKey(
     {
@@ -219,6 +272,16 @@ async function main() {
       public_key: await publicKeyPem(keysB.publicKey),
     }),
   });
+  const keysC = await generateKeys();
+  const userC = await api('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: `carol_${suffix}`,
+      email: `carol_${suffix}@test.dev`,
+      password,
+      public_key: await publicKeyPem(keysC.publicKey),
+    }),
+  });
   check('register two users', !!userA.user?.id && !!userB.user?.id);
 
   const loginA = await api('/api/auth/login', {
@@ -228,6 +291,10 @@ async function main() {
   const loginB = await api('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email: `bob_${suffix}@test.dev`, password }),
+  });
+  const loginC = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: `carol_${suffix}@test.dev`, password }),
   });
   check('login returns tokens', !!loginA.tokens?.accessToken && !!loginB.tokens?.accessToken);
 
@@ -325,6 +392,87 @@ async function main() {
     readReceipt?.messageId === ack.messageId && readReceipt?.readerId === userB.user.id,
     JSON.stringify(readReceipt),
   );
+
+  // ---------------------------------------------------------------
+  // Encrypted media: encrypt locally, upload ciphertext, attach to a
+  // message, then download and decrypt as the recipient.
+  // ---------------------------------------------------------------
+  const senderPem = await publicKeyPem(keysA.publicKey);
+  const recipientPem = await publicKeyPem(keysB.publicKey);
+
+  const mediaBytes = webcrypto.getRandomValues(new Uint8Array(4096));
+  const mediaKey = webcrypto.getRandomValues(new Uint8Array(32));
+  const mediaIv = webcrypto.getRandomValues(new Uint8Array(16));
+  const cipherMedia = await aesEncrypt(mediaKey, mediaIv, mediaBytes);
+  const uploaded = await uploadMedia(loginA.tokens.accessToken, cipherMedia, 'image');
+  check(
+    'media upload returns an id',
+    typeof uploaded?.id === 'string' && uploaded?.type === 'image',
+    JSON.stringify(uploaded),
+  );
+
+  const mediaMetadata = {
+    id: uploaded.id,
+    type: 'image',
+    mime: 'image/png',
+    name: 'secret.png',
+    size: mediaBytes.length,
+    key: toB64(mediaKey),
+    iv: toB64(mediaIv),
+  };
+  const envelope = JSON.stringify({ v: 2, text: 'look at this', media: mediaMetadata });
+  const mediaPayload = await encryptFor(recipientPem, envelope, senderPem);
+
+  const mediaEventPromise = once(socketB, 'new_message');
+  const mediaAck = await emitAck(socketA, 'send_message', {
+    receiverId: userB.user.id,
+    ...mediaPayload,
+    mediaId: uploaded.id,
+    mediaType: 'image',
+  });
+  check('media message send ack ok', mediaAck?.ok === true, JSON.stringify(mediaAck));
+
+  const mediaEvent = await mediaEventPromise;
+  const mediaMessage = mediaEvent?.message;
+  check(
+    'recipient receives media message fields',
+    mediaMessage?.media_id === uploaded.id &&
+      mediaMessage?.media_type === 'image' &&
+      typeof mediaMessage?.media_path === 'string' &&
+      mediaMessage.media_path.includes('media/'),
+    JSON.stringify({
+      media_id: mediaMessage?.media_id,
+      media_type: mediaMessage?.media_type,
+      media_path: mediaMessage?.media_path,
+    }),
+  );
+
+  const mediaPlain = await decryptWith(await privateKeyPem(keysB.privateKey), mediaMessage);
+  const mediaEnvelope = JSON.parse(mediaPlain);
+  check(
+    'recipient decrypts media envelope',
+    mediaEnvelope.media?.id === uploaded.id && mediaEnvelope.media?.key === mediaMetadata.key,
+  );
+
+  const downloaded = await downloadMedia(loginB.tokens.accessToken, uploaded.id);
+  const decryptedBytes = await aesDecrypt(mediaKey, mediaIv, downloaded);
+  check(
+    'recipient downloads and decrypts the file',
+    Buffer.compare(Buffer.from(decryptedBytes), Buffer.from(mediaBytes)) === 0,
+  );
+
+  const ownDownload = await downloadMedia(loginA.tokens.accessToken, uploaded.id);
+  check('sender can download their own media', ownDownload.length === cipherMedia.length);
+
+  const unauthorizedStatus = await statusOf(`/api/media/${uploaded.id}`, loginC.tokens.accessToken);
+  check(
+    'unrelated user cannot download media',
+    unauthorizedStatus === 404,
+    `status=${unauthorizedStatus}`,
+  );
+
+  const publicStatus = await statusOf(`/uploads/${mediaMessage.media_path}`, null);
+  check('encrypted media is not publicly served', publicStatus === 404, `status=${publicStatus}`);
 
   const updated = await api(
     '/api/users/me',

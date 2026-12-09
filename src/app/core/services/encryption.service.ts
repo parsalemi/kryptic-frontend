@@ -152,6 +152,64 @@ export class EncryptionService {
     return crypto.getRandomValues(new Uint8Array(32));
   }
 
+  /**
+   * Encrypt raw file bytes with a fresh AES-256-GCM key.
+   *
+   * The returned ciphertext already contains the GCM authentication tag. The
+   * key and IV are handed back as base64 so they can be placed inside the
+   * message envelope (which is itself encrypted with the RSA-wrapped session
+   * key). The server only receives the ciphertext.
+   */
+  async encryptMedia(data: ArrayBuffer): Promise<{
+    cipherText: ArrayBuffer;
+    key: string;
+    iv: string;
+  }> {
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    const iv = crypto.getRandomValues(new Uint8Array(16));
+    const aesKey = await crypto.subtle.importKey(
+      'raw',
+      key as unknown as BufferSource,
+      { name: this.AES_ALG, length: this.AES_KEY_SIZE },
+      false,
+      ['encrypt'],
+    );
+    const cipherText = await crypto.subtle.encrypt(
+      { name: this.AES_ALG, iv: iv as unknown as BufferSource },
+      aesKey,
+      data,
+    );
+
+    return {
+      cipherText,
+      key: this.arrayBufferToBase64(key),
+      iv: this.arrayBufferToBase64(iv),
+    };
+  }
+
+  /** Decrypt a downloaded media file with the key/IV from its envelope. */
+  async decryptMedia(
+    cipherText: ArrayBuffer,
+    key: string,
+    iv: string,
+  ): Promise<ArrayBuffer> {
+    const aesKey = await crypto.subtle.importKey(
+      'raw',
+      this.base64ToUint8Array(key) as unknown as BufferSource,
+      { name: this.AES_ALG, length: this.AES_KEY_SIZE },
+      false,
+      ['decrypt'],
+    );
+    return crypto.subtle.decrypt(
+      {
+        name: this.AES_ALG,
+        iv: this.base64ToUint8Array(iv) as unknown as BufferSource,
+      },
+      aesKey,
+      cipherText,
+    );
+  }
+
   private async encryptContent(
     plaintext: string,
     sessionKey: Uint8Array,

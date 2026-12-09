@@ -105,13 +105,220 @@
   letter-spacing: 0.05em;
 }
 
+.bubble-media {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.message.mine .bubble-media {
+  color: #fff;
+}
+
+.media-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.25rem 1rem;
+  min-width: 12rem;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+}
+
+.message.mine .media-placeholder {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.media-placeholder.media-error {
+  color: #fca5a5;
+}
+
+.message.mine .media-placeholder.media-error {
+  color: #fee2e2;
+}
+
+.spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.media-link {
+  display: block;
+  line-height: 0;
+}
+
+.media {
+  display: block;
+  max-width: 100%;
+  border-radius: 0.6rem;
+}
+
+.media-image {
+  max-height: 320px;
+  object-fit: contain;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.media-video {
+  max-height: 320px;
+  width: 100%;
+  background: #000;
+}
+
+.media-audio {
+  width: 100%;
+  min-width: 16rem;
+}
+
+.media-caption {
+  padding: 0 0.4rem;
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.media-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.4rem 0.15rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.message.mine .media-info {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.media-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-size {
+  flex-shrink: 0;
+}
+
 .composer {
   padding: 1rem;
   border-top: 1px solid #334155;
   background: #0f172a;
+}
+
+.composer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.composer-row {
   display: flex;
   gap: 0.5rem;
   align-items: flex-end;
+}
+
+.file-input {
+  display: none;
+}
+
+.btn-attach {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  color: #cbd5e1;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.6rem 0.7rem;
+  flex-shrink: 0;
+}
+
+.btn-attach:not(:disabled):hover {
+  border-color: #818cf8;
+  color: #818cf8;
+}
+
+.btn-attach:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pending-file {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.pending-thumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 0.4rem;
+  flex-shrink: 0;
+}
+
+.pending-icon {
+  font-size: 1.2rem;
+  line-height: 1;
+  width: 40px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.pending-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.pending-name {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pending-size {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.btn-icon {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  padding: 0.35rem;
+  border-radius: 0.4rem;
+  flex-shrink: 0;
+}
+
+.btn-icon:not(:disabled):hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+}
+
+.btn-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .composer textarea {
