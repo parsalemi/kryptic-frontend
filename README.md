@@ -39,11 +39,14 @@ stores ciphertext and cannot read them.
 * A stored pair is only used when its public half matches the backend key, so a
   stale pair is never silently used to decrypt the wrong messages.
 * If you sign in on a browser without the private key (another device, cleared
-  site data, private window), the account page reports **missing** and every
-  message shows “private key unavailable”. Use **Generate new key pair** to
-  replace it: the new public key is uploaded and the previous local key is
+  site data, or a private window), the account page reports **missing** and
+  every message shows “private key unavailable”. Use **Generate new key pair**
+  to replace it: the new public key is uploaded and the previous local key is
   deleted. Messages encrypted for the old key can never be recovered, and other
   devices must generate a new pair before they can read new messages again.
+* Messages are always encrypted with the recipient's **current** public key,
+  fetched from the backend at send time. A key change therefore applies
+  immediately, even to conversations that were already open elsewhere.
 
 Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 
