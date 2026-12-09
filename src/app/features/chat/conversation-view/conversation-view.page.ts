@@ -56,6 +56,10 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private conversationId = '';
   private initToken = 0;
   private ownPublicKeyPem = '';
+  /** Shared in-flight reload of the local key pair, if any. */
+  private ownKeyRefresh: Promise<boolean> | null = null;
+  /** Message ids currently being decrypted, preventing duplicate appends. */
+  private readonly incomingInFlight = new Set<string>();
   private readonly subscriptions = new Subscription();
   private socketSubscriptions = new Subscription();
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -253,17 +257,39 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.scrollToBottom();
   }
 
-  private async decryptDto(dto: MessageDto): Promise<string> {
-    const privateKeyPem = this.privateKeyPem();
-    if (!privateKeyPem) {
-      return '[encrypted — private key unavailable]';
-    }
+  private async decryptDto(dto: MessageDto, allowKeyRefresh = false): Promise<string> {
     const isMine = dto.sender_id === this.currentUserId();
     // Our own messages carry a copy of the session key wrapped with our public
     // key; incoming messages use the copy wrapped for the recipient (us).
     const wrappedSessionKey = isMine ? dto.sender_key : dto.session_key;
     if (!wrappedSessionKey) {
       return '[unable to decrypt]';
+    }
+
+    const decrypted = await this.tryDecrypt(dto, wrappedSessionKey);
+    if (decrypted !== null) {
+      return decrypted;
+    }
+
+    // A live message may have been encrypted for a key pair that replaced ours
+    // in another tab. History loads skip this: old messages are expected to be
+    // unreadable after a key change.
+    if (allowKeyRefresh && (await this.refreshOwnKeyPair())) {
+      const retried = await this.tryDecrypt(dto, wrappedSessionKey);
+      if (retried !== null) {
+        return retried;
+      }
+    }
+    return '[unable to decrypt]';
+  }
+
+  private async tryDecrypt(
+    dto: MessageDto,
+    wrappedSessionKey: string,
+  ): Promise<string | null> {
+    const privateKeyPem = this.privateKeyPem();
+    if (!privateKeyPem) {
+      return null;
     }
     try {
       return await this.encryption.decryptMessage(
@@ -274,7 +300,42 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         privateKeyPem,
       );
     } catch {
-      return '[unable to decrypt]';
+      return null;
+    }
+  }
+
+  /**
+   * Reload our key pair from IndexedDB after a decrypt failure.
+   *
+   * Concurrent failures share one request so a burst of messages cannot cause
+   * duplicate profile calls.
+   *
+   * @returns true when a usable private key is now loaded.
+   */
+  private async refreshOwnKeyPair(): Promise<boolean> {
+    if (!this.ownKeyRefresh) {
+      this.ownKeyRefresh = this.loadOwnKeyPair().finally(() => {
+        this.ownKeyRefresh = null;
+      });
+    }
+    return this.ownKeyRefresh;
+  }
+
+  private async loadOwnKeyPair(): Promise<boolean> {
+    try {
+      const me = await this.userService.me();
+      if (!me?.publicKey) {
+        return false;
+      }
+      const keyPair = await loadKeyPair(me.id, me.publicKey);
+      if (!keyPair) {
+        return false;
+      }
+      this.privateKeyPem.set(keyPair.privateKeyPem);
+      this.ownPublicKeyPem = me.publicKey;
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -299,19 +360,21 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       return;
     }
 
-    const publicKey = this.recipientPublicKeyPem();
-    if (!publicKey) {
-      this.error.set(
-        'Cannot send: this user has no public key. They must log in once so their key is registered.',
-      );
-      return;
-    }
-
     this.sending.set(true);
     this.draft.set('');
     this.error.set('');
 
     try {
+      // The recipient may have generated a new key pair since this
+      // conversation was opened. Always encrypt with the key the backend
+      // currently holds, otherwise the recipient cannot decrypt the message.
+      const publicKey = await this.resolveRecipientPublicKey();
+      if (!publicKey) {
+        throw new Error(
+          'Cannot send: this user has no public key. They must log in once so their key is registered.',
+        );
+      }
+
       const payload = await this.encryption.encryptMessage(
         text,
         publicKey,
@@ -354,6 +417,28 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Fetch the recipient's current public key right before encrypting.
+   *
+   * Falls back to the key loaded with the conversation when the request fails
+   * (the socket send will then surface any real connectivity problem).
+   */
+  private async resolveRecipientPublicKey(): Promise<string> {
+    const otherUserId = this.otherUserId();
+    if (otherUserId) {
+      try {
+        const fresh = await this.userService.getPublicKey(otherUserId);
+        if (fresh) {
+          this.recipientPublicKeyPem.set(fresh);
+          return fresh;
+        }
+      } catch {
+        /* fall back to the cached key */
+      }
+    }
+    return this.recipientPublicKeyPem();
+  }
+
   private sendOverSocket(payload: {
     receiverId: string;
     content: string;
@@ -386,27 +471,39 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   private async addIncoming(dto: MessageDto): Promise<void> {
+    // The backend can deliver the same message through both socket events.
+    // Guard against processing it twice: two concurrent decrypts race, and the
+    // failed result could be appended before the successful retry.
     if (this.messages().some((message) => message.id === dto.id)) {
       return;
     }
-    const text = await this.decryptDto(dto);
-    this.appendMessage({
-      id: dto.id,
-      senderId: dto.sender_id,
-      text,
-      createdAt: dto.created_at,
-      isMine: false,
-      isRead: false,
-    });
+    if (this.incomingInFlight.has(dto.id)) {
+      return;
+    }
+    this.incomingInFlight.add(dto.id);
 
     try {
-      await this.messageService.markRead(dto.id);
-      this.messageService.markReadSocket(dto.id);
-      this.messages.update((messages) =>
-        messages.map((m) => (m.id === dto.id ? { ...m, isRead: true } : m)),
-      );
-    } catch {
-      /* best-effort */
+      const text = await this.decryptDto(dto, true);
+      this.appendMessage({
+        id: dto.id,
+        senderId: dto.sender_id,
+        text,
+        createdAt: dto.created_at,
+        isMine: false,
+        isRead: false,
+      });
+
+      try {
+        await this.messageService.markRead(dto.id);
+        this.messageService.markReadSocket(dto.id);
+        this.messages.update((messages) =>
+          messages.map((m) => (m.id === dto.id ? { ...m, isRead: true } : m)),
+        );
+      } catch {
+        /* best-effort */
+      }
+    } finally {
+      this.incomingInFlight.delete(dto.id);
     }
   }
 
