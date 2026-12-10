@@ -1,5 +1,7 @@
 import {
   Component,
+  computed,
+  HostListener,
   inject,
   OnDestroy,
   OnInit,
@@ -121,6 +123,28 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   protected readonly mediaAccept = MEDIA_ACCEPT;
 
+  /** Id of the image currently shown in the full-screen viewer, if any. */
+  protected readonly viewerMessageId = signal<string | null>(null);
+  /** Every renderable image in the thread, in conversation order. */
+  protected readonly viewerImages = computed(() =>
+    this.messages().filter(
+      (message): message is ChatMessage & { attachment: ChatAttachment } =>
+        message.attachment?.type === 'image' && !!message.attachment.url,
+    ),
+  );
+  /** Position of the open image in `viewerImages`, or -1 when closed. */
+  protected readonly viewerIndex = computed(() => {
+    const messageId = this.viewerMessageId();
+    return messageId === null
+      ? -1
+      : this.viewerImages().findIndex((message) => message.id === messageId);
+  });
+  /** The image displayed by the viewer. */
+  protected readonly viewerImage = computed<ChatAttachment | null>(() => {
+    const index = this.viewerIndex();
+    return index === -1 ? null : this.viewerImages()[index].attachment;
+  });
+
   async ngOnInit(): Promise<void> {
     // Refresh whenever this route is (re)activated. Angular may reuse the
     // component instance when only the `:userId` param changes.
@@ -149,6 +173,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.otherUserId.set(userId);
     this.loading.set(true);
     this.error.set('');
+    this.viewerMessageId.set(null);
     this.revokeAllObjectUrls();
     this.clearPendingFile();
     this.attachmentInFlight.clear();
@@ -751,6 +776,63 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     return `badge ${status}`;
   }
 
+  /** Open the full-screen image viewer on the clicked message. */
+  openImageViewer(messageId: string): void {
+    if (
+      this.viewerImages().some((message) => message.id === messageId)
+    ) {
+      this.viewerMessageId.set(messageId);
+    }
+  }
+
+  closeImageViewer(): void {
+    this.viewerMessageId.set(null);
+  }
+
+  showPreviousImage(): void {
+    this.stepImageViewer(-1);
+  }
+
+  showNextImage(): void {
+    this.stepImageViewer(1);
+  }
+
+  /** Move through images without wrapping past either end. */
+  private stepImageViewer(delta: number): void {
+    const images = this.viewerImages();
+    const index = this.viewerIndex();
+    if (index === -1) {
+      return;
+    }
+    const next = index + delta;
+    if (next >= 0 && next < images.length) {
+      this.viewerMessageId.set(images[next].id);
+    }
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onViewerKeydown(event: KeyboardEvent): void {
+    if (this.viewerMessageId() === null) {
+      return;
+    }
+    switch (event.key) {
+      case 'Escape':
+        event.preventDefault();
+        this.closeImageViewer();
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        this.showPreviousImage();
+        break;
+      case 'ArrowRight':
+        event.preventDefault();
+        this.showNextImage();
+        break;
+      default:
+        break;
+    }
+  }
+
   private createObjectUrl(blob: Blob): string {
     const url = URL.createObjectURL(blob);
     this.objectUrls.add(url);
@@ -782,6 +864,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.initToken++;
+    this.viewerMessageId.set(null);
     this.subscriptions.unsubscribe();
     this.socketSubscriptions.unsubscribe();
     this.revokeAllObjectUrls();
