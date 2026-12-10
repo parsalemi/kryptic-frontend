@@ -31,12 +31,26 @@ import {
   DecodedMessage,
   encodeMediaMessage,
   MessageDto,
+  MediaType,
   SendMessageAck,
   SendMessagePayload,
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
 import { loadKeyPair } from '../../../core/storage/indexed-db';
+
+/** A file queued in the composer, waiting to be encrypted and sent. */
+interface PendingAttachment {
+  /** Unique local key used to track the item in the UI. */
+  key: string;
+  file: File;
+  type: MediaType;
+  /** Blob URL for image previews; empty for audio and video. */
+  previewUrl: string;
+}
+
+/** Telegram-like limit on how many files can be queued for one send. */
+const MAX_PENDING_FILES = 10;
 
 /**
  * Conversation view page.
@@ -104,11 +118,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
   /** The draft message text. */
   protected readonly draft = signal<string>('');
-  /** The file selected for the next message, if any. */
-  protected readonly pendingFile = signal<File | null>(null);
-  /** Local preview URL for a pending image. */
-  protected readonly pendingPreviewUrl = signal<string>('');
-  /** Validation error for the selected file. */
+  /** Files queued for the next send, in selection order. */
+  protected readonly pendingFiles = signal<PendingAttachment[]>([]);
+  /** Validation error for the most recent file selection. */
   protected readonly pendingFileError = signal<string>('');
   /** Whether a message is being sent. */
   protected readonly sending: WritableSignal<boolean> = signal<boolean>(false);
@@ -175,7 +187,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.error.set('');
     this.viewerMessageId.set(null);
     this.revokeAllObjectUrls();
-    this.clearPendingFile();
+    this.clearPendingFiles();
     this.attachmentInFlight.clear();
     this.messages.set([]);
 
@@ -429,8 +441,8 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   async send(): Promise<void> {
     const text = this.draft().trim();
-    const file = this.pendingFile();
-    if ((!text && !file) || this.sending()) {
+    const files = this.pendingFiles();
+    if ((!text && files.length === 0) || this.sending()) {
       return;
     }
 
@@ -438,6 +450,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.draft.set('');
     this.error.set('');
     this.pendingFileError.set('');
+
+    let sentCount = 0;
+    let captionSent = false;
 
     try {
       // The recipient may have generated a new key pair since this
@@ -450,18 +465,8 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         );
       }
 
-      // Encrypt and upload before building the envelope so the media id is
-      // available inside the encrypted content.
-      const metadata = file ? await this.media.encryptAndUpload(file) : undefined;
-      const plaintext = metadata ? encodeMediaMessage(text, metadata) : text;
-
-      const payload = await this.encryption.encryptMessage(
-        plaintext,
-        publicKey,
-        this.ownPublicKeyPem || undefined,
-      );
-
       // Retry the connection once if the socket dropped or never came up.
+      // Checked before uploading so files are not stored needlessly.
       if (!this.socket.isConnected()) {
         await this.socket.connect(this.auth.accessToken);
       }
@@ -472,45 +477,94 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         );
       }
 
-      const messageId = await this.sendOverSocket({
-        receiverId: this.otherUserId(),
-        content: payload.content,
-        sessionKey: payload.sessionKey,
-        ...(payload.senderKey !== undefined && { senderKey: payload.senderKey }),
-        iv: payload.iv,
-        authTag: payload.authTag,
-        ...(metadata !== undefined && {
-          mediaId: metadata.id,
-          mediaType: metadata.type,
-        }),
-      });
+      if (files.length === 0) {
+        const messageId = await this.sendEncrypted(text, publicKey);
+        this.appendMessage({
+          id: messageId,
+          senderId: this.currentUserId(),
+          text,
+          createdAt: new Date().toISOString(),
+          isMine: true,
+          isRead: false,
+        });
+        return;
+      }
 
-      const attachment =
-        metadata && file
-          ? {
-              ...metadata,
-              url: this.createObjectUrl(file),
-              loading: false,
-            }
-          : undefined;
+      for (const item of files) {
+        // The caption belongs to the first attachment, matching how grouped
+        // media reads in other messengers. Each file becomes its own
+        // encrypted message so the existing message/media model is unchanged.
+        const caption = sentCount === 0 ? text : '';
+        const metadata = await this.media.encryptAndUpload(item.file);
+        const plaintext = encodeMediaMessage(caption, metadata);
+        const messageId = await this.sendEncrypted(plaintext, publicKey, {
+          id: metadata.id,
+          type: metadata.type,
+        });
 
-      this.appendMessage({
-        id: messageId,
-        senderId: this.currentUserId(),
-        text,
-        createdAt: new Date().toISOString(),
-        isMine: true,
-        isRead: false,
-        ...(attachment !== undefined && { attachment }),
-      });
+        const url = item.previewUrl || this.createObjectUrl(item.file);
+        this.appendMessage({
+          id: messageId,
+          senderId: this.currentUserId(),
+          text: caption,
+          createdAt: new Date().toISOString(),
+          isMine: true,
+          isRead: false,
+          attachment: { ...metadata, url, loading: false },
+        });
 
-      this.clearPendingFile();
+        sentCount++;
+        captionSent = captionSent || caption.length > 0;
+      }
+
+      // Every file was sent; the preview URLs now belong to the rendered
+      // messages, so drop the queue without revoking them.
+      this.pendingFiles.set([]);
     } catch (err: unknown) {
-      this.error.set(this.messageOf(err, 'Failed to send message.'));
-      this.draft.set(text);
+      // Keep unsent files queued so the user can retry without reselecting.
+      if (sentCount > 0) {
+        this.pendingFiles.set(files.slice(sentCount));
+      }
+      if (text && !captionSent) {
+        this.draft.set(text);
+      }
+      this.error.set(
+        this.messageOf(
+          err,
+          files.length > 0
+            ? 'Failed to send one or more attachments.'
+            : 'Failed to send message.',
+        ),
+      );
     } finally {
       this.sending.set(false);
     }
+  }
+
+  /** Encrypt and send one message, optionally pointing at uploaded media. */
+  private async sendEncrypted(
+    plaintext: string,
+    publicKey: string,
+    media?: { id: string; type: MediaType },
+  ): Promise<string> {
+    const payload = await this.encryption.encryptMessage(
+      plaintext,
+      publicKey,
+      this.ownPublicKeyPem || undefined,
+    );
+
+    return this.sendOverSocket({
+      receiverId: this.otherUserId(),
+      content: payload.content,
+      sessionKey: payload.sessionKey,
+      ...(payload.senderKey !== undefined && { senderKey: payload.senderKey }),
+      iv: payload.iv,
+      authTag: payload.authTag,
+      ...(media !== undefined && {
+        mediaId: media.id,
+        mediaType: media.type,
+      }),
+    });
   }
 
   /**
@@ -646,50 +700,75 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    // Allow selecting the same file again after removing it.
+    const files = Array.from(input.files ?? []);
+    // Allow selecting the same files again after removing them.
     input.value = '';
 
-    if (!file) {
+    if (files.length === 0) {
       return;
     }
 
-    this.revokeObjectUrl(this.pendingPreviewUrl());
-    this.pendingPreviewUrl.set('');
-    this.pendingFileError.set('');
+    const errors: string[] = [];
+    const accepted: PendingAttachment[] = [];
+    const remainingSlots = MAX_PENDING_FILES - this.pendingFiles().length;
 
-    const type = resolveMediaType(file);
-    if (!type) {
-      this.pendingFile.set(null);
-      this.pendingFileError.set(
-        'Unsupported file type. Choose an image, audio or video file.',
-      );
-      return;
-    }
-    if (file.size === 0) {
-      this.pendingFile.set(null);
-      this.pendingFileError.set('The selected file is empty.');
-      return;
-    }
-    if (file.size > MAX_MEDIA_BYTES) {
-      this.pendingFile.set(null);
-      this.pendingFileError.set(
-        `Media files must be ${formatBytes(MAX_MEDIA_BYTES)} or smaller.`,
-      );
-      return;
+    for (const file of files) {
+      if (accepted.length >= remainingSlots) {
+        errors.push(`You can attach up to ${MAX_PENDING_FILES} files at once.`);
+        break;
+      }
+
+      const type = resolveMediaType(file);
+      if (!type) {
+        errors.push(`${file.name}: unsupported file type.`);
+        continue;
+      }
+      if (file.size === 0) {
+        errors.push(`${file.name}: the file is empty.`);
+        continue;
+      }
+      if (file.size > MAX_MEDIA_BYTES) {
+        errors.push(
+          `${file.name}: files must be ${formatBytes(MAX_MEDIA_BYTES)} or smaller.`,
+        );
+        continue;
+      }
+
+      accepted.push({
+        key: crypto.randomUUID(),
+        file,
+        type,
+        previewUrl: type === 'image' ? this.createObjectUrl(file) : '',
+      });
     }
 
-    this.pendingFile.set(file);
-    if (type === 'image') {
-      this.pendingPreviewUrl.set(this.createObjectUrl(file));
+    if (accepted.length > 0) {
+      this.pendingFiles.update((pending) => [...pending, ...accepted]);
     }
+    this.pendingFileError.set(errors.join(' '));
   }
 
-  clearPendingFile(): void {
-    this.revokeObjectUrl(this.pendingPreviewUrl());
-    this.pendingPreviewUrl.set('');
-    this.pendingFile.set(null);
+  removePendingFile(key: string): void {
+    const item = this.pendingFiles().find((pending) => pending.key === key);
+    if (item) {
+      this.revokeObjectUrl(item.previewUrl);
+    }
+    this.pendingFiles.update((pending) =>
+      pending.filter((pendingItem) => pendingItem.key !== key),
+    );
+  }
+
+  clearPendingFiles(): void {
+    for (const item of this.pendingFiles()) {
+      this.revokeObjectUrl(item.previewUrl);
+    }
+    this.pendingFiles.set([]);
     this.pendingFileError.set('');
+  }
+
+  /** Emoji shown in the composer for a queued attachment. */
+  pendingIcon(type: MediaType): string {
+    return type === 'image' ? '📷' : type === 'video' ? '🎬' : '🎤';
   }
 
   private appendMessage(message: ChatMessage): void {
@@ -868,7 +947,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.subscriptions.unsubscribe();
     this.socketSubscriptions.unsubscribe();
     this.revokeAllObjectUrls();
-    this.clearPendingFile();
+    this.clearPendingFiles();
     if (this.typingTimer) {
       clearTimeout(this.typingTimer);
     }

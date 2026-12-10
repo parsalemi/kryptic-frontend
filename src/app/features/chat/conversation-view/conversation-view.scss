@@ -261,6 +261,15 @@
   cursor: not-allowed;
 }
 
+.pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
 .pending-file {
   display: flex;
   align-items: center;
@@ -305,6 +314,20 @@
 .pending-size {
   font-size: 0.72rem;
   color: #94a3b8;
+}
+
+.btn-clear-pending {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.2rem;
+  text-decoration: underline;
+}
+
+.btn-clear-pending:not(:disabled):hover {
+  color: #fca5a5;
 }
 
 .btn-icon {
