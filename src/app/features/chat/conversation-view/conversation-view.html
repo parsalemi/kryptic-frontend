@@ -112,27 +112,44 @@
 
   <div class="composer">
     <div class="composer-inner">
-      @if (pendingFile(); as file) {
-        <div class="pending-file">
-          @if (pendingPreviewUrl()) {
-            <img class="pending-thumb" [src]="pendingPreviewUrl()" alt="" />
-          } @else {
-            <span class="pending-icon" aria-hidden="true">📎</span>
+      @if (pendingFiles().length > 0) {
+        <div class="pending-list">
+          @for (item of pendingFiles(); track item.key) {
+            <div class="pending-file">
+              @if (item.previewUrl) {
+                <img class="pending-thumb" [src]="item.previewUrl" alt="" />
+              } @else {
+                <span class="pending-icon" aria-hidden="true">{{ pendingIcon(item.type) }}</span>
+              }
+              <div class="pending-info">
+                <span class="pending-name">{{ item.file.name }}</span>
+                <span class="pending-size">
+                  {{ formatFileSize(item.file.size) }}
+                </span>
+              </div>
+              <button
+                class="btn-icon"
+                type="button"
+                (click)="removePendingFile(item.key)"
+                [disabled]="sending()"
+                [attr.aria-label]="'Remove ' + item.file.name"
+              >
+                ✕
+              </button>
+            </div>
           }
-          <div class="pending-info">
-            <span class="pending-name">{{ file.name }}</span>
-            <span class="pending-size">{{ formatFileSize(file.size) }}</span>
-          </div>
-          <button
-            class="btn-icon"
-            type="button"
-            (click)="clearPendingFile()"
-            [disabled]="sending()"
-            aria-label="Remove attachment"
-          >
-            ✕
-          </button>
         </div>
+
+        @if (pendingFiles().length > 1) {
+          <button
+            class="btn-clear-pending"
+            type="button"
+            (click)="clearPendingFiles()"
+            [disabled]="sending()"
+          >
+            Remove all ({{ pendingFiles().length }})
+          </button>
+        }
       }
 
       @if (pendingFileError()) {
@@ -145,7 +162,7 @@
           type="button"
           (click)="fileInput.click()"
           [disabled]="sending()"
-          title="Attach an image, audio or video file"
+          title="Attach images, audio or video files (up to 10)"
           aria-label="Attach file"
         >
           📎
@@ -154,6 +171,7 @@
           #fileInput
           class="file-input"
           type="file"
+          multiple
           [attr.accept]="mediaAccept"
           (change)="onFileSelected($event)"
         />

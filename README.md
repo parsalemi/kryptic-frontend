@@ -66,6 +66,9 @@ Attachments use the same model, with a second layer for the file bytes:
    When the conversation has several images, arrows, the counter and the
    keyboard left/right keys move between them; Escape or the close button
    returns to the chat.
+6. Up to 10 files can be queued and sent together. Each file becomes its own
+   encrypted message (so ordering and receipts stay per attachment); the
+   caption applies to the first attachment.
 
 Attachments are capped at 50 MB. The backend stores them under
 `uploads/media/<uploaderId>/` (not publicly served), links them to the message
@@ -191,6 +194,7 @@ of work was developed on its own feature branch and merged into `main`:
   attachment rendering and secure storage
 * `feature/image-viewer` — in-app full-screen image viewer with gallery
   navigation and keyboard support
+* `feature/multi-file-send` — queue and send up to 10 attachments in one batch
 
 The backend mirrors this on its own `main` branch.
 
