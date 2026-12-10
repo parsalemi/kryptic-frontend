@@ -47,7 +47,8 @@ export interface RegisterDto {
 }
 
 export interface LoginDto {
-  email: string;
+  /** Email address or username. */
+  identifier: string;
   password: string;
 }
 

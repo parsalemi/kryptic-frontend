@@ -27,7 +27,7 @@ export class LoginPage {
   private readonly router = inject(Router);
 
   protected readonly form = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
+    identifier: ['', [Validators.required]],
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
@@ -44,7 +44,7 @@ export class LoginPage {
     this.loading.set(true);
     try {
       const { user } = await this.auth.login({
-        email: this.form.value.email!,
+        identifier: this.form.value.identifier!.trim(),
         password: this.form.value.password!,
       });
       await this.ensureEncryptionKey(user);

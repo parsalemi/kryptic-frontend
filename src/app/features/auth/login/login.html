@@ -11,14 +11,14 @@
       }
 
       <div class="field">
-        <label for="email">Email</label>
+        <label for="identifier">Email or username</label>
         <input
-          id="email"
-          formControlName="email"
-          type="email"
-          placeholder="you@example.com"
+          id="identifier"
+          formControlName="identifier"
+          type="text"
+          placeholder="you@example.com or username"
+          autocomplete="username"
           required
-          email
         />
       </div>
 
@@ -29,6 +29,7 @@
           formControlName="password"
           type="password"
           placeholder="••••••••"
+          autocomplete="current-password"
           required
           minlength="8"
         />
