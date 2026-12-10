@@ -57,18 +57,18 @@
             } @else if (attachment.url) {
               @switch (attachment.type) {
                 @case ('image') {
-                  <a
-                    class="media-link"
-                    [href]="attachment.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    class="media-button"
+                    type="button"
+                    (click)="openImageViewer(m.id)"
+                    [attr.aria-label]="'Open ' + attachment.name"
                   >
                     <img
                       class="media media-image"
                       [src]="attachment.url"
                       [alt]="attachment.name"
                     />
-                  </a>
+                  </button>
                 }
                 @case ('video') {
                   <video
@@ -176,3 +176,54 @@
     </div>
   </div>
 </div>
+
+@if (viewerImage(); as image) {
+  <div
+    class="image-viewer"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Image viewer"
+    (click)="closeImageViewer()"
+  >
+    <button
+      class="viewer-close"
+      type="button"
+      (click)="$event.stopPropagation(); closeImageViewer()"
+      aria-label="Close image viewer"
+    >
+      ✕
+    </button>
+
+    @if (viewerImages().length > 1) {
+      <button
+        class="viewer-nav prev"
+        type="button"
+        [disabled]="viewerIndex() === 0"
+        (click)="$event.stopPropagation(); showPreviousImage()"
+        aria-label="Previous image"
+      >
+        ‹
+      </button>
+
+      <span class="viewer-counter">
+        {{ viewerIndex() + 1 }} / {{ viewerImages().length }}
+      </span>
+
+      <button
+        class="viewer-nav next"
+        type="button"
+        [disabled]="viewerIndex() === viewerImages().length - 1"
+        (click)="$event.stopPropagation(); showNextImage()"
+        aria-label="Next image"
+      >
+        ›
+      </button>
+    }
+
+    <figure class="viewer-stage" (click)="$event.stopPropagation()">
+      <img class="viewer-image" [src]="image.url" [alt]="image.name" />
+      <figcaption class="viewer-caption">{{ image.name }}</figcaption>
+    </figure>
+  </div>
+}
+

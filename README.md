@@ -62,6 +62,10 @@ Attachments use the same model, with a second layer for the file bytes:
 4. On render, the client downloads the ciphertext (`GET /api/media/:id`),
    decrypts it locally and shows a Blob URL. Only the two participants of the
    message can download a file; anyone else gets a 404.
+5. Clicking an image opens it in an in-app full-screen viewer (no new page).
+   When the conversation has several images, arrows, the counter and the
+   keyboard left/right keys move between them; Escape or the close button
+   returns to the chat.
 
 Attachments are capped at 50 MB. The backend stores them under
 `uploads/media/<uploaderId>/` (not publicly served), links them to the message
@@ -185,6 +189,8 @@ of work was developed on its own feature branch and merged into `main`:
   reliable, Signal-based state
 * `feature/encrypted-media` — client-side media encryption, upload/download,
   attachment rendering and secure storage
+* `feature/image-viewer` — in-app full-screen image viewer with gallery
+  navigation and keyboard support
 
 The backend mirrors this on its own `main` branch.
 
