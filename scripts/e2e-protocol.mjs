@@ -286,17 +286,19 @@ async function main() {
 
   const loginA = await api('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: `alice_${suffix}@test.dev`, password }),
+    body: JSON.stringify({ identifier: `alice_${suffix}@test.dev`, password }),
   });
   const loginB = await api('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: `bob_${suffix}@test.dev`, password }),
+    body: JSON.stringify({ identifier: `bob_${suffix}`, password }),
   });
   const loginC = await api('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: `carol_${suffix}@test.dev`, password }),
+    body: JSON.stringify({ identifier: `carol_${suffix}@test.dev`, password }),
   });
   check('login returns tokens', !!loginA.tokens?.accessToken && !!loginB.tokens?.accessToken);
+  check('login by email matches the user', loginA.user?.id === userA.user.id);
+  check('login by username matches the user', loginB.user?.id === userB.user.id);
 
   const pubA = await api(`/api/users/${userA.user.id}/public-key`, {}, loginA.tokens.accessToken);
   check(

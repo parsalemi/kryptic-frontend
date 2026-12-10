@@ -79,7 +79,7 @@ Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
 | POST | `/api/auth/register` | register (needs `public_key`) |
-| POST | `/api/auth/login` | login (returns access + refresh tokens) |
+| POST | `/api/auth/login` | login with email or username (returns access + refresh tokens) |
 | POST | `/api/auth/refresh` | refresh access token |
 | POST | `/api/auth/logout` | revoke refresh token |
 | GET | `/api/users/me` | own profile |
@@ -195,6 +195,7 @@ of work was developed on its own feature branch and merged into `main`:
 * `feature/image-viewer` — in-app full-screen image viewer with gallery
   navigation and keyboard support
 * `feature/multi-file-send` — queue and send up to 10 attachments in one batch
+* `feature/login-identifier` — sign in with either email or username
 
 The backend mirrors this on its own `main` branch.
 
