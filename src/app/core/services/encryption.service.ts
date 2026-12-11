@@ -81,6 +81,44 @@ export class EncryptionService {
     );
   }
 
+  /**
+   * Derive the PEM public key that belongs to a PEM private key.
+   *
+   * Used when a user pastes a saved private key on a new device: the derived
+   * public half is compared with the key the backend holds, so a key from the
+   * wrong account (or a corrupted paste) is rejected before it is stored.
+   */
+  async derivePublicKeyPem(privateKeyPem: string): Promise<string> {
+    const pkcs8 = this.pemToArrayBuffer(privateKeyPem, 'PRIVATE KEY');
+    const privateKey = await crypto.subtle.importKey(
+      'pkcs8',
+      pkcs8,
+      { name: this.RSA_ALG, hash: this.RSA_HASH } as RsaOaepParams,
+      true,
+      ['decrypt'],
+    );
+    const jwk = await crypto.subtle.exportKey('jwk', privateKey);
+    if (!jwk.n || !jwk.e) {
+      throw new Error('The private key has no RSA public component.');
+    }
+    const publicJwk: JsonWebKey = {
+      kty: jwk.kty,
+      n: jwk.n,
+      e: jwk.e,
+      ext: true,
+      key_ops: ['encrypt'],
+    };
+    const publicKey = await crypto.subtle.importKey(
+      'jwk',
+      publicJwk,
+      { name: this.RSA_ALG, hash: this.RSA_HASH } as RsaOaepParams,
+      true,
+      ['encrypt'],
+    );
+    const spki = await crypto.subtle.exportKey('spki', publicKey);
+    return this.arrayBufferToPem(spki, 'PUBLIC KEY');
+  }
+
   private async exportPublicKeyPem(key: CryptoKey): Promise<string> {
     const buffer = await crypto.subtle.exportKey('spki', key);
     return this.arrayBufferToPem(buffer, 'PUBLIC KEY');

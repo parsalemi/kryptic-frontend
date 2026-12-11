@@ -6,6 +6,21 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    // Apply the saved theme before Angular boots to avoid a flash of the
+    // default palette. Keep the ids in sync with ThemeService.
+    (function () {
+      try {
+        var stored = localStorage.getItem('kryptic.theme');
+        var themes = ['violet', 'terminal', 'arctic', 'ember'];
+        if (stored && themes.indexOf(stored) !== -1) {
+          document.documentElement.setAttribute('data-theme', stored);
+        }
+      } catch (e) {
+        /* storage unavailable */
+      }
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

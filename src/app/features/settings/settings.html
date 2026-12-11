@@ -1,0 +1,97 @@
+<div class="page settings-page">
+  <div class="page-header">
+    <h1>Settings</h1>
+    <span class="badge online">end-to-end encrypted</span>
+  </div>
+
+  <section class="card account-entry">
+    <div class="card-header">
+      <h2>Account</h2>
+      @if (user(); as currentUser) {
+        <span class="badge online">{{ currentUser.username }}</span>
+      }
+    </div>
+    <p class="hint">
+      Update your username or password, copy or restore encryption keys, and
+      regenerate your one-time recovery codes.
+    </p>
+    <a class="btn btn-outline" routerLink="/account">Open account settings</a>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Appearance</h2>
+      <span class="badge offline">saved on this device</span>
+    </div>
+    <p class="hint">
+      Pick a theme. Each card shows the measured WCAG contrast of its text
+      against its background, so you always know which themes stay readable.
+    </p>
+
+    <div class="theme-grid" role="group" aria-label="Colour theme">
+      @for (option of themes; track option.id) {
+        @let contrast = report(option);
+        <button
+          type="button"
+          class="theme-card"
+          [attr.aria-pressed]="theme() === option.id"
+          [class.selected]="theme() === option.id"
+          (click)="selectTheme(option.id)"
+        >
+          <span
+            class="theme-preview"
+            [style.background]="option.palette.background"
+            aria-hidden="true"
+          >
+            <span
+              class="preview-window"
+              [style.background]="option.palette.surface"
+              [style.border-color]="option.palette.border"
+            >
+              <span class="preview-row">
+                <span
+                  class="preview-dot"
+                  [style.background]="option.palette.gradient"
+                ></span>
+                <span
+                  class="preview-line"
+                  [style.background]="option.palette.text"
+                ></span>
+              </span>
+              <span
+                class="preview-line short"
+                [style.background]="option.palette.muted"
+              ></span>
+              <span class="preview-row end">
+                <span
+                  class="preview-bubble"
+                  [style.background]="option.palette.gradient"
+                ></span>
+              </span>
+            </span>
+          </span>
+
+          <span class="theme-body">
+            <span class="theme-title">
+              <span class="theme-name">{{ option.name }}</span>
+              @if (theme() === option.id) {
+                <span class="theme-current">active</span>
+              }
+            </span>
+            <span class="theme-description">{{ option.description }}</span>
+            <span class="contrast" [class.low]="!contrast.passesAA">
+              <span class="contrast-dot" aria-hidden="true"></span>
+              {{ contrastLabel(contrast) }}
+              <span class="contrast-ratio">{{ formatRatio(contrast.lowest) }}</span>
+            </span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <p class="theme-footnote">
+      Text, muted text, and primary text are all tested. Themes below 4.5:1 are
+      flagged as low contrast.
+    </p>
+  </section>
+</div>

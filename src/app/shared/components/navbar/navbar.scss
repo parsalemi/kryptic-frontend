@@ -2,8 +2,9 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: #0f172a;
-  border-bottom: 1px solid #334155;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
 }
 
 .navbar-inner {
@@ -20,9 +21,9 @@
   font-weight: 800;
   font-size: 1.35rem;
   letter-spacing: -0.02em;
-  color: #f8fafc;
-  background: linear-gradient(to right, #818cf8, #c084fc);
+  background: var(--gradient-brand);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   text-decoration: none;
 }
@@ -35,7 +36,7 @@
 }
 
 .nav-link {
-  color: #cbd5e1;
+  color: var(--text-soft);
   text-decoration: none;
   font-size: 0.95rem;
   padding: 0.4rem 0.6rem;
@@ -44,35 +45,9 @@
 
 .nav-link:hover,
 .nav-link.active {
-  color: #818cf8;
+  color: var(--primary);
 }
 
 .nav-link.active {
-  background: rgba(129, 140, 248, 0.1);
-}
-
-.btn {
-  border: none;
-  border-radius: 0.5rem;
-  padding: 0.45rem 0.9rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.2s;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-outline {
-  background: transparent;
-  border: 1px solid #475569;
-  color: #cbd5e1;
-}
-
-.btn-outline:hover {
-  border-color: #818cf8;
-  color: #818cf8;
+  background: var(--primary-soft-bg);
 }
