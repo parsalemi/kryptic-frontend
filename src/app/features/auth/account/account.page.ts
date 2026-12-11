@@ -45,7 +45,6 @@ export class AccountPage implements OnInit, OnDestroy {
 
   protected readonly form = this.fb.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
-    email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.minLength(8)]],
   });
 
@@ -100,7 +99,6 @@ export class AccountPage implements OnInit, OnDestroy {
       this.user.set(user);
       this.form.patchValue({
         username: user.username,
-        email: user.email,
         password: '',
       });
       await this.refreshKeyStatus(user);
@@ -128,12 +126,10 @@ export class AccountPage implements OnInit, OnDestroy {
     this.error.set('');
     try {
       const username = this.form.value.username?.trim();
-      const email = this.form.value.email?.trim();
       const password = this.form.value.password?.trim();
 
       const updated = await this.userService.updateProfile({
         ...(username ? { username } : {}),
-        ...(email ? { email } : {}),
         ...(password ? { password } : {}),
       });
 
@@ -145,7 +141,6 @@ export class AccountPage implements OnInit, OnDestroy {
       this.auth.setUser(updated);
       this.form.patchValue({
         username: updated.username,
-        email: updated.email,
         password: '',
       });
       this.editing.set(false);
@@ -262,7 +257,6 @@ export class AccountPage implements OnInit, OnDestroy {
     if (!this.editing()) {
       this.form.patchValue({
         username: this.user()?.username,
-        email: this.user()?.email,
         password: '',
       });
     }

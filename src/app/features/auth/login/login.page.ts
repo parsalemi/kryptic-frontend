@@ -1,38 +1,44 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
-import { EncryptionService } from '../../../core/services/encryption.service';
-import { UserService } from '../../../core/services/user.service';
-import { User } from '../../../core/models/user';
-import { loadKeyPair, saveKeyPair } from '../../../core/storage/indexed-db';
+import { AuthService, LoginOutcome } from '../../../core/services/auth.service';
+import { TwoFactorSetup, User } from '../../../core/models/user';
+import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
+
+type LoginStep = 'credentials' | 'code' | 'setup';
 
 /**
- * Login page.
+ * Login page: username + password, then a mandatory authenticator code.
  *
  * State is exposed as Angular Signals so templates update reactively.
  */
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, TwoFactorSetupComponent],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
 export class LoginPage {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
-  private readonly userService = inject(UserService);
-  private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
 
   protected readonly form = this.fb.group({
-    identifier: ['', [Validators.required]],
+    username: ['', [Validators.required]],
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
+  protected readonly step = signal<LoginStep>('credentials');
   protected readonly error = signal<string>('');
   protected readonly loading = signal<boolean>(false);
+  protected readonly verifying = signal<boolean>(false);
+
+  protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
+  protected readonly setupUsername = signal('');
+  protected readonly code = signal('');
+
+  private challengeToken = '';
 
   async submit(): Promise<void> {
     this.error.set('');
@@ -43,12 +49,11 @@ export class LoginPage {
 
     this.loading.set(true);
     try {
-      const { user } = await this.auth.login({
-        identifier: this.form.value.identifier!.trim(),
+      const outcome = await this.auth.login({
+        username: this.form.value.username!.trim(),
         password: this.form.value.password!,
       });
-      await this.ensureEncryptionKey(user);
-      await this.router.navigate(['/account']);
+      await this.handleOutcome(outcome);
     } catch (err: unknown) {
       this.error.set(err instanceof Error ? err.message : 'Login failed. Please try again.');
     } finally {
@@ -56,43 +61,76 @@ export class LoginPage {
     }
   }
 
-  /**
-   * Make sure this browser has a key pair and that the backend knows the
-   * matching public key.
-   *
-   * Accounts created before keys were sent may have no public key, which would
-   * make them unreachable ("recipient has no public key"). We reuse a key pair
-   * already stored in IndexedDB, or generate one for a brand-new device/legacy
-   * account, then publish the public half.
-   */
-  private async ensureEncryptionKey(user: User): Promise<void> {
-    try {
-      if (user.publicKey) {
-        // Migrates a legacy single-user IndexedDB record when it matches.
-        await loadKeyPair(user.id, user.publicKey);
-        return;
-      }
-
-      let keyPair = await loadKeyPair(user.id);
-      if (!keyPair) {
-        const generated = await this.encryption.generateKeyPair();
-        await saveKeyPair(user.id, generated.publicKeyPem, generated.privateKeyPem);
-        keyPair = {
-          id: user.id,
-          publicKeyPem: generated.publicKeyPem,
-          privateKeyPem: generated.privateKeyPem,
-        };
-      }
-
-      const updated = await this.userService.updateProfile({
-        public_key: keyPair.publicKeyPem,
-      });
-      if (updated) {
-        this.auth.setUser(updated);
-      }
-    } catch {
-      // Non-fatal: the user can still browse. Sending to them reports a clear
-      // error until their public key is registered.
+  async submitCode(): Promise<void> {
+    const code = this.code();
+    if (code.length !== 6 || this.verifying()) {
+      return;
     }
+
+    this.error.set('');
+    this.verifying.set(true);
+    try {
+      const { user } = await this.auth.verifyTwoFactor(this.challengeToken, code);
+      await this.finishLogin(user);
+    } catch (err: unknown) {
+      this.error.set(
+        err instanceof Error ? err.message : 'Invalid code. Please try again.',
+      );
+    } finally {
+      this.verifying.set(false);
+    }
+  }
+
+  async confirmSetup(code: string): Promise<void> {
+    this.error.set('');
+    this.verifying.set(true);
+    try {
+      const { user } = await this.auth.enableTwoFactor(this.challengeToken, code);
+      await this.finishLogin(user);
+    } catch (err: unknown) {
+      this.error.set(
+        err instanceof Error ? err.message : 'Could not verify the code. Please try again.',
+      );
+    } finally {
+      this.verifying.set(false);
+    }
+  }
+
+  backToCredentials(): void {
+    this.challengeToken = '';
+    this.code.set('');
+    this.error.set('');
+    this.twoFactor.set(null);
+    this.step.set('credentials');
+  }
+
+  onCodeInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.code.set(value.replace(/\D/g, '').slice(0, 6));
+  }
+
+  private async handleOutcome(outcome: LoginOutcome): Promise<void> {
+    switch (outcome.kind) {
+      case 'tokens':
+        await this.finishLogin(outcome.user);
+        return;
+      case '2fa':
+        this.challengeToken = outcome.challengeToken;
+        this.code.set('');
+        this.step.set('code');
+        return;
+      case 'setup':
+        this.challengeToken = outcome.challengeToken;
+        this.twoFactor.set(outcome.twoFactor);
+        this.setupUsername.set(outcome.user.username);
+        this.step.set('setup');
+        return;
+    }
+  }
+
+  private async finishLogin(user: User): Promise<void> {
+    await this.auth.ensureEncryptionKey(user);
+    this.challengeToken = '';
+    await this.router.navigate(['/account']);
   }
 }

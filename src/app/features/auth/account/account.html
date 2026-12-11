@@ -35,17 +35,10 @@
         }
       </div>
       <div class="account-field">
-        <span class="label">Email</span>
-        @if (editing()) {
-          <input
-            formControlName="email"
-            type="email"
-            required
-            class="edit-input"
-          />
-        } @else {
-          <span class="value">{{ user()?.email }}</span>
-        }
+        <span class="label">Two-factor auth</span>
+        <span class="badge" [class.online]="user()?.twoFactorEnabled" [class.offline]="!user()?.twoFactorEnabled">
+          {{ user()?.twoFactorEnabled ? 'Google Authenticator' : 'not set up' }}
+        </span>
       </div>
       <div class="account-field">
         <span class="label">Password</span>

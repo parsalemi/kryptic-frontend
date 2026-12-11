@@ -70,7 +70,6 @@ export class UserService {
   /** Update own profile (PUT /users/me). */
   async updateProfile(updates: {
     username?: string;
-    email?: string;
     password?: string;
     public_key?: string;
   }): Promise<User | null> {

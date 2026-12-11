@@ -5,6 +5,10 @@ import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { saveKeyPair } from '../../../core/storage/indexed-db';
+import { TwoFactorSetup } from '../../../core/models/user';
+import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
+
+type RegisterStep = 'details' | 'setup';
 
 /**
  * Registration page.
@@ -12,11 +16,15 @@ import { saveKeyPair } from '../../../core/storage/indexed-db';
  * Generates the RSA key pair client-side. Only the public key is sent to the
  * backend; the private key is persisted in IndexedDB keyed by the new user id
  * so it survives refreshes and never collides with another local account.
+ *
+ * After the username and password are accepted, the user must scan the
+ * authenticator QR code (or enter the shown key manually) and confirm a code
+ * before the account can be used.
  */
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TwoFactorSetupComponent],
   templateUrl: './register.html',
   styleUrl: './register.scss',
 })
@@ -29,15 +37,22 @@ export class RegisterPage {
   protected readonly form = this.fb.group(
     {
       username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
-      email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
     },
     { validators: this.passwordsMatch.bind(this) },
   );
 
+  protected readonly step = signal<RegisterStep>('details');
   protected readonly error = signal<string>('');
+  protected readonly setupError = signal<string>('');
   protected readonly loading = signal<boolean>(false);
+  protected readonly verifying = signal<boolean>(false);
+
+  /** Enrolment material returned by the backend after the details step. */
+  protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
+  protected readonly registeredUsername = signal<string>('');
+  private challengeToken = '';
 
   passwordsMatch(group: AbstractControl): ValidationErrors | null {
     const password = group.get('password')?.value;
@@ -60,26 +75,45 @@ export class RegisterPage {
 
     this.loading.set(true);
     try {
+      const username = this.form.value.username!.trim();
       const { publicKeyPem, privateKeyPem } = await this.encryption.generateKeyPair();
 
-      const user = await this.auth.register({
-        username: this.form.value.username!,
-        email: this.form.value.email!,
+      const result = await this.auth.register({
+        username,
         password: this.form.value.password!,
         public_key: publicKeyPem,
       });
 
       // IndexedDB by user id: two accounts in the same browser keep their keys.
-      await saveKeyPair(user.id, publicKeyPem, privateKeyPem);
+      await saveKeyPair(result.user.id, publicKeyPem, privateKeyPem);
 
-      // Backend returns { user } only (no tokens), so redirect to login.
-      await this.router.navigateByUrl('/login');
+      this.challengeToken = result.challengeToken;
+      this.twoFactor.set(result.twoFactor);
+      this.registeredUsername.set(result.user.username);
+      this.step.set('setup');
     } catch (err: unknown) {
       this.error.set(
         err instanceof Error ? err.message : 'Registration failed. Please try again.',
       );
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  async confirmTwoFactor(code: string): Promise<void> {
+    this.setupError.set('');
+    this.verifying.set(true);
+    try {
+      const { user } = await this.auth.enableTwoFactor(this.challengeToken, code);
+      await this.auth.ensureEncryptionKey(user);
+      this.challengeToken = '';
+      await this.router.navigate(['/account']);
+    } catch (err: unknown) {
+      this.setupError.set(
+        err instanceof Error ? err.message : 'Could not verify the code. Please try again.',
+      );
+    } finally {
+      this.verifying.set(false);
     }
   }
 }

@@ -2,72 +2,84 @@
   <div class="auth-card">
     <div class="auth-brand">
       <h2>Kryptic</h2>
-      <p>Create your encrypted chat account</p>
-    </div>
-
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      @if (error()) {
-        <div class="alert alert-error">{{ error() }}</div>
-      }
-
-      <div class="field">
-        <label for="username">Username</label>
-        <input
-          id="username"
-          formControlName="username"
-          type="text"
-          placeholder="alice"
-          required
-          minlength="3"
-          maxlength="50"
-        />
-      </div>
-
-      <div class="field">
-        <label for="email">Email</label>
-        <input
-          id="email"
-          formControlName="email"
-          type="email"
-          placeholder="you@example.com"
-          required
-          email
-        />
-      </div>
-
-      <div class="field">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          formControlName="password"
-          type="password"
-          placeholder="••••••••"
-          required
-          minlength="8"
-        />
-      </div>
-
-      <div class="field">
-        <label for="confirmPassword">Confirm password</label>
-        <input
-          id="confirmPassword"
-          formControlName="confirmPassword"
-          type="password"
-          placeholder="••••••••"
-          required
-        />
-        @if (passwordMismatch) {
-          <div class="field-hint">Passwords do not match</div>
+      <p>
+        @if (step() === 'details') {
+          Create your encrypted chat account
+        } @else {
+          Protect your account with two-factor authentication
         }
-      </div>
-
-      <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
-        {{ loading() ? 'Creating account...' : 'Create account' }}
-      </button>
-    </form>
-
-    <div class="auth-footer">
-      Already have an account? <a [routerLink]="'/login'">Sign in</a>
+      </p>
     </div>
+
+    @if (step() === 'details') {
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        @if (error()) {
+          <div class="alert alert-error">{{ error() }}</div>
+        }
+
+        <div class="field">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            formControlName="username"
+            type="text"
+            placeholder="alice"
+            autocomplete="username"
+            required
+            minlength="3"
+            maxlength="50"
+          />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            formControlName="password"
+            type="password"
+            placeholder="••••••••"
+            autocomplete="new-password"
+            required
+            minlength="8"
+          />
+        </div>
+
+        <div class="field">
+          <label for="confirmPassword">Confirm password</label>
+          <input
+            id="confirmPassword"
+            formControlName="confirmPassword"
+            type="password"
+            placeholder="••••••••"
+            autocomplete="new-password"
+            required
+          />
+          @if (passwordMismatch) {
+            <div class="field-hint">Passwords do not match</div>
+          }
+        </div>
+
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
+          {{ loading() ? 'Creating account...' : 'Create account' }}
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a [routerLink]="'/login'">Sign in</a>
+      </div>
+    } @else if (twoFactor(); as setup) {
+      <app-two-factor-setup
+        [setup]="setup"
+        [username]="registeredUsername()"
+        [busy]="verifying()"
+        [error]="setupError()"
+        (confirmed)="confirmTwoFactor($event)"
+      />
+
+      <div class="auth-footer">
+        Already created the account? Sign in with your username and password to
+        finish setup later.
+      </div>
+    }
   </div>
 </div>

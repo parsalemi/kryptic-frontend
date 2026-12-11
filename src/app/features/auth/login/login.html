@@ -2,46 +2,105 @@
   <div class="auth-card">
     <div class="auth-brand">
       <h2>Kryptic</h2>
-      <p>Sign in to your encrypted chat</p>
+      <p>
+        @if (step() === 'credentials') {
+          Sign in to your encrypted chat
+        } @else if (step() === 'code') {
+          Two-factor authentication
+        } @else {
+          Set up your authenticator
+        }
+      </p>
     </div>
 
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      @if (error()) {
-        <div class="alert alert-error">{{ error() }}</div>
-      }
+    @if (step() === 'credentials') {
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        @if (error()) {
+          <div class="alert alert-error">{{ error() }}</div>
+        }
 
-      <div class="field">
-        <label for="identifier">Email or username</label>
-        <input
-          id="identifier"
-          formControlName="identifier"
-          type="text"
-          placeholder="you@example.com or username"
-          autocomplete="username"
-          required
-        />
+        <div class="field">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            formControlName="username"
+            type="text"
+            placeholder="alice"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            formControlName="password"
+            type="password"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            required
+            minlength="8"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
+          {{ loading() ? 'Signing in...' : 'Sign in' }}
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Don't have an account? <a [routerLink]="'/register'">Create one</a>
       </div>
+    } @else if (step() === 'code') {
+      <form (ngSubmit)="submitCode()">
+        <p class="step-hint">
+          Open Google Authenticator and enter the 6-digit code for your account.
+        </p>
 
-      <div class="field">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          formControlName="password"
-          type="password"
-          placeholder="••••••••"
-          autocomplete="current-password"
-          required
-          minlength="8"
-        />
-      </div>
+        @if (error()) {
+          <div class="alert alert-error">{{ error() }}</div>
+        }
 
-      <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
-        {{ loading() ? 'Signing in...' : 'Sign in' }}
+        <div class="field">
+          <label for="totp-code">Authenticator code</label>
+          <input
+            id="totp-code"
+            name="totpCode"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="123456"
+            [value]="code()"
+            (input)="onCodeInput($event)"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="verifying() || code().length !== 6"
+        >
+          {{ verifying() ? 'Verifying...' : 'Verify' }}
+        </button>
+
+        <button type="button" class="btn btn-link" (click)="backToCredentials()">
+          Use a different account
+        </button>
+      </form>
+    } @else if (twoFactor(); as setup) {
+      <app-two-factor-setup
+        [setup]="setup"
+        [username]="setupUsername()"
+        [busy]="verifying()"
+        [error]="error()"
+        (confirmed)="confirmSetup($event)"
+      />
+
+      <button type="button" class="btn btn-link" (click)="backToCredentials()">
+        Use a different account
       </button>
-    </form>
-
-    <div class="auth-footer">
-      Don't have an account? <a [routerLink]="'/register'">Create one</a>
-    </div>
+    }
   </div>
 </div>

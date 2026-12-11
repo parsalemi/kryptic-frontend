@@ -4,11 +4,13 @@
  * The backend stores and returns snake_case fields (`public_key`, `avatar_url`,
  * `two_factor_enabled`). The UI works with camelCase models, so all responses
  * are funnelled through the mapping helpers below.
+ *
+ * Accounts are username-only: no email address is collected or stored.
  */
 
 export type UserStatus = 'online' | 'offline' | 'away' | 'busy';
 
-/** A user as seen by someone else (no email / security settings). */
+/** A user as seen by someone else (no security settings). */
 export interface PublicUser {
   id: string;
   username: string;
@@ -19,7 +21,6 @@ export interface PublicUser {
 
 /** The authenticated user's own profile. */
 export interface User extends PublicUser {
-  email: string;
   twoFactorEnabled: boolean;
 }
 
@@ -27,7 +28,6 @@ export interface User extends PublicUser {
 export interface UserDtoData {
   id: string;
   username: string;
-  email?: string;
   public_key?: string;
   avatar_url?: string;
   status?: string;
@@ -41,15 +41,22 @@ export interface UserDto {
 
 export interface RegisterDto {
   username: string;
-  email: string;
   password: string;
   public_key: string;
 }
 
 export interface LoginDto {
-  /** Email address or username. */
-  identifier: string;
+  username: string;
   password: string;
+}
+
+/** Enrolment material for Google Authenticator and compatible apps. */
+export interface TwoFactorSetup {
+  /** Base32 secret for manual entry. */
+  secret: string;
+  otpauthUrl: string;
+  /** PNG data URL of the QR code. */
+  qrDataUrl: string;
 }
 
 function normaliseStatus(status: string | undefined): UserStatus {
@@ -73,7 +80,6 @@ export function mapUserDto(dto: UserDto): User {
   const data = dto.user;
   return {
     ...mapPublicUser(data),
-    email: data.email ?? '',
     twoFactorEnabled: data.two_factor_enabled ?? false,
   };
 }
