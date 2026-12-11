@@ -34,7 +34,7 @@
             <span class="username">{{ user.username }}</span>
             <span class="badge" [class]="statusClass(user.status)">{{ user.status }}</span>
           </div>
-          <button class="btn btn-sm" (click)="openConversation(user)">Message</button>
+          <button class="btn btn-outline btn-sm" (click)="openConversation(user)">Message</button>
         </li>
       }
     </ul>

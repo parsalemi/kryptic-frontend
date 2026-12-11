@@ -1,14 +1,21 @@
 import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, NavigationEnd } from '@angular/router';
+import {
+  FormBuilder,
+  FormControl,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { Router, NavigationEnd, RouterLink } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { UserService } from '../../../core/services/user.service';
 import { User } from '../../../core/models/user';
+import { copyText } from '../../../core/utils/clipboard';
 import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
 import {
   loadKeyPair,
+  publicKeysMatch,
   removeKeyPair,
   removeLegacyKeyPair,
   saveKeyPair,
@@ -31,7 +38,7 @@ import {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [ReactiveFormsModule, RecoveryCodesComponent],
+  imports: [ReactiveFormsModule, RouterLink, RecoveryCodesComponent],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
@@ -90,6 +97,11 @@ export class AccountPage implements OnInit, OnDestroy {
   protected readonly recoveryNotice: WritableSignal<string> = signal<string>('');
   /** Error message for recovery-code operations. */
   protected readonly recoveryError: WritableSignal<string> = signal<string>('');
+
+  /** PEM pasted by the user to restore the private key on this device. */
+  protected readonly importKeyControl = new FormControl('', { nonNullable: true });
+  /** Whether the pasted key is being validated and stored. */
+  protected readonly importingKey: WritableSignal<boolean> = signal<boolean>(false);
 
   async ngOnInit(): Promise<void> {
     // Always refresh when this route is activated (handles route reuse).
@@ -317,6 +329,116 @@ export class AccountPage implements OnInit, OnDestroy {
       await this.refreshKeyStatus(user);
     } finally {
       this.regeneratingKey.set(false);
+    }
+  }
+
+  /** Copy this account's public key (safe to share) to the clipboard. */
+  async copyPublicKey(): Promise<void> {
+    const user = this.user();
+    this.keyNotice.set('');
+    this.keyError.set('');
+    if (!user?.publicKey) {
+      this.keyError.set('This account has no public key yet.');
+      return;
+    }
+    const copied = await copyText(user.publicKey);
+    if (copied) {
+      this.keyNotice.set('Public key copied to the clipboard.');
+    } else {
+      this.keyError.set('Could not access the clipboard. Copy the key from the field above.');
+    }
+  }
+
+  /**
+   * Copy the private key so it can be moved to another device.
+   *
+   * Only a pair that matches the backend public key is returned by
+   * `loadKeyPair`, so a stale key from an old install is never exported.
+   */
+  async copyPrivateKey(): Promise<void> {
+    const user = this.user();
+    this.keyNotice.set('');
+    this.keyError.set('');
+    if (!user) {
+      return;
+    }
+    try {
+      const pair = await loadKeyPair(user.id, user.publicKey);
+      if (!pair) {
+        this.keyError.set(
+          'This browser does not hold the matching private key, so there is nothing to copy.',
+        );
+        return;
+      }
+      const copied = await copyText(pair.privateKeyPem);
+      if (copied) {
+        this.keyNotice.set(
+          'Private key copied. Store it offline and delete it from the clipboard when done.',
+        );
+      } else {
+        this.keyError.set('Could not access the clipboard.');
+      }
+    } catch (err: unknown) {
+      this.keyError.set(
+        err instanceof Error ? err.message : 'Could not read the stored private key.',
+      );
+    }
+  }
+
+  /**
+   * Store a pasted private key in IndexedDB after proving that it belongs to
+   * the public key the backend holds for this account.
+   *
+   * Deriving the public half means a mistyped or wrong-account key is rejected
+   * instead of being stored and silently failing to decrypt every message.
+   */
+  async importPrivateKey(): Promise<void> {
+    const user = this.user();
+    if (!user) {
+      return;
+    }
+    const pem = this.importKeyControl.value.trim();
+    this.keyNotice.set('');
+    this.keyError.set('');
+
+    if (!pem) {
+      this.keyError.set('Paste a private key first.');
+      return;
+    }
+    if (!pem.includes('BEGIN PRIVATE KEY')) {
+      this.keyError.set(
+        'Paste a PKCS#8 PEM key that starts with -----BEGIN PRIVATE KEY----- and ends with -----END PRIVATE KEY-----.',
+      );
+      return;
+    }
+
+    this.importingKey.set(true);
+    try {
+      let publicKeyPem: string;
+      try {
+        publicKeyPem = await this.encryption.derivePublicKeyPem(pem);
+      } catch {
+        throw new Error('That is not a valid RSA private key.');
+      }
+
+      if (!publicKeysMatch(publicKeyPem, user.publicKey)) {
+        throw new Error(
+          'This private key does not match the public key stored for this account.',
+        );
+      }
+
+      await saveKeyPair(user.id, publicKeyPem, pem);
+      this.importKeyControl.setValue('');
+      await this.refreshKeyStatus(user);
+      this.keyNotice.set(
+        'Private key saved in this browser. Encrypted messages can now be decrypted here.',
+      );
+    } catch (err: unknown) {
+      this.keyError.set(
+        err instanceof Error ? err.message : 'The private key could not be imported.',
+      );
+    } finally {
+      this.importingKey.set(false);
     }
   }
 

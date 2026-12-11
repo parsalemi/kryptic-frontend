@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { AuthService } from './core/services/auth.service';
 import { SocketService } from './core/services/socket.service';
+import { ThemeService } from './core/services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -16,6 +17,10 @@ export class App {
   private readonly socket = inject(SocketService);
 
   constructor() {
+    // Instantiate the theme service at boot so the saved palette is applied
+    // before the first route renders.
+    inject(ThemeService);
+
     // Restore presence after a page reload: the access token survives in
     // storage, so reconnect the chat socket even if the user never opens a
     // conversation page.

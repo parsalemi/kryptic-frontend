@@ -2,6 +2,7 @@
   <div class="page-header">
     <h1>My Account</h1>
     <div class="header-actions">
+      <a routerLink="/settings" class="btn btn-outline">Settings</a>
       <button class="btn btn-outline" (click)="toggleEdit()">
         {{ editing() ? 'Cancel' : 'Edit' }}
       </button>
@@ -18,7 +19,7 @@
   }
 
   @if (user()) {
-    <form [formGroup]="form" class="account-card">
+    <form [formGroup]="form" class="card account-card">
       <div class="account-field">
         <span class="label">Username</span>
         @if (editing()) {
@@ -73,8 +74,8 @@
       }
     </form>
 
-    <section class="account-card key-card">
-      <div class="key-card-header">
+    <section class="card key-card">
+      <div class="card-header">
         <h2>Encryption keys</h2>
         <span class="badge" [class.online]="keyPresent()" [class.offline]="!keyPresent()">
           {{ keyPresent() ? 'ready' : 'missing' }}
@@ -103,6 +104,55 @@
       @if (keyError()) {
         <div class="alert alert-error">{{ keyError() }}</div>
       }
+
+      <div class="key-tools">
+        <div class="alert alert-warning key-warning">
+          <strong>Danger:</strong> your private key is the only way to decrypt your
+          messages. Copying it is risky — anyone who gets a copy can read your
+          encrypted history. Store it offline, never share it, and never paste it
+          into a website you do not trust.
+        </div>
+        <div class="key-actions">
+          <button class="btn btn-outline" type="button" (click)="copyPublicKey()">
+            Copy public key
+          </button>
+          <button
+            class="btn btn-outline"
+            type="button"
+            (click)="copyPrivateKey()"
+            [disabled]="!keyPresent()"
+          >
+            Copy private key
+          </button>
+        </div>
+      </div>
+
+      <div class="key-import">
+        <h3>Restore a key on this device</h3>
+        <p class="hint">
+          On a new device, paste the private key you saved. It is checked against
+          the public key stored for this account before it is saved in this
+          browser. Never paste a key that belongs to someone else.
+        </p>
+        <textarea
+          class="key-input"
+          [formControl]="importKeyControl"
+          rows="4"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="-----BEGIN PRIVATE KEY-----"
+        ></textarea>
+        <div class="key-actions">
+          <button
+            class="btn btn-primary"
+            type="button"
+            (click)="importPrivateKey()"
+            [disabled]="importingKey() || !importKeyControl.value.trim()"
+          >
+            {{ importingKey() ? 'Saving…' : 'Save private key' }}
+          </button>
+        </div>
+      </div>
 
       @if (!confirmRegenerate()) {
         <div class="key-actions">
@@ -139,8 +189,8 @@
       }
     </section>
 
-    <section class="account-card recovery-card">
-      <div class="key-card-header">
+    <section class="card recovery-card">
+      <div class="card-header">
         <h2>Recovery codes</h2>
         <span
           class="badge"

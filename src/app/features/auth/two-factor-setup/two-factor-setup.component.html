@@ -21,7 +21,7 @@
       <span class="manual-label">Key</span>
       <div class="secret-row">
         <code class="secret">{{ setup().secret }}</code>
-        <button type="button" class="btn-copy" (click)="copySecret()">
+        <button type="button" class="btn btn-outline btn-sm btn-copy" (click)="copySecret()">
           {{ copied() ? 'Copied' : 'Copy' }}
         </button>
       </div>
