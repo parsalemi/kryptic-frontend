@@ -48,6 +48,20 @@ stores ciphertext and cannot read them.
   fetched from the backend at send time. A key change therefore applies
   immediately, even to conversations that were already open elsewhere.
 
+### Authentication and two-factor setup
+
+* Accounts are **username-only**: no email address is collected or stored.
+  Registration asks for a username and password, generates the RSA key pair and
+  sends only the public key.
+* Registration immediately shows the **Google Authenticator** enrolment step: a
+  scannable QR code **and** the Base32 setup key with a Copy button, so an app
+  on the same device can be configured manually.
+* Login asks for the username and password, then a **6-digit TOTP code**. The
+  backend returns a short-lived challenge token after the password step and only
+  issues access/refresh tokens once the code is verified. A valid code is also
+  required if a registration was abandoned before enrolment finished: signing in
+  resumes the QR/key setup instead of granting access.
+
 ### Encrypted media (images, audio, video)
 
 Attachments use the same model, with a second layer for the file bytes:
@@ -78,8 +92,10 @@ Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| POST | `/api/auth/register` | register (needs `public_key`) |
-| POST | `/api/auth/login` | login with email or username (returns access + refresh tokens) |
+| POST | `/api/auth/register` | register with username + `public_key`; returns TOTP enrolment material |
+| POST | `/api/auth/login` | username + password; returns a 2FA challenge (tokens only after TOTP) |
+| POST | `/api/auth/2fa/verify` | finish login with a 6-digit authenticator code |
+| POST | `/api/auth/2fa/enable` | confirm first code, enable 2FA and sign in |
 | POST | `/api/auth/refresh` | refresh access token |
 | POST | `/api/auth/logout` | revoke refresh token |
 | GET | `/api/users/me` | own profile |
@@ -195,7 +211,9 @@ of work was developed on its own feature branch and merged into `main`:
 * `feature/image-viewer` — in-app full-screen image viewer with gallery
   navigation and keyboard support
 * `feature/multi-file-send` — queue and send up to 10 attachments in one batch
-* `feature/login-identifier` — sign in with either email or username
+* `feature/username-totp` — username-only accounts with mandatory Google
+  Authenticator (TOTP) enrolment at registration and on every login; QR code
+  plus copyable setup key
 
 The backend mirrors this on its own `main` branch.
 

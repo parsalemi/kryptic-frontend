@@ -13,7 +13,7 @@
  * Each run creates two throwaway users; it never touches existing accounts.
  */
 import { createRequire } from 'node:module';
-import { webcrypto } from 'node:crypto';
+import { createHmac, webcrypto } from 'node:crypto';
 
 const require = createRequire(import.meta.url);
 const { io } = require('socket.io-client');
@@ -26,6 +26,49 @@ const password = 'password123';
 const toB64 = (data) =>
   Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data)).toString('base64');
 const fromB64 = (s) => new Uint8Array(Buffer.from(s, 'base64'));
+
+// ---------------------------------------------------------------------------
+// Minimal RFC 6238 TOTP generator so the script can act like the authenticator
+// app. The backend uses `speakeasy`; both must agree on Base32 + SHA-1 + 30s.
+// ---------------------------------------------------------------------------
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function base32Decode(input) {
+  const clean = input.replace(/=+$/g, '').replace(/\s+/g, '').toUpperCase();
+  let bits = 0;
+  let value = 0;
+  const output = [];
+  for (const char of clean) {
+    const index = BASE32_ALPHABET.indexOf(char);
+    if (index === -1) {
+      throw new Error(`Invalid Base32 character: ${char}`);
+    }
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) {
+      output.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(output);
+}
+
+function generateTotp(secret, timestamp = Date.now()) {
+  const counter = Math.floor(timestamp / 1000 / 30);
+  const buffer = Buffer.alloc(8);
+  buffer.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
+  buffer.writeUInt32BE(counter % 0x100000000, 4);
+
+  const hmac = createHmac('sha1', base32Decode(secret)).update(buffer).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+
+  return String(binary % 1_000_000).padStart(6, '0');
+}
 
 async function api(path, options = {}, token) {
   const res = await fetch(BASE + path, {
@@ -253,52 +296,144 @@ function check(name, condition, detail = '') {
 async function main() {
   const keysA = await generateKeys();
   const keysB = await generateKeys();
+  const keysC = await generateKeys();
 
-  const userA = await api('/api/auth/register', {
+  const aliceUsername = `alice_${suffix}`;
+  const bobUsername = `bob_${suffix}`;
+  const carolUsername = `carol_${suffix}`;
+
+  /**
+   * Register + finish mandatory authenticator enrolment. Returns the enrolled
+   * user, the session tokens from enrolment and the Base32 secret so the script
+   * can later generate valid codes for `loginAccount` (a real user would read
+   * them from Google Authenticator).
+   */
+  async function registerAccount(username, publicKeyValue) {
+    const registration = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, public_key: publicKeyValue }),
+    });
+    if (!registration.user?.id) {
+      throw new Error(`registration failed: ${JSON.stringify(registration)}`);
+    }
+    if (!registration.challengeToken || !registration.two_factor?.secret) {
+      throw new Error(`registration did not return 2FA setup: ${JSON.stringify(registration)}`);
+    }
+
+    const code = generateTotp(registration.two_factor.secret);
+    const session = await api('/api/auth/2fa/enable', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken: registration.challengeToken, code }),
+    });
+
+    return { user: registration.user, secret: registration.two_factor.secret, session };
+  }
+
+  /** Password step must not issue tokens; the TOTP step completes the login. */
+  async function loginAccount(username, secret) {
+    const challenge = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    if (challenge.requires_2fa !== true || !challenge.challengeToken) {
+      throw new Error(`expected a 2FA challenge, got: ${JSON.stringify(challenge)}`);
+    }
+
+    const code = generateTotp(secret);
+    return api('/api/auth/2fa/verify', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken: challenge.challengeToken, code }),
+    });
+  }
+
+  const userA = await registerAccount(aliceUsername, await publicKeyPem(keysA.publicKey));
+  const userB = await registerAccount(bobUsername, await publicKeyPem(keysB.publicKey));
+  const userC = await registerAccount(carolUsername, await publicKeyPem(keysC.publicKey));
+  check(
+    'registration enrols 2FA and returns a session',
+    !!userA.user?.id &&
+      !!userB.user?.id &&
+      userA.session?.tokens?.accessToken != null &&
+      userA.session?.user?.two_factor_enabled === true,
+  );
+
+  const duplicateRejected = await api('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({
-      username: `alice_${suffix}`,
-      email: `alice_${suffix}@test.dev`,
+      username: aliceUsername,
       password,
       public_key: await publicKeyPem(keysA.publicKey),
     }),
-  });
-  const userB = await api('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({
-      username: `bob_${suffix}`,
-      email: `bob_${suffix}@test.dev`,
-      password,
-      public_key: await publicKeyPem(keysB.publicKey),
-    }),
-  });
-  const keysC = await generateKeys();
-  const userC = await api('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({
-      username: `carol_${suffix}`,
-      email: `carol_${suffix}@test.dev`,
-      password,
-      public_key: await publicKeyPem(keysC.publicKey),
-    }),
-  });
-  check('register two users', !!userA.user?.id && !!userB.user?.id);
+  }).then(
+    () => false,
+    () => true,
+  );
+  check('duplicate username is rejected', duplicateRejected);
 
-  const loginA = await api('/api/auth/login', {
+  // Passwords alone must never be enough.
+  const passwordOnly = await api('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ identifier: `alice_${suffix}@test.dev`, password }),
+    body: JSON.stringify({ username: aliceUsername, password }),
   });
-  const loginB = await api('/api/auth/login', {
+  check(
+    'login requires a TOTP code',
+    passwordOnly.requires_2fa === true && !passwordOnly.tokens,
+    JSON.stringify(passwordOnly),
+  );
+
+  // A guard against the old "code accepted but never checked" bug.
+  const wrongCodeRejected = await api('/api/auth/2fa/verify', {
     method: 'POST',
-    body: JSON.stringify({ identifier: `bob_${suffix}`, password }),
-  });
-  const loginC = await api('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ identifier: `carol_${suffix}@test.dev`, password }),
-  });
+    body: JSON.stringify({
+      challengeToken: passwordOnly.challengeToken,
+      code: generateTotp(userA.secret) === '000000' ? '111111' : '000000',
+    }),
+  }).then(
+    () => false,
+    () => true,
+  );
+  check('an incorrect TOTP code is rejected', wrongCodeRejected);
+
+  const loginA = await loginAccount(aliceUsername, userA.secret);
+  const loginB = await loginAccount(bobUsername, userB.secret);
+  const loginC = await loginAccount(carolUsername, userC.secret);
   check('login returns tokens', !!loginA.tokens?.accessToken && !!loginB.tokens?.accessToken);
-  check('login by email matches the user', loginA.user?.id === userA.user.id);
-  check('login by username matches the user', loginB.user?.id === userB.user.id);
+  check('login resolves the username to the same user', loginA.user?.id === userA.user.id);
+  check('username-only accounts have no email field', !('email' in (loginA.user ?? {})));
+
+  // Registration without finishing enrolment should resume setup at login.
+  const daveUsername = `dave_${suffix}`;
+  const keysD = await generateKeys();
+  const abandoned = await api('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: daveUsername,
+      password,
+      public_key: await publicKeyPem(keysD.publicKey),
+    }),
+  });
+  const resume = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: daveUsername, password }),
+  });
+  check(
+    'an unfinished enrolment resumes at login with QR material',
+    resume.requires_2fa_setup === true &&
+      typeof resume.two_factor?.qrDataUrl === 'string' &&
+      resume.two_factor.qrDataUrl.startsWith('data:image/png;base64,'),
+    JSON.stringify({ requires: resume.requires_2fa_setup, hasQr: !!resume.two_factor?.qrDataUrl }),
+  );
+  check(
+    'the resumed setup reuses the secret from registration',
+    resume.two_factor?.secret === abandoned.two_factor?.secret,
+  );
+
+  const daveCode = generateTotp(resume.two_factor.secret);
+  const daveSession = await api('/api/auth/2fa/enable', {
+    method: 'POST',
+    body: JSON.stringify({ challengeToken: resume.challengeToken, code: daveCode }),
+  });
+  check('resumed setup can be completed', !!daveSession.tokens?.accessToken);
 
   const pubA = await api(`/api/users/${userA.user.id}/public-key`, {}, loginA.tokens.accessToken);
   check(

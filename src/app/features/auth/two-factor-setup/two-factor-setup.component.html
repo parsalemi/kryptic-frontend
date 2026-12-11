@@ -1,0 +1,59 @@
+<div class="two-factor-setup">
+  <h3>Set up Google Authenticator</h3>
+  <p class="intro">
+    Scan this QR code with Google Authenticator (or any TOTP app). If the app is on
+    this device, use the key below instead.
+  </p>
+
+  <img
+    class="qr"
+    [src]="setup().qrDataUrl"
+    alt="QR code for authenticator setup"
+  />
+
+  <div class="manual">
+    <p class="manual-title">Can't scan? Choose “Enter a setup key” in the app.</p>
+    <div class="manual-field">
+      <span class="manual-label">Account</span>
+      <code class="account">{{ accountLabel() }}</code>
+    </div>
+    <div class="manual-field">
+      <span class="manual-label">Key</span>
+      <div class="secret-row">
+        <code class="secret">{{ setup().secret }}</code>
+        <button type="button" class="btn-copy" (click)="copySecret()">
+          {{ copied() ? 'Copied' : 'Copy' }}
+        </button>
+      </div>
+    </div>
+    <p class="hint">Type: time-based. Spaces are ignored.</p>
+    @if (copyError()) {
+      <p class="copy-error">{{ copyError() }}</p>
+    }
+  </div>
+
+  <form (ngSubmit)="submit()">
+    <div class="field">
+      <label for="totp-code">Enter the 6-digit code</label>
+      <input
+        id="totp-code"
+        name="totpCode"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        placeholder="123456"
+        [ngModel]="code()"
+        (ngModelChange)="onCodeChange($event)"
+      />
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-error">{{ error() }}</div>
+    }
+
+    <button type="submit" class="btn btn-primary" [disabled]="busy() || code().length !== 6">
+      {{ busy() ? 'Verifying…' : 'Verify and continue' }}
+    </button>
+  </form>
+</div>
