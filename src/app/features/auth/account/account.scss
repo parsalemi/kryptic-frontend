@@ -66,34 +66,37 @@
 
 .key-actions {
   display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.key-warning {
-  margin-bottom: 0.75rem;
-  text-align: left;
-}
-
-.key-import {
-  display: flex;
-  flex-direction: column;
   gap: 0.6rem;
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
+  flex-wrap: wrap;
+  margin-top: 0.85rem;
+}
+
+.key-section + .key-section {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
   border-top: 1px solid var(--border);
 }
 
-.key-import h3 {
-  margin: 0;
-  font-size: 0.95rem;
+.key-section h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1rem;
 }
 
-.key-import .hint {
-  margin: 0;
+.key-section .hint {
+  margin-bottom: 0.9rem;
+}
+
+.key-warning {
+  margin: 0 0 0.9rem;
+  text-align: left;
+}
+
+.key-card .alert + .alert {
+  margin-top: 0.6rem;
 }
 
 .key-input {
+  display: block;
   width: 100%;
   background: var(--input-bg);
   border: 1px solid var(--border-strong);

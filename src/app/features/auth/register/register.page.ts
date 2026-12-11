@@ -128,6 +128,6 @@ export class RegisterPage {
   /** Called once the user confirms the backup codes are saved. */
   async finishRegistration(): Promise<void> {
     this.recoveryCodes.set([]);
-    await this.router.navigate(['/account']);
+    await this.router.navigate(['/conversations']);
   }
 }

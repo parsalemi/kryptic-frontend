@@ -51,13 +51,13 @@ export const THEMES: readonly ThemeOption[] = [
     name: 'Cipher Terminal',
     description: 'Black glass, phosphor green, and a faint scanline grid.',
     palette: {
-      background: '#030806',
-      surface: '#07130e',
+      background: '#010604',
+      surface: '#050d09',
       border: '#13402b',
       text: '#e8fff1',
       muted: '#5ad98d',
       primary: '#4ef08b',
-      gradient: 'linear-gradient(90deg, #6ef2a0 0%, #22d3ee 100%)',
+      gradient: 'linear-gradient(90deg, #0b5c33 0%, #083f4a 100%)',
     },
   },
   {

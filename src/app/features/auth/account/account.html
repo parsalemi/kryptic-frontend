@@ -105,7 +105,12 @@
         <div class="alert alert-error">{{ keyError() }}</div>
       }
 
-      <div class="key-tools">
+      <div class="key-section">
+        <h3>Copy or back up your keys</h3>
+        <p class="hint">
+          Your public key is safe to share — other people use it to encrypt
+          messages for you. Your private key decrypts them and must stay secret.
+        </p>
         <div class="alert alert-warning key-warning">
           <strong>Danger:</strong> your private key is the only way to decrypt your
           messages. Copying it is risky — anyone who gets a copy can read your
@@ -127,66 +132,91 @@
         </div>
       </div>
 
-      <div class="key-import">
-        <h3>Restore a key on this device</h3>
+      <div class="key-section">
+        <h3>Generate a new key pair</h3>
         <p class="hint">
-          On a new device, paste the private key you saved. It is checked against
-          the public key stored for this account before it is saved in this
-          browser. Never paste a key that belongs to someone else.
+          Only generate a new pair if this browser has no key, or you believe the
+          current key is compromised. Messages encrypted with the old key cannot
+          be recovered afterwards.
         </p>
-        <textarea
-          class="key-input"
-          [formControl]="importKeyControl"
-          rows="4"
-          spellcheck="false"
-          autocomplete="off"
-          placeholder="-----BEGIN PRIVATE KEY-----"
-        ></textarea>
-        <div class="key-actions">
-          <button
-            class="btn btn-primary"
-            type="button"
-            (click)="importPrivateKey()"
-            [disabled]="importingKey() || !importKeyControl.value.trim()"
-          >
-            {{ importingKey() ? 'Saving…' : 'Save private key' }}
-          </button>
-        </div>
+
+        @if (!confirmRegenerate()) {
+          <div class="key-actions">
+            <button
+              class="btn btn-outline"
+              type="button"
+              (click)="requestRegenerate()"
+              [disabled]="regeneratingKey()"
+            >
+              Generate new key pair
+            </button>
+          </div>
+        } @else {
+          <div class="alert alert-warning">
+            Replace this account's key pair? Old messages will remain encrypted
+            and unreadable forever, including on this device. Other browsers
+            signed in to this account will stop being able to read new messages.
+          </div>
+          <div class="key-actions">
+            <button
+              class="btn btn-primary"
+              type="button"
+              (click)="regenerateKeyPair()"
+              [disabled]="regeneratingKey()"
+            >
+              {{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}
+            </button>
+            <button
+              class="btn btn-outline"
+              type="button"
+              (click)="cancelRegenerate()"
+              [disabled]="regeneratingKey()"
+            >
+              Cancel
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="card key-card restore-card">
+      <div class="card-header">
+        <h2>Restore a key on this device</h2>
+        <span class="badge offline">import</span>
       </div>
 
-      @if (!confirmRegenerate()) {
-        <div class="key-actions">
-          <button
-            class="btn btn-outline"
-            (click)="requestRegenerate()"
-            [disabled]="regeneratingKey()"
-          >
-            Generate new key pair
-          </button>
-        </div>
-      } @else {
-        <div class="alert alert-warning">
-          Replace this account's key pair? Old messages will remain encrypted
-          and unreadable forever, including on this device. Other browsers
-          signed in to this account will stop being able to read new messages.
-        </div>
-        <div class="key-actions">
-          <button
-            class="btn btn-primary"
-            (click)="regenerateKeyPair()"
-            [disabled]="regeneratingKey()"
-          >
-            {{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}
-          </button>
-          <button
-            class="btn btn-outline"
-            (click)="cancelRegenerate()"
-            [disabled]="regeneratingKey()"
-          >
-            Cancel
-          </button>
-        </div>
+      <p class="hint">
+        On a new device, paste the private key you saved. It is checked against
+        the public key stored for this account before it is saved in this
+        browser. Never paste a key that belongs to someone else.
+      </p>
+
+      @if (importKeyNotice()) {
+        <div class="alert alert-success">{{ importKeyNotice() }}</div>
       }
+      @if (importKeyError()) {
+        <div class="alert alert-error">{{ importKeyError() }}</div>
+      }
+
+      <textarea
+        class="key-input"
+        [formControl]="importKeyControl"
+        rows="4"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="-----BEGIN PRIVATE KEY-----"
+      ></textarea>
+
+      <div class="key-actions">
+        <button
+          class="btn btn-primary"
+          type="button"
+          (click)="importPrivateKey()"
+          [disabled]="importingKey() || !importKeyControl.value.trim()"
+        >
+          {{ importingKey() ? 'Saving…' : 'Save private key' }}
+        </button>
+      </div>
     </section>
 
     <section class="card recovery-card">

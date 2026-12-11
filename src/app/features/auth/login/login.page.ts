@@ -115,7 +115,7 @@ export class LoginPage {
   /** Called once the user confirms the backup codes are saved. */
   async finishSetup(): Promise<void> {
     this.recoveryCodes.set([]);
-    await this.router.navigate(['/account']);
+    await this.router.navigate(['/conversations']);
   }
 
   backToCredentials(): void {
@@ -153,6 +153,6 @@ export class LoginPage {
   private async finishLogin(user: User): Promise<void> {
     await this.auth.ensureEncryptionKey(user);
     this.challengeToken = '';
-    await this.router.navigate(['/account']);
+    await this.router.navigate(['/conversations']);
   }
 }
