@@ -1,0 +1,103 @@
+.recovery {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #f8fafc;
+}
+
+.intro {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codes li {
+  display: flex;
+  justify-content: center;
+  padding: 0.55rem 0.4rem;
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 0.45rem;
+}
+
+.codes code {
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-copy,
+.btn-download {
+  flex: 1;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #cbd5e1;
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.btn-copy:hover,
+.btn-download:hover {
+  border-color: #818cf8;
+  color: #818cf8;
+}
+
+.copy-error {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 0.78rem;
+}
+
+.alert {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.alert-warning {
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+  color: #fde68a;
+}
+
+.btn {
+  border: none;
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+
+.btn-primary {
+  background: linear-gradient(to right, #818cf8, #c084fc);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.1);
+}

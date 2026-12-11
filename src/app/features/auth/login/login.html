@@ -7,8 +7,10 @@
           Sign in to your encrypted chat
         } @else if (step() === 'code') {
           Two-factor authentication
-        } @else {
+        } @else if (step() === 'setup') {
           Set up your authenticator
+        } @else {
+          Save your one-time recovery codes
         }
       </p>
     </div>
@@ -51,6 +53,10 @@
 
       <div class="auth-footer">
         Don't have an account? <a [routerLink]="'/register'">Create one</a>
+      </div>
+
+      <div class="auth-footer">
+        Forgot your password? <a [routerLink]="'/recover'">Recover your account</a>
       </div>
     } @else if (step() === 'code') {
       <form (ngSubmit)="submitCode()">
@@ -101,6 +107,12 @@
       <button type="button" class="btn btn-link" (click)="backToCredentials()">
         Use a different account
       </button>
+    } @else if (step() === 'recovery') {
+      <app-recovery-codes
+        [codes]="recoveryCodes()"
+        [username]="setupUsername()"
+        (finished)="finishSetup()"
+      />
     }
   </div>
 </div>

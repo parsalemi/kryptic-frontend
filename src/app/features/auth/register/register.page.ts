@@ -7,8 +7,9 @@ import { AuthService } from '../../../core/services/auth.service';
 import { saveKeyPair } from '../../../core/storage/indexed-db';
 import { TwoFactorSetup } from '../../../core/models/user';
 import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
+import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
 
-type RegisterStep = 'details' | 'setup';
+type RegisterStep = 'details' | 'setup' | 'recovery';
 
 /**
  * Registration page.
@@ -24,7 +25,7 @@ type RegisterStep = 'details' | 'setup';
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TwoFactorSetupComponent],
+  imports: [ReactiveFormsModule, RouterLink, TwoFactorSetupComponent, RecoveryCodesComponent],
   templateUrl: './register.html',
   styleUrl: './register.scss',
 })
@@ -52,6 +53,8 @@ export class RegisterPage {
   /** Enrolment material returned by the backend after the details step. */
   protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
   protected readonly registeredUsername = signal<string>('');
+  /** One-time backup codes handed back when enrolment completes. */
+  protected readonly recoveryCodes = signal<string[]>([]);
   private challengeToken = '';
 
   passwordsMatch(group: AbstractControl): ValidationErrors | null {
@@ -104,10 +107,15 @@ export class RegisterPage {
     this.setupError.set('');
     this.verifying.set(true);
     try {
-      const { user } = await this.auth.enableTwoFactor(this.challengeToken, code);
+      const { user, recoveryCodes } = await this.auth.enableTwoFactor(
+        this.challengeToken,
+        code,
+      );
       await this.auth.ensureEncryptionKey(user);
       this.challengeToken = '';
-      await this.router.navigate(['/account']);
+      this.twoFactor.set(null);
+      this.recoveryCodes.set(recoveryCodes);
+      this.step.set('recovery');
     } catch (err: unknown) {
       this.setupError.set(
         err instanceof Error ? err.message : 'Could not verify the code. Please try again.',
@@ -115,5 +123,11 @@ export class RegisterPage {
     } finally {
       this.verifying.set(false);
     }
+  }
+
+  /** Called once the user confirms the backup codes are saved. */
+  async finishRegistration(): Promise<void> {
+    this.recoveryCodes.set([]);
+    await this.router.navigate(['/account']);
   }
 }

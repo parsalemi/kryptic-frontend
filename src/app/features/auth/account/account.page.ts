@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { UserService } from '../../../core/services/user.service';
 import { User } from '../../../core/models/user';
+import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
 import {
   loadKeyPair,
   removeKeyPair,
@@ -30,7 +31,7 @@ import {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RecoveryCodesComponent],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
@@ -46,6 +47,11 @@ export class AccountPage implements OnInit, OnDestroy {
   protected readonly form = this.fb.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
     password: ['', [Validators.minLength(8)]],
+  });
+
+  /** Password confirmation before replacing the backup codes. */
+  protected readonly recoveryForm = this.fb.group({
+    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   /** Reactive user profile. Populated from AuthService signal or backend. */
@@ -71,6 +77,19 @@ export class AccountPage implements OnInit, OnDestroy {
   protected readonly keyNotice: WritableSignal<string> = signal<string>('');
   /** Error message for key operations. */
   protected readonly keyError: WritableSignal<string> = signal<string>('');
+
+  /** Number of unused backup codes, or null while unknown. */
+  protected readonly recoveryRemaining: WritableSignal<number | null> = signal<number | null>(null);
+  /** Newly generated codes, shown once until dismissed. */
+  protected readonly recoveryCodes: WritableSignal<string[]> = signal<string[]>([]);
+  /** Whether the password confirmation form is showing. */
+  protected readonly confirmRegenerateRecovery: WritableSignal<boolean> = signal<boolean>(false);
+  /** Whether a new code set is being generated. */
+  protected readonly regeneratingRecovery: WritableSignal<boolean> = signal<boolean>(false);
+  /** Message after a successful regeneration. */
+  protected readonly recoveryNotice: WritableSignal<string> = signal<string>('');
+  /** Error message for recovery-code operations. */
+  protected readonly recoveryError: WritableSignal<string> = signal<string>('');
 
   async ngOnInit(): Promise<void> {
     // Always refresh when this route is activated (handles route reuse).
@@ -102,6 +121,7 @@ export class AccountPage implements OnInit, OnDestroy {
         password: '',
       });
       await this.refreshKeyStatus(user);
+      await this.loadRecoveryStatus();
     } catch (err: unknown) {
       this.error.set(
         err instanceof Error ? err.message : 'Unable to load account. Please log in again.',
@@ -173,6 +193,68 @@ export class AccountPage implements OnInit, OnDestroy {
     }
     const pair = await loadKeyPair(user.id, user.publicKey);
     this.keyPresent.set(!!pair);
+  }
+
+  /** Fetch how many one-time recovery codes are still unused. */
+  private async loadRecoveryStatus(): Promise<void> {
+    this.recoveryError.set('');
+    try {
+      const status = await this.auth.getRecoveryCodeStatus();
+      this.recoveryRemaining.set(status.remaining);
+    } catch (err: unknown) {
+      this.recoveryError.set(
+        err instanceof Error ? err.message : 'Could not load recovery codes.',
+      );
+    }
+  }
+
+  requestRegenerateRecovery(): void {
+    this.recoveryError.set('');
+    this.recoveryNotice.set('');
+    this.confirmRegenerateRecovery.set(true);
+  }
+
+  cancelRegenerateRecovery(): void {
+    this.confirmRegenerateRecovery.set(false);
+    this.recoveryForm.reset();
+  }
+
+  /**
+   * Replace every backup code after confirming the account password. The old
+   * set stops working immediately, so the user is reminded to save the new one.
+   */
+  async regenerateRecoveryCodes(): Promise<void> {
+    this.recoveryError.set('');
+    this.recoveryNotice.set('');
+    if (this.recoveryForm.invalid) {
+      this.recoveryForm.markAllAsTouched();
+      return;
+    }
+
+    this.regeneratingRecovery.set(true);
+    try {
+      const result = await this.auth.regenerateRecoveryCodes(
+        this.recoveryForm.value.password!,
+      );
+      this.recoveryCodes.set(result.recovery_codes);
+      this.recoveryRemaining.set(result.recovery_codes.length);
+      this.confirmRegenerateRecovery.set(false);
+      this.recoveryForm.reset();
+      this.recoveryNotice.set(
+        'New codes generated. Save them now — they replace the previous set.',
+      );
+    } catch (err: unknown) {
+      this.recoveryError.set(
+        err instanceof Error ? err.message : 'Could not generate recovery codes.',
+      );
+    } finally {
+      this.regeneratingRecovery.set(false);
+    }
+  }
+
+  /** Hide the one-time code list once the user confirms it is saved. */
+  finishRecoveryCodes(): void {
+    this.recoveryCodes.set([]);
   }
 
   /**

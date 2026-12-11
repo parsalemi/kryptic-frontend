@@ -138,5 +138,91 @@
         </div>
       }
     </section>
+
+    <section class="account-card recovery-card">
+      <div class="key-card-header">
+        <h2>Recovery codes</h2>
+        <span
+          class="badge"
+          [class.online]="(recoveryRemaining() ?? 0) > 0"
+          [class.offline]="recoveryRemaining() === 0"
+        >
+          {{
+            recoveryRemaining() === null
+              ? '—'
+              : recoveryRemaining() + ' unused'
+          }}
+        </span>
+      </div>
+
+      <p class="hint">
+        One-time codes let you set a new password if you forget it. Each code
+        works once. They are not a substitute for your authenticator and do not
+        restore encrypted message history on a new device.
+      </p>
+
+      @if (recoveryNotice()) {
+        <div class="alert alert-success">{{ recoveryNotice() }}</div>
+      }
+      @if (recoveryError()) {
+        <div class="alert alert-error">{{ recoveryError() }}</div>
+      }
+
+      @if (recoveryCodes().length > 0) {
+        <app-recovery-codes
+          [codes]="recoveryCodes()"
+          [username]="user()?.username || ''"
+          title="Your new recovery codes"
+          (finished)="finishRecoveryCodes()"
+        />
+      } @else if (!confirmRegenerateRecovery()) {
+        <div class="key-actions">
+          <button
+            class="btn btn-outline"
+            (click)="requestRegenerateRecovery()"
+            [disabled]="regeneratingRecovery()"
+          >
+            Generate new codes
+          </button>
+        </div>
+      } @else {
+        <div class="alert alert-warning">
+          Generating a new set makes every existing code stop working. Save the
+          new codes before leaving this page.
+        </div>
+        <form [formGroup]="recoveryForm" (ngSubmit)="regenerateRecoveryCodes()">
+          <input
+            formControlName="password"
+            type="password"
+            autocomplete="current-password"
+            class="edit-input"
+            placeholder="Current password"
+          />
+          @if (
+            recoveryForm.get('password')?.touched &&
+            recoveryForm.get('password')?.invalid
+          ) {
+            <div class="field-hint">Enter your current password (8+ characters)</div>
+          }
+          <div class="key-actions">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="regeneratingRecovery() || recoveryForm.invalid"
+            >
+              {{ regeneratingRecovery() ? 'Generating…' : 'Replace my codes' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              (click)="cancelRegenerateRecovery()"
+              [disabled]="regeneratingRecovery()"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      }
+    </section>
   }
 </div>
