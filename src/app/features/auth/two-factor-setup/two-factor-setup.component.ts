@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TwoFactorSetup } from '../../../core/models/user';
+import { copyText } from '../../../core/utils/clipboard';
 
 /**
  * Authenticator enrolment panel.
@@ -52,7 +53,7 @@ export class TwoFactorSetupComponent implements OnDestroy {
 
   async copySecret(): Promise<void> {
     this.copyError.set('');
-    const ok = await this.writeClipboard(this.setup().secret);
+    const ok = await copyText(this.setup().secret);
     if (!ok) {
       this.copyError.set('Could not copy automatically. Select the key and copy it manually.');
       return;
@@ -62,32 +63,6 @@ export class TwoFactorSetupComponent implements OnDestroy {
       clearTimeout(this.copiedTimer);
     }
     this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
-  }
-
-  private async writeClipboard(text: string): Promise<boolean> {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch {
-      /* fall through to the legacy path */
-    }
-
-    try {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      return ok;
-    } catch {
-      return false;
-    }
   }
 
   ngOnDestroy(): void {

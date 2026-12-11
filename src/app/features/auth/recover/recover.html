@@ -1,0 +1,142 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <h2>Kryptic</h2>
+      <p>
+        @if (step() === 'identify') {
+          Recover your account with a backup code
+        } @else if (step() === 'password') {
+          Choose a new password
+        } @else {
+          Password changed
+        }
+      </p>
+    </div>
+
+    @if (step() === 'identify') {
+      <form [formGroup]="identifyForm" (ngSubmit)="verifyCode()">
+        <p class="step-hint">
+          Enter your username and one of the one-time recovery codes you saved
+          when you set up the account.
+        </p>
+
+        @if (error()) {
+          <div class="alert alert-error">{{ error() }}</div>
+        }
+
+        <div class="field">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            formControlName="username"
+            type="text"
+            placeholder="alice"
+            autocomplete="username"
+            required
+            minlength="3"
+            maxlength="50"
+          />
+        </div>
+
+        <div class="field">
+          <label for="recovery-code">Recovery code</label>
+          <input
+            id="recovery-code"
+            formControlName="recoveryCode"
+            type="text"
+            class="code-input"
+            placeholder="ABCD-EFGH-IJKL"
+            autocomplete="one-time-code"
+            spellcheck="false"
+            required
+            maxlength="64"
+          />
+          <span class="field-hint">Each code works once.</span>
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="loading() || identifyForm.invalid"
+        >
+          {{ loading() ? 'Checking…' : 'Continue' }}
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Remembered your password? <a [routerLink]="'/login'">Sign in</a>
+      </div>
+    } @else if (step() === 'password') {
+      <form [formGroup]="passwordForm" (ngSubmit)="resetPassword()">
+        <p class="step-hint">
+          Recovery code accepted for <strong>{{ username() }}</strong>. Set a new
+          password for the account.
+        </p>
+
+        @if (error()) {
+          <div class="alert alert-error">{{ error() }}</div>
+        }
+
+        <div class="field">
+          <label for="password">New password</label>
+          <input
+            id="password"
+            formControlName="password"
+            type="password"
+            placeholder="••••••••"
+            autocomplete="new-password"
+            required
+            minlength="8"
+          />
+        </div>
+
+        <div class="field">
+          <label for="confirmPassword">Repeat new password</label>
+          <input
+            id="confirmPassword"
+            formControlName="confirmPassword"
+            type="password"
+            placeholder="••••••••"
+            autocomplete="new-password"
+            required
+          />
+          @if (passwordMismatch) {
+            <div class="field-hint">Passwords do not match</div>
+          }
+        </div>
+
+        <div class="alert alert-warning">
+          Saving signs out every other device. Encrypted messages on those
+          devices stay readable only there — the reset does not move your private
+          key.
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="loading() || passwordForm.invalid"
+        >
+          {{ loading() ? 'Saving…' : 'Set new password' }}
+        </button>
+
+        <button type="button" class="btn-link" (click)="startOver()">
+          Use a different recovery code
+        </button>
+      </form>
+    } @else {
+      <div class="done">
+        <div class="alert alert-success">
+          Your password was changed. Sign in with the new password and your
+          authenticator code.
+        </div>
+        <p class="step-hint">
+          The recovery code you used has been consumed. If you have codes left,
+          keep them somewhere safe.
+        </p>
+        <a class="btn btn-primary btn-link-button" [routerLink]="'/login'">
+          Go to sign in
+        </a>
+      </div>
+    }
+  </div>
+</div>

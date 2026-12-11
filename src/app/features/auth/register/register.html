@@ -5,8 +5,10 @@
       <p>
         @if (step() === 'details') {
           Create your encrypted chat account
-        } @else {
+        } @else if (step() === 'setup') {
           Protect your account with two-factor authentication
+        } @else {
+          Save your one-time recovery codes
         }
       </p>
     </div>
@@ -80,6 +82,12 @@
         Already created the account? Sign in with your username and password to
         finish setup later.
       </div>
+    } @else if (step() === 'recovery') {
+      <app-recovery-codes
+        [codes]="recoveryCodes()"
+        [username]="registeredUsername()"
+        (finished)="finishRegistration()"
+      />
     }
   </div>
 </div>

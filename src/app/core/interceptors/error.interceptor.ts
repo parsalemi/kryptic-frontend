@@ -12,7 +12,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   // challenge. Treating that as an expired session would log the user out and
   // throw away the in-progress login, so leave them to the calling page.
   const isPreSessionAuthRequest =
-    /\/auth\/(login|register|2fa\/verify|2fa\/enable)$/.test(req.url);
+    /\/auth\/(login|register|recover\/verify|recover\/reset|2fa\/verify|2fa\/enable)$/.test(
+      req.url,
+    );
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {

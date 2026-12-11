@@ -9,6 +9,8 @@ import { loadKeyPair, saveKeyPair } from '../storage/indexed-db';
 import {
   LoginDto,
   mapUserDto,
+  RecoveryCodesResponse,
+  RecoveryCodeStatus,
   RegisterDto,
   TwoFactorSetup,
   User,
@@ -35,6 +37,19 @@ interface RegisterWireResponse {
 interface TokensWireResponse {
   user?: UserDtoData;
   tokens?: AuthTokens;
+  /** First set of backup codes, issued by /auth/2fa/enable. */
+  recovery_codes?: string[];
+  message?: string;
+}
+
+interface RecoveryCodesWireResponse {
+  recovery_codes?: string[];
+  remaining?: number;
+  message?: string;
+}
+
+interface ResetChallengeWireResponse {
+  resetToken?: string;
   message?: string;
 }
 
@@ -47,6 +62,13 @@ export interface RegisterResult {
   user: User;
   challengeToken: string;
   twoFactor: TwoFactorSetup;
+}
+
+/** Result of confirming the first authenticator code. */
+export interface TwoFactorEnabledResult {
+  user: User;
+  tokens: AuthTokens;
+  recoveryCodes: string[];
 }
 
 /** Result of the password step. Tokens only exist when 2FA is complete. */
@@ -95,7 +117,11 @@ function httpErrorMessage(error: unknown, fallback: string): string {
  *                              or { requires_2fa_setup, challengeToken, two_factor, user }
  *                              or { user, tokens }
  *   POST /auth/2fa/verify  -> 200 { user, tokens }
- *   POST /auth/2fa/enable  -> 200 { user, tokens }
+ *   POST /auth/2fa/enable  -> 200 { user, tokens, recovery_codes }
+ *   POST /auth/recover/verify -> 200 { resetToken }
+ *   POST /auth/recover/reset  -> 204 (no body)
+ *   GET  /auth/recovery-codes -> 200 { remaining }
+ *   POST /auth/recovery-codes -> 201 { recovery_codes }
  *   POST /auth/refresh     -> 200 { accessToken }
  *   POST /auth/logout      -> 204 (no body)
  *   GET  /auth/me          -> 200 { user }
@@ -192,13 +218,73 @@ export class AuthService {
   async enableTwoFactor(
     challengeToken: string,
     code: string,
-  ): Promise<{ user: User; tokens: AuthTokens }> {
+  ): Promise<TwoFactorEnabledResult> {
     const response = await this.post<TokensWireResponse>(
       '/auth/2fa/enable',
       { challengeToken, code },
       'Could not verify the code. Please try again.',
     );
-    return this.completeLogin(response);
+    const session = this.completeLogin(response);
+    const recoveryCodes = response?.recovery_codes ?? [];
+    if (recoveryCodes.length === 0) {
+      throw new Error('Recovery codes were not returned. Please contact support.');
+    }
+    return { ...session, recoveryCodes };
+  }
+
+  /** How many unused backup codes the signed-in account still has. */
+  async getRecoveryCodeStatus(): Promise<RecoveryCodeStatus> {
+    try {
+      const response = await firstValueFrom(
+        this.api.get<RecoveryCodesWireResponse>('/auth/recovery-codes'),
+      );
+      return { remaining: response?.remaining ?? 0 };
+    } catch (error: unknown) {
+      throw new Error(httpErrorMessage(error, 'Could not load recovery codes'));
+    }
+  }
+
+  /**
+   * Replace the backup codes. The current password is required so a stolen
+   * session cannot mint itself a new way back into the account.
+   */
+  async regenerateRecoveryCodes(password: string): Promise<RecoveryCodesResponse> {
+    const response = await this.post<RecoveryCodesWireResponse>(
+      '/auth/recovery-codes',
+      { password },
+      'Could not generate recovery codes',
+    );
+    if (!Array.isArray(response?.recovery_codes) || response.recovery_codes.length === 0) {
+      throw new Error(errorMessage(response, 'Could not generate recovery codes'));
+    }
+    return { recovery_codes: response.recovery_codes };
+  }
+
+  /**
+   * Step one of a forgotten password: prove ownership with a backup code.
+   * Returns a short-lived token that authorises the password change.
+   */
+  async verifyRecoveryCode(username: string, recoveryCode: string): Promise<string> {
+    const response = await this.post<ResetChallengeWireResponse>(
+      '/auth/recover/verify',
+      { username: username.trim(), recoveryCode: recoveryCode.trim() },
+      'Invalid username or recovery code',
+    );
+    if (!response?.resetToken) {
+      throw new Error(errorMessage(response, 'Invalid username or recovery code'));
+    }
+    return response.resetToken;
+  }
+
+  /** Step two: consume the code and replace the password. */
+  async resetPassword(resetToken: string, newPassword: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.api.post('/auth/recover/reset', { resetToken, newPassword }),
+      );
+    } catch (error: unknown) {
+      throw new Error(httpErrorMessage(error, 'Could not reset your password'));
+    }
   }
 
   /**

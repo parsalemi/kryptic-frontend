@@ -157,6 +157,21 @@
   margin-top: 1.25rem;
 }
 
+.recovery-card {
+  margin-top: 1.25rem;
+}
+
+.recovery-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.field-hint {
+  color: #fca5a5;
+  font-size: 0.78rem;
+}
+
 .key-card-header {
   display: flex;
   align-items: center;

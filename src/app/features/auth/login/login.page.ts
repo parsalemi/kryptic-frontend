@@ -4,8 +4,9 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService, LoginOutcome } from '../../../core/services/auth.service';
 import { TwoFactorSetup, User } from '../../../core/models/user';
 import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
+import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
 
-type LoginStep = 'credentials' | 'code' | 'setup';
+type LoginStep = 'credentials' | 'code' | 'setup' | 'recovery';
 
 /**
  * Login page: username + password, then a mandatory authenticator code.
@@ -15,7 +16,13 @@ type LoginStep = 'credentials' | 'code' | 'setup';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, RouterLink, TwoFactorSetupComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    RouterLink,
+    TwoFactorSetupComponent,
+    RecoveryCodesComponent,
+  ],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -37,6 +44,8 @@ export class LoginPage {
   protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
   protected readonly setupUsername = signal('');
   protected readonly code = signal('');
+  /** First backup codes, shown after completing an unfinished enrolment. */
+  protected readonly recoveryCodes = signal<string[]>([]);
 
   private challengeToken = '';
 
@@ -85,8 +94,15 @@ export class LoginPage {
     this.error.set('');
     this.verifying.set(true);
     try {
-      const { user } = await this.auth.enableTwoFactor(this.challengeToken, code);
-      await this.finishLogin(user);
+      const { user, recoveryCodes } = await this.auth.enableTwoFactor(
+        this.challengeToken,
+        code,
+      );
+      await this.auth.ensureEncryptionKey(user);
+      this.challengeToken = '';
+      this.twoFactor.set(null);
+      this.recoveryCodes.set(recoveryCodes);
+      this.step.set('recovery');
     } catch (err: unknown) {
       this.error.set(
         err instanceof Error ? err.message : 'Could not verify the code. Please try again.',
@@ -94,6 +110,12 @@ export class LoginPage {
     } finally {
       this.verifying.set(false);
     }
+  }
+
+  /** Called once the user confirms the backup codes are saved. */
+  async finishSetup(): Promise<void> {
+    this.recoveryCodes.set([]);
+    await this.router.navigate(['/account']);
   }
 
   backToCredentials(): void {

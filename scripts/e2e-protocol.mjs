@@ -435,6 +435,119 @@ async function main() {
   });
   check('resumed setup can be completed', !!daveSession.tokens?.accessToken);
 
+  // ---------------------------------------------------------------
+  // Password recovery with one-time backup codes (dedicated user so the
+  // reset does not disturb the sessions used by the message checks).
+  // ---------------------------------------------------------------
+  const erinUsername = `erin_${suffix}`;
+  const keysE = await generateKeys();
+  const userE = await registerAccount(erinUsername, await publicKeyPem(keysE.publicKey));
+  const enrolmentCodes = userE.session?.recovery_codes ?? [];
+  check(
+    'enrolment returns ten unique recovery codes',
+    enrolmentCodes.length === 10 &&
+      new Set(enrolmentCodes).size === 10 &&
+      enrolmentCodes.every((code) => /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code)),
+    JSON.stringify(enrolmentCodes.slice(0, 1)),
+  );
+
+  const recoveryStatus = await api('/api/auth/recovery-codes', {}, userE.session.tokens.accessToken);
+  check('recovery status starts at ten', recoveryStatus.remaining === 10, JSON.stringify(recoveryStatus));
+
+  const regenerationNeedsPassword = await api(
+    '/api/auth/recovery-codes',
+    { method: 'POST', body: JSON.stringify({ password: 'wrong-password' }) },
+    userE.session.tokens.accessToken,
+  ).then(
+    () => false,
+    () => true,
+  );
+  check('regenerating codes requires the current password', regenerationNeedsPassword);
+
+  const regenerated = await api(
+    '/api/auth/recovery-codes',
+    { method: 'POST', body: JSON.stringify({ password }) },
+    userE.session.tokens.accessToken,
+  );
+  const freshCodes = regenerated.recovery_codes ?? [];
+  check(
+    'regenerating issues a brand-new set',
+    freshCodes.length === 10 &&
+      freshCodes.every((code) => !enrolmentCodes.includes(code)),
+  );
+
+  const invalidRecovery = await api('/api/auth/recover/verify', {
+    method: 'POST',
+    body: JSON.stringify({ username: erinUsername, recoveryCode: 'AAAA-BBBB-CCCC' }),
+  }).then(
+    () => false,
+    () => true,
+  );
+  check('an invalid recovery code is rejected', invalidRecovery);
+
+  const wrongUsername = await api('/api/auth/recover/verify', {
+    method: 'POST',
+    body: JSON.stringify({ username: `nobody_${suffix}`, recoveryCode: freshCodes[0] }),
+  }).then(
+    () => false,
+    () => true,
+  );
+  check('a recovery code is bound to its username', wrongUsername);
+
+  const verifiedCode = await api('/api/auth/recover/verify', {
+    method: 'POST',
+    body: JSON.stringify({ username: erinUsername, recoveryCode: freshCodes[0] }),
+  });
+  check('a valid recovery code returns a reset token', typeof verifiedCode.resetToken === 'string');
+
+  const newPassword = 'newpassword456';
+  const resetResult = await api('/api/auth/recover/reset', {
+    method: 'POST',
+    body: JSON.stringify({ resetToken: verifiedCode.resetToken, newPassword }),
+  });
+  check('password reset succeeds', resetResult === null);
+
+  const staleTokenStatus = await statusOf('/api/users/me', userE.session.tokens.accessToken);
+  check('reset invalidates existing access tokens', staleTokenStatus === 401, `status=${staleTokenStatus}`);
+
+  const oldPasswordRejected = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: erinUsername, password }),
+  }).then(
+    () => false,
+    () => true,
+  );
+  check('the old password no longer works', oldPasswordRejected);
+
+  const reusedCodeRejected = await api('/api/auth/recover/verify', {
+    method: 'POST',
+    body: JSON.stringify({ username: erinUsername, recoveryCode: freshCodes[0] }),
+  }).then(
+    () => false,
+    () => true,
+  );
+  check('a used recovery code cannot be reused', reusedCodeRejected);
+
+  const newPasswordChallenge = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: erinUsername, password: newPassword }),
+  });
+  const newPasswordSession = await api('/api/auth/2fa/verify', {
+    method: 'POST',
+    body: JSON.stringify({
+      challengeToken: newPasswordChallenge.challengeToken,
+      code: generateTotp(userE.secret),
+    }),
+  });
+  check('new password plus the existing authenticator works', !!newPasswordSession.tokens?.accessToken);
+
+  const afterResetStatus = await api(
+    '/api/auth/recovery-codes',
+    {},
+    newPasswordSession.tokens.accessToken,
+  );
+  check('one recovery code was consumed', afterResetStatus.remaining === 9, JSON.stringify(afterResetStatus));
+
   const pubA = await api(`/api/users/${userA.user.id}/public-key`, {}, loginA.tokens.accessToken);
   check(
     'getPublicKey endpoint',

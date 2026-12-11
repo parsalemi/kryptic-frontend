@@ -17,6 +17,12 @@ export const routes: Routes = [
       import('./features/auth/register/register.page').then((m) => m.RegisterPage),
   },
   {
+    path: 'recover',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/recover/recover.page').then((m) => m.RecoverPage),
+  },
+  {
     path: 'account',
     canActivate: [authGuard],
     loadComponent: () =>

@@ -1,0 +1,32 @@
+<section class="recovery">
+  <h3>{{ title() }}</h3>
+  <p class="intro">{{ intro() }}</p>
+
+  <div class="alert alert-warning">
+    These codes are shown only once. If you lose them and your authenticator,
+    you will not be able to recover the account.
+  </div>
+
+  <ol class="codes">
+    @for (code of codes(); track code) {
+      <li><code>{{ code }}</code></li>
+    }
+  </ol>
+
+  <div class="actions">
+    <button type="button" class="btn-copy" (click)="copyAll()">
+      {{ copied() ? 'Copied' : 'Copy all' }}
+    </button>
+    <button type="button" class="btn-download" (click)="download()">
+      Download .txt
+    </button>
+  </div>
+
+  @if (copyError()) {
+    <p class="copy-error">{{ copyError() }}</p>
+  }
+
+  <button type="button" class="btn btn-primary" (click)="done()">
+    I've saved my codes
+  </button>
+</section>

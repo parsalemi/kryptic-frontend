@@ -50,6 +50,16 @@ export interface LoginDto {
   password: string;
 }
 
+/** Response from GET /auth/recovery-codes. */
+export interface RecoveryCodeStatus {
+  remaining: number;
+}
+
+/** Response from POST /auth/recovery-codes. Codes are shown only once. */
+export interface RecoveryCodesResponse {
+  recovery_codes: string[];
+}
+
 /** Enrolment material for Google Authenticator and compatible apps. */
 export interface TwoFactorSetup {
   /** Base32 secret for manual entry. */
