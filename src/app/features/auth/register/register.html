@@ -66,6 +66,74 @@
         </button>
       </form>
 
+      <details class="crypto-brief" open>
+        <summary>How Kryptic protects your messages</summary>
+        <div class="brief-body">
+          <p>
+            Kryptic is a username-only, end-to-end encrypted chat. Messages and
+            files are encrypted in your browser before they leave this device;
+            the server only ever stores ciphertext.
+          </p>
+
+          <ul>
+            <li>
+              <strong>Messages and files:</strong> AES-256-GCM with a fresh random
+              key and IV for every message. GCM also detects tampering.
+            </li>
+            <li>
+              <strong>Key exchange:</strong> RSA-4096-OAEP with SHA-256 wraps the
+              AES key for the recipient — and for you, so you can read your own
+              history.
+            </li>
+            <li>
+              <strong>Your keys:</strong> the RSA private key is generated in your
+              browser, stored in IndexedDB, and never sent to the server. Only the
+              public key is published so others can encrypt messages to you.
+            </li>
+            <li>
+              <strong>Your account:</strong> your password is hashed with bcrypt.
+              Sign-in also requires a code from Google Authenticator.
+            </li>
+            <li>
+              <strong>The server can see:</strong> your username, password hash,
+              public key, encrypted message and file bytes, timestamps, and
+              read/status metadata. It cannot read message contents.
+            </li>
+          </ul>
+
+          <p class="brief-heading">What you should do</p>
+          <ul>
+            <li>Use a strong, unique password and keep your authenticator safe.</li>
+            <li>Save your one-time recovery codes offline after signing up.</li>
+            <li>
+              Before clearing browser data or moving devices, copy your private
+              key from Account and store it offline. You can paste it into
+              Account on the new device.
+            </li>
+            <li>Log out on shared or public computers.</li>
+          </ul>
+
+          <p class="brief-heading">What you must never do</p>
+          <ul>
+            <li>
+              Never share your private key or recovery codes — anyone with them
+              can read your history or take over your account.
+            </li>
+            <li>
+              Never paste your private key into a site or app you do not trust.
+            </li>
+            <li>
+              Do not clear this browser's data without a key backup: the private
+              key cannot be recovered from the server.
+            </li>
+            <li>
+              Losing the private key makes old messages permanently unreadable.
+              Losing both the authenticator and recovery codes can lock you out.
+            </li>
+          </ul>
+        </div>
+      </details>
+
       <div class="auth-footer">
         Already have an account? <a [routerLink]="'/login'">Sign in</a>
       </div>

@@ -1,5 +1,81 @@
-// All register-screen styling comes from the shared auth primitives in
-// `src/styles.scss`.
+// Register-screen layout. Shared form, button, and auth primitives live in
+// `src/styles.scss`; only the wider card and the encryption brief are local.
 .auth-card {
-  max-width: 420px;
+  max-width: 540px;
+}
+
+.crypto-brief {
+  margin-top: 1.5rem;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.crypto-brief summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.crypto-brief summary::-webkit-details-marker {
+  display: none;
+}
+
+.crypto-brief summary::after {
+  content: '+';
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.crypto-brief[open] summary::after {
+  content: '−';
+}
+
+.brief-body {
+  padding: 0.9rem 1rem 1.1rem;
+  border-top: 1px solid var(--border);
+}
+
+.brief-body p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.brief-body ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.6rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.brief-body li {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.brief-body li strong {
+  color: var(--text-soft);
+}
+
+.brief-body .brief-heading {
+  margin-top: 1.1rem;
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }

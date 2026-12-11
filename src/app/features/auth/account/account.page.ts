@@ -102,6 +102,10 @@ export class AccountPage implements OnInit, OnDestroy {
   protected readonly importKeyControl = new FormControl('', { nonNullable: true });
   /** Whether the pasted key is being validated and stored. */
   protected readonly importingKey: WritableSignal<boolean> = signal<boolean>(false);
+  /** Success message for private-key import (kept separate from copy/generate). */
+  protected readonly importKeyNotice: WritableSignal<string> = signal<string>('');
+  /** Error message for private-key import (kept separate from copy/generate). */
+  protected readonly importKeyError: WritableSignal<string> = signal<string>('');
 
   async ngOnInit(): Promise<void> {
     // Always refresh when this route is activated (handles route reuse).
@@ -398,15 +402,15 @@ export class AccountPage implements OnInit, OnDestroy {
       return;
     }
     const pem = this.importKeyControl.value.trim();
-    this.keyNotice.set('');
-    this.keyError.set('');
+    this.importKeyNotice.set('');
+    this.importKeyError.set('');
 
     if (!pem) {
-      this.keyError.set('Paste a private key first.');
+      this.importKeyError.set('Paste a private key first.');
       return;
     }
     if (!pem.includes('BEGIN PRIVATE KEY')) {
-      this.keyError.set(
+      this.importKeyError.set(
         'Paste a PKCS#8 PEM key that starts with -----BEGIN PRIVATE KEY----- and ends with -----END PRIVATE KEY-----.',
       );
       return;
@@ -430,11 +434,11 @@ export class AccountPage implements OnInit, OnDestroy {
       await saveKeyPair(user.id, publicKeyPem, pem);
       this.importKeyControl.setValue('');
       await this.refreshKeyStatus(user);
-      this.keyNotice.set(
+      this.importKeyNotice.set(
         'Private key saved in this browser. Encrypted messages can now be decrypted here.',
       );
     } catch (err: unknown) {
-      this.keyError.set(
+      this.importKeyError.set(
         err instanceof Error ? err.message : 'The private key could not be imported.',
       );
     } finally {

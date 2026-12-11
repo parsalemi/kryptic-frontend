@@ -9,5 +9,5 @@ export const guestGuard: CanActivateFn = () => {
   if (!auth.isAuthenticated()) {
     return true;
   }
-  return router.navigateByUrl('/account');
+  return router.navigateByUrl('/conversations');
 };
