@@ -66,10 +66,27 @@ pre {
 
 /* ------------------------------- layout --------------------------------- */
 
+/* Height of the sticky navbar; pages use it for full-height layouts. */
+:root {
+  --navbar-h: 57px;
+}
+
+@media (max-width: 620px) {
+  :root {
+    --navbar-h: 49px;
+  }
+}
+
+@media (max-width: 360px) {
+  :root {
+    --navbar-h: 47px;
+  }
+}
+
 .page {
   max-width: 700px;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
 }
 
 .page-header {
@@ -124,7 +141,7 @@ pre {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 1rem;
-  padding: 1.5rem;
+  padding: clamp(1.1rem, 2.5vw, 1.5rem);
   box-shadow: var(--shadow-card);
 }
 
@@ -137,6 +154,7 @@ pre {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
   margin-bottom: 1rem;
 }
 
@@ -351,8 +369,9 @@ pre {
 .auth-page {
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--navbar-h));
   padding: 1rem;
   background-color: var(--bg);
   background-image: var(--atmosphere), var(--gradient-auth);
@@ -364,7 +383,7 @@ pre {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 1rem;
-  padding: 2rem;
+  padding: clamp(1.25rem, 5vw, 2rem);
   box-shadow: var(--shadow-card);
 }
 

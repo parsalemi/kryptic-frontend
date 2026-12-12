@@ -19,290 +19,305 @@
   }
 
   @if (user()) {
-    <form [formGroup]="form" class="card account-card">
-      <div class="account-field">
-        <span class="label">Username</span>
-        @if (editing()) {
-          <input
-            formControlName="username"
-            type="text"
-            required
-            minlength="3"
-            maxlength="50"
-            class="edit-input"
-          />
-        } @else {
-          <span class="value">{{ user()?.username }}</span>
-        }
-      </div>
-      <div class="account-field">
-        <span class="label">Two-factor auth</span>
-        <span class="badge" [class.online]="user()?.twoFactorEnabled" [class.offline]="!user()?.twoFactorEnabled">
-          {{ user()?.twoFactorEnabled ? 'Google Authenticator' : 'not set up' }}
-        </span>
-      </div>
-      <div class="account-field">
-        <span class="label">Password</span>
-        @if (editing()) {
-          <input
-            formControlName="password"
-            type="password"
-            minlength="8"
-            class="edit-input"
-            placeholder="Leave blank to keep current"
-          />
-        } @else {
-          <span class="value">••••••••</span>
-        }
-      </div>
-      <div class="account-field">
-        <span class="label">Status</span>
-        <span class="badge" [class]="statusClass(user()?.status || 'offline')">{{ user()?.status || 'offline' }}</span>
-      </div>
-      <div class="account-field">
-        <span class="label">Key fingerprint</span>
-        <span class="value key">{{ keyFingerprint() || '—' }}</span>
-      </div>
-
-      @if (editing()) {
-        <div class="account-actions">
-          <button class="btn btn-primary" (click)="updateProfile()" [disabled]="saving() || form.invalid">
-            {{ saving() ? 'Saving…' : 'Save changes' }}
-          </button>
-          <button class="btn btn-outline" (click)="toggleEdit()">Cancel</button>
-        </div>
-      }
-    </form>
-
-    <section class="card key-card">
-      <div class="card-header">
-        <h2>Encryption keys</h2>
-        <span class="badge" [class.online]="keyPresent()" [class.offline]="!keyPresent()">
-          {{ keyPresent() ? 'ready' : 'missing' }}
-        </span>
-      </div>
-
-      <p class="hint">
-        Messages are encrypted in this browser with a private key that never leaves
-        this device. This browser
-        {{ keyPresent() ? 'holds the private key for this account' : 'does not hold the private key for this account' }},
-        so messages
-        {{ keyPresent() ? 'can be decrypted here.' : 'cannot be decrypted here until it has a matching key.' }}
-      </p>
-
-      @if (!keyPresent()) {
-        <div class="alert alert-warning">
-          Without the matching private key, every conversation shows
-          “private key unavailable”. Creating a new pair makes this browser
-          usable again, but messages sent before now can never be decrypted.
-        </div>
-      }
-
-      @if (keyNotice()) {
-        <div class="alert alert-success">{{ keyNotice() }}</div>
-      }
-      @if (keyError()) {
-        <div class="alert alert-error">{{ keyError() }}</div>
-      }
-
-      <div class="key-section">
-        <h3>Copy or back up your keys</h3>
-        <p class="hint">
-          Your public key is safe to share — other people use it to encrypt
-          messages for you. Your private key decrypts them and must stay secret.
-        </p>
-        <div class="alert alert-warning key-warning">
-          <strong>Danger:</strong> your private key is the only way to decrypt your
-          messages. Copying it is risky — anyone who gets a copy can read your
-          encrypted history. Store it offline, never share it, and never paste it
-          into a website you do not trust.
-        </div>
-        <div class="key-actions">
-          <button class="btn btn-outline" type="button" (click)="copyPublicKey()">
-            Copy public key
-          </button>
-          <button
-            class="btn btn-outline"
-            type="button"
-            (click)="copyPrivateKey()"
-            [disabled]="!keyPresent()"
-          >
-            Copy private key
-          </button>
-        </div>
-      </div>
-
-      <div class="key-section">
-        <h3>Generate a new key pair</h3>
-        <p class="hint">
-          Only generate a new pair if this browser has no key, or you believe the
-          current key is compromised. Messages encrypted with the old key cannot
-          be recovered afterwards.
-        </p>
-
-        @if (!confirmRegenerate()) {
-          <div class="key-actions">
-            <button
-              class="btn btn-outline"
-              type="button"
-              (click)="requestRegenerate()"
-              [disabled]="regeneratingKey()"
-            >
-              Generate new key pair
-            </button>
+    <div class="account-layout">
+      <div class="account-col">
+        <form [formGroup]="form" class="card account-card">
+          <div class="account-field">
+            <span class="label">Username</span>
+            @if (editing()) {
+              <input
+                formControlName="username"
+                type="text"
+                required
+                minlength="3"
+                maxlength="50"
+                class="edit-input"
+              />
+            } @else {
+              <span class="value">{{ user()?.username }}</span>
+            }
           </div>
-        } @else {
-          <div class="alert alert-warning">
-            Replace this account's key pair? Old messages will remain encrypted
-            and unreadable forever, including on this device. Other browsers
-            signed in to this account will stop being able to read new messages.
-          </div>
-          <div class="key-actions">
-            <button
-              class="btn btn-primary"
-              type="button"
-              (click)="regenerateKeyPair()"
-              [disabled]="regeneratingKey()"
+          <div class="account-field">
+            <span class="label">Two-factor auth</span>
+            <span
+              class="badge"
+              [class.online]="user()?.twoFactorEnabled"
+              [class.offline]="!user()?.twoFactorEnabled"
             >
-              {{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}
-            </button>
-            <button
-              class="btn btn-outline"
-              type="button"
-              (click)="cancelRegenerate()"
-              [disabled]="regeneratingKey()"
-            >
-              Cancel
-            </button>
+              {{ user()?.twoFactorEnabled ? 'Google Authenticator' : 'not set up' }}
+            </span>
           </div>
-        }
-      </div>
-    </section>
+          <div class="account-field">
+            <span class="label">Password</span>
+            @if (editing()) {
+              <input
+                formControlName="password"
+                type="password"
+                minlength="8"
+                class="edit-input"
+                placeholder="Leave blank to keep current"
+              />
+            } @else {
+              <span class="value">••••••••</span>
+            }
+          </div>
+          <div class="account-field">
+            <span class="label">Status</span>
+            <span class="badge" [class]="statusClass(user()?.status || 'offline')">{{
+              user()?.status || 'offline'
+            }}</span>
+          </div>
+          <div class="account-field">
+            <span class="label">Key fingerprint</span>
+            <span class="value key">{{ keyFingerprint() || '—' }}</span>
+          </div>
 
-    <section class="card key-card restore-card">
-      <div class="card-header">
-        <h2>Restore a key on this device</h2>
-        <span class="badge offline">import</span>
-      </div>
-
-      <p class="hint">
-        On a new device, paste the private key you saved. It is checked against
-        the public key stored for this account before it is saved in this
-        browser. Never paste a key that belongs to someone else.
-      </p>
-
-      @if (importKeyNotice()) {
-        <div class="alert alert-success">{{ importKeyNotice() }}</div>
-      }
-      @if (importKeyError()) {
-        <div class="alert alert-error">{{ importKeyError() }}</div>
-      }
-
-      <textarea
-        class="key-input"
-        [formControl]="importKeyControl"
-        rows="4"
-        spellcheck="false"
-        autocomplete="off"
-        placeholder="-----BEGIN PRIVATE KEY-----"
-      ></textarea>
-
-      <div class="key-actions">
-        <button
-          class="btn btn-primary"
-          type="button"
-          (click)="importPrivateKey()"
-          [disabled]="importingKey() || !importKeyControl.value.trim()"
-        >
-          {{ importingKey() ? 'Saving…' : 'Save private key' }}
-        </button>
-      </div>
-    </section>
-
-    <section class="card recovery-card">
-      <div class="card-header">
-        <h2>Recovery codes</h2>
-        <span
-          class="badge"
-          [class.online]="(recoveryRemaining() ?? 0) > 0"
-          [class.offline]="recoveryRemaining() === 0"
-        >
-          {{
-            recoveryRemaining() === null
-              ? '—'
-              : recoveryRemaining() + ' unused'
-          }}
-        </span>
-      </div>
-
-      <p class="hint">
-        One-time codes let you set a new password if you forget it. Each code
-        works once. They are not a substitute for your authenticator and do not
-        restore encrypted message history on a new device.
-      </p>
-
-      @if (recoveryNotice()) {
-        <div class="alert alert-success">{{ recoveryNotice() }}</div>
-      }
-      @if (recoveryError()) {
-        <div class="alert alert-error">{{ recoveryError() }}</div>
-      }
-
-      @if (recoveryCodes().length > 0) {
-        <app-recovery-codes
-          [codes]="recoveryCodes()"
-          [username]="user()?.username || ''"
-          title="Your new recovery codes"
-          (finished)="finishRecoveryCodes()"
-        />
-      } @else if (!confirmRegenerateRecovery()) {
-        <div class="key-actions">
-          <button
-            class="btn btn-outline"
-            (click)="requestRegenerateRecovery()"
-            [disabled]="regeneratingRecovery()"
-          >
-            Generate new codes
-          </button>
-        </div>
-      } @else {
-        <div class="alert alert-warning">
-          Generating a new set makes every existing code stop working. Save the
-          new codes before leaving this page.
-        </div>
-        <form [formGroup]="recoveryForm" (ngSubmit)="regenerateRecoveryCodes()">
-          <input
-            formControlName="password"
-            type="password"
-            autocomplete="current-password"
-            class="edit-input"
-            placeholder="Current password"
-          />
-          @if (
-            recoveryForm.get('password')?.touched &&
-            recoveryForm.get('password')?.invalid
-          ) {
-            <div class="field-hint">Enter your current password (8+ characters)</div>
+          @if (editing()) {
+            <div class="account-actions">
+              <button
+                class="btn btn-primary"
+                (click)="updateProfile()"
+                [disabled]="saving() || form.invalid"
+              >
+                {{ saving() ? 'Saving…' : 'Save changes' }}
+              </button>
+              <button class="btn btn-outline" (click)="toggleEdit()">Cancel</button>
+            </div>
           }
+        </form>
+
+        <section class="card key-card">
+          <div class="card-header">
+            <h2>Encryption keys</h2>
+            <span class="badge" [class.online]="keyPresent()" [class.offline]="!keyPresent()">
+              {{ keyPresent() ? 'ready' : 'missing' }}
+            </span>
+          </div>
+
+          <p class="hint">
+            Messages are encrypted in this browser with a private key that never leaves this device.
+            This browser
+            {{
+              keyPresent()
+                ? 'holds the private key for this account'
+                : 'does not hold the private key for this account'
+            }}, so messages
+            {{
+              keyPresent()
+                ? 'can be decrypted here.'
+                : 'cannot be decrypted here until it has a matching key.'
+            }}
+          </p>
+
+          @if (!keyPresent()) {
+            <div class="alert alert-warning">
+              Without the matching private key, every conversation shows “private key unavailable”.
+              Creating a new pair makes this browser usable again, but messages sent before now can
+              never be decrypted.
+            </div>
+          }
+
+          @if (keyNotice()) {
+            <div class="alert alert-success">{{ keyNotice() }}</div>
+          }
+          @if (keyError()) {
+            <div class="alert alert-error">{{ keyError() }}</div>
+          }
+
+          <div class="key-section">
+            <h3>Copy or back up your keys</h3>
+            <p class="hint">
+              Your public key is safe to share — other people use it to encrypt messages for you.
+              Your private key decrypts them and must stay secret.
+            </p>
+            <div class="alert alert-warning key-warning">
+              <strong>Danger:</strong> your private key is the only way to decrypt your messages.
+              Copying it is risky — anyone who gets a copy can read your encrypted history. Store it
+              offline, never share it, and never paste it into a website you do not trust.
+            </div>
+            <div class="key-actions">
+              <button class="btn btn-outline" type="button" (click)="copyPublicKey()">
+                Copy public key
+              </button>
+              <button
+                class="btn btn-outline"
+                type="button"
+                (click)="copyPrivateKey()"
+                [disabled]="!keyPresent()"
+              >
+                Copy private key
+              </button>
+            </div>
+          </div>
+
+          <div class="key-section">
+            <h3>Generate a new key pair</h3>
+            <p class="hint">
+              Only generate a new pair if this browser has no key, or you believe the current key is
+              compromised. Rotating the key every few days adds extra safety, but messages encrypted
+              with the old key cannot be recovered afterwards.
+            </p>
+
+            @if (!confirmRegenerate()) {
+              <div class="key-actions">
+                <button
+                  class="btn btn-outline"
+                  type="button"
+                  (click)="requestRegenerate()"
+                  [disabled]="regeneratingKey()"
+                >
+                  Generate new key pair
+                </button>
+              </div>
+            } @else {
+              <div class="alert alert-warning">
+                Replace this account's key pair? Old messages will remain encrypted and unreadable
+                forever, including on this device. Other browsers signed in to this account will
+                stop being able to read new messages.
+              </div>
+              <div class="key-actions">
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  (click)="regenerateKeyPair()"
+                  [disabled]="regeneratingKey()"
+                >
+                  {{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}
+                </button>
+                <button
+                  class="btn btn-outline"
+                  type="button"
+                  (click)="cancelRegenerate()"
+                  [disabled]="regeneratingKey()"
+                >
+                  Cancel
+                </button>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+
+      <div class="account-col">
+        <section class="card key-card restore-card">
+          <div class="card-header">
+            <h2>Restore a key on this device</h2>
+            <span class="badge offline">import</span>
+          </div>
+
+          <p class="hint">
+            On a new device, paste the private key you saved. It is checked against the public key
+            stored for this account before it is saved in this browser. Never paste a key that
+            belongs to someone else.
+          </p>
+
+          @if (importKeyNotice()) {
+            <div class="alert alert-success">{{ importKeyNotice() }}</div>
+          }
+          @if (importKeyError()) {
+            <div class="alert alert-error">{{ importKeyError() }}</div>
+          }
+
+          <textarea
+            class="key-input"
+            [formControl]="importKeyControl"
+            rows="4"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="-----BEGIN PRIVATE KEY-----"
+          ></textarea>
+
           <div class="key-actions">
             <button
-              type="submit"
               class="btn btn-primary"
-              [disabled]="regeneratingRecovery() || recoveryForm.invalid"
-            >
-              {{ regeneratingRecovery() ? 'Generating…' : 'Replace my codes' }}
-            </button>
-            <button
               type="button"
-              class="btn btn-outline"
-              (click)="cancelRegenerateRecovery()"
-              [disabled]="regeneratingRecovery()"
+              (click)="importPrivateKey()"
+              [disabled]="importingKey() || !importKeyControl.value.trim()"
             >
-              Cancel
+              {{ importingKey() ? 'Saving…' : 'Save private key' }}
             </button>
           </div>
-        </form>
-      }
-    </section>
+        </section>
+
+        <section class="card recovery-card">
+          <div class="card-header">
+            <h2>Recovery codes</h2>
+            <span
+              class="badge"
+              [class.online]="(recoveryRemaining() ?? 0) > 0"
+              [class.offline]="recoveryRemaining() === 0"
+            >
+              {{ recoveryRemaining() === null ? '—' : recoveryRemaining() + ' unused' }}
+            </span>
+          </div>
+
+          <p class="hint">
+            One-time codes let you set a new password if you forget it. Each code works once. They
+            are not a substitute for your authenticator and do not restore encrypted message history
+            on a new device.
+          </p>
+
+          @if (recoveryNotice()) {
+            <div class="alert alert-success">{{ recoveryNotice() }}</div>
+          }
+          @if (recoveryError()) {
+            <div class="alert alert-error">{{ recoveryError() }}</div>
+          }
+
+          @if (recoveryCodes().length > 0) {
+            <app-recovery-codes
+              [codes]="recoveryCodes()"
+              [username]="user()?.username || ''"
+              title="Your new recovery codes"
+              (finished)="finishRecoveryCodes()"
+            />
+          } @else if (!confirmRegenerateRecovery()) {
+            <div class="key-actions">
+              <button
+                class="btn btn-outline"
+                (click)="requestRegenerateRecovery()"
+                [disabled]="regeneratingRecovery()"
+              >
+                Generate new codes
+              </button>
+            </div>
+          } @else {
+            <div class="alert alert-warning">
+              Generating a new set makes every existing code stop working. Save the new codes before
+              leaving this page.
+            </div>
+            <form [formGroup]="recoveryForm" (ngSubmit)="regenerateRecoveryCodes()">
+              <input
+                formControlName="password"
+                type="password"
+                autocomplete="current-password"
+                class="edit-input"
+                placeholder="Current password"
+              />
+              @if (recoveryForm.get('password')?.touched && recoveryForm.get('password')?.invalid) {
+                <div class="field-hint">Enter your current password (8+ characters)</div>
+              }
+              <div class="key-actions">
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  [disabled]="regeneratingRecovery() || recoveryForm.invalid"
+                >
+                  {{ regeneratingRecovery() ? 'Generating…' : 'Replace my codes' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  (click)="cancelRegenerateRecovery()"
+                  [disabled]="regeneratingRecovery()"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          }
+        </section>
+      </div>
+    </div>
   }
 </div>
