@@ -1,0 +1,105 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: radial-gradient(
+    ellipse at 50% 45%,
+    #000 0%,
+    rgba(0, 0, 0, 0.72) 55%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  mask-image: radial-gradient(
+    ellipse at 50% 45%,
+    #000 0%,
+    rgba(0, 0, 0, 0.72) 55%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+}
+
+.cipher-rain {
+  position: absolute;
+  inset: 0;
+}
+
+.cipher-stream {
+  position: absolute;
+  display: block;
+  width: 1ch;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.14;
+  text-align: center;
+  word-break: break-all;
+  color: var(--primary-500);
+  text-shadow: 0 0 0.5rem color-mix(in srgb, var(--primary-400) 55%, transparent);
+  animation-name: cipher-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.cipher-stream.accent {
+  color: var(--accent-500);
+  text-shadow: 0 0 0.45rem color-mix(in srgb, var(--accent-400) 45%, transparent);
+}
+
+.cipher-glyph {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--primary-400);
+  text-shadow: 0 0 0.35rem color-mix(in srgb, var(--primary-400) 32%, transparent);
+}
+
+.cipher-glyph.accent {
+  color: var(--accent-400);
+  text-shadow: 0 0 0.35rem color-mix(in srgb, var(--accent-400) 32%, transparent);
+}
+
+.cipher-glyph.large {
+  color: var(--primary-300);
+  font-weight: 700;
+}
+
+.cipher-glyph.blink {
+  animation-name: cipher-blink;
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+}
+
+@keyframes cipher-drift {
+  from {
+    transform: translateY(-4%);
+  }
+
+  to {
+    transform: translateY(4%);
+  }
+}
+
+@keyframes cipher-blink {
+  0%,
+  62% {
+    filter: none;
+  }
+
+  63%,
+  100% {
+    filter: opacity(0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cipher-stream,
+  .cipher-glyph.blink {
+    animation: none;
+  }
+}
