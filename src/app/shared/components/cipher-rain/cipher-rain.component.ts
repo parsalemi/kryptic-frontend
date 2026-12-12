@@ -1,40 +1,28 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
 
-interface CipherGlyph {
-  id: number;
-  char: string;
-  x: number;
-  y: number;
-  size: number;
-  opacity: number;
-  rotate: number;
-  accent: boolean;
-  large: boolean;
-  blink: boolean;
-  blinkDuration: number;
-}
-
-type CipherCharset = 'hex' | 'binary' | 'ascii';
-
-interface CipherStream {
-  id: number;
-  left: number;
-  top: number;
-  text: string;
-  size: number;
-  opacity: number;
-  duration: number;
-  delay: number;
-  accent: boolean;
-}
-
-const GLYPH_CHARS = '0123456789ABCDEFabcdef{}[]<>/\\|=+-*&^%$#@!?;:';
 const HEX_CHARS = '0123456789ABCDEF';
 const BINARY_CHARS = '01';
 const ASCII_CHARS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
-
-/** Mostly letters and digits, like the fragments floating in the reference. */
+const GLYPH_CHARS = '0123456789ABCDEFabcdef{}[]<>/\\|=+-*&^%$#@!?;:';
 const BIG_GLYPH_CHARS = '0123456789ABCDEF';
+
+/** The tile repeats, so a fixed size keeps density consistent on every screen. */
+interface TileOptions {
+  width: number;
+  height: number;
+  columns: number;
+  lineHeight: number;
+  fontSize: number;
+  glyphCount: number;
+}
+
+interface CipherTile {
+  mask: string;
+  width: number;
+  height: number;
+}
+
+type CipherCharset = 'hex' | 'binary' | 'ascii';
 
 function pick(chars: string): string {
   return chars[Math.floor(Math.random() * chars.length)] ?? '0';
@@ -43,6 +31,10 @@ function pick(chars: string): string {
 function round(value: number, digits = 1): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
+}
+
+function xmlChar(char: string): string {
+  return char.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function pickCharset(): CipherCharset {
@@ -65,11 +57,71 @@ function charsetFor(charset: CipherCharset): string {
 }
 
 /**
- * Decorative cipher-rain layer for the Cipher Terminal theme.
+ * Build one repeating SVG tile and return it as a CSS mask.
  *
- * Renders low-contrast random streams and scattered glyphs behind the app
- * content. It is purely decorative: hidden from assistive technology, ignores
- * pointer input, and never reads or displays real message data.
+ * A single mask is far cheaper than animating hundreds of text nodes: the
+ * browser rasterises the tile once, then only moves one composited layer.
+ */
+function buildTile(options: TileOptions): CipherTile {
+  const { width, height, columns, lineHeight, fontSize, glyphCount } = options;
+  const columnWidth = width / columns;
+  const rows = Math.ceil(height / lineHeight);
+  const parts: string[] = [];
+
+  for (let column = 0; column < columns; column++) {
+    const x = round((column + 0.5) * columnWidth + (Math.random() - 0.5) * columnWidth * 0.2);
+    const chars = charsetFor(pickCharset());
+
+    for (let row = 0; row < rows; row++) {
+      const y = round((row + 1) * lineHeight - lineHeight * 0.22);
+      const opacity = round(
+        Math.random() < 0.08 ? 0.7 + Math.random() * 0.2 : 0.14 + Math.random() * 0.45,
+        2,
+      );
+      parts.push(
+        `<text x="${x}" y="${y}" fill-opacity="${opacity}">${xmlChar(pick(chars))}</text>`,
+      );
+    }
+  }
+
+  for (let glyph = 0; glyph < glyphCount; glyph++) {
+    const large = Math.random() < 0.09;
+    const size = large ? round(16 + Math.random() * 12) : round(6 + Math.random() * 9);
+    const x = round(Math.random() * width);
+    const y = round(size + Math.random() * (height - size));
+    const opacity = round(large ? 0.25 + Math.random() * 0.35 : 0.12 + Math.random() * 0.35, 2);
+    const rotate = round((Math.random() - 0.5) * 40);
+    const char = xmlChar(large ? pick(BIG_GLYPH_CHARS) : pick(GLYPH_CHARS));
+
+    parts.push(
+      `<text x="${x}" y="${y}" font-size="${size}" fill-opacity="${opacity}"` +
+        ` transform="rotate(${rotate} ${x} ${y})">${char}</text>`,
+    );
+  }
+
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"` +
+    ` viewBox="0 0 ${width} ${height}">` +
+    `<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"` +
+    ` font-size="${fontSize}" fill="#fff" text-anchor="middle">` +
+    parts.join('') +
+    '</g></svg>';
+
+  return {
+    mask: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
+    width,
+    height,
+  };
+}
+
+/**
+ * Decorative cipher-rain layer.
+ *
+ * Two masked tiles drift in opposite directions. Each tile repeats, so the
+ * same layer fills phone and desktop screens without media queries or runtime
+ * size calculations. The colours come from the active theme's primary and
+ * accent tokens. It is purely decorative: hidden from assistive technology,
+ * ignores pointer input, and never reads or displays real message data.
  */
 @Component({
   selector: 'app-cipher-rain',
@@ -79,53 +131,32 @@ function charsetFor(charset: CipherCharset): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CipherRainComponent {
-  protected readonly glyphs = this.createGlyphs();
-  protected readonly streams = this.createStreams();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  private createGlyphs(): CipherGlyph[] {
-    const width = typeof window === 'undefined' ? 1200 : window.innerWidth;
-    const count = Math.min(150, Math.max(60, Math.round(width / 11)));
-
-    return Array.from({ length: count }, (_, id) => {
-      const large = Math.random() < 0.07;
-      const blink = Math.random() < 0.14;
-      return {
-        id,
-        char: large && Math.random() < 0.7 ? pick(BIG_GLYPH_CHARS) : pick(GLYPH_CHARS),
-        x: round(Math.random() * 100),
-        y: round(Math.random() * 100),
-        size: large ? round(1.3 + Math.random() * 0.8, 2) : round(0.5 + Math.random() * 0.8, 2),
-        opacity: round(large ? 0.14 + Math.random() * 0.12 : 0.07 + Math.random() * 0.14, 2),
-        rotate: round((Math.random() - 0.5) * 50),
-        accent: Math.random() < 0.18,
-        large,
-        blink,
-        blinkDuration: round(3.5 + Math.random() * 5.5, 1),
-      };
+  constructor() {
+    const primary = buildTile({
+      width: 960,
+      height: 360,
+      columns: 34,
+      lineHeight: 14,
+      fontSize: 11,
+      glyphCount: 44,
     });
-  }
-
-  private createStreams(): CipherStream[] {
-    const width = typeof window === 'undefined' ? 1200 : window.innerWidth;
-    const count = Math.min(34, Math.max(14, Math.round(width / 42)));
-    const step = 100 / count;
-
-    return Array.from({ length: count }, (_, id) => {
-      const length = 70 + Math.floor(Math.random() * 70);
-      const charset = charsetFor(pickCharset());
-      const text = Array.from({ length }, () => pick(charset)).join('');
-
-      return {
-        id,
-        left: round((id + 0.5) * step + (Math.random() - 0.5) * 3.5),
-        top: round(-24 + Math.random() * 8),
-        text,
-        size: round(0.6 + Math.random() * 0.22, 2),
-        opacity: round(0.1 + Math.random() * 0.12, 2),
-        duration: round(22 + Math.random() * 30),
-        delay: round(Math.random() * -55),
-        accent: Math.random() < 0.22,
-      };
+    const accent = buildTile({
+      width: 760,
+      height: 400,
+      columns: 12,
+      lineHeight: 13,
+      fontSize: 10,
+      glyphCount: 20,
     });
+
+    const style = this.host.nativeElement.style;
+    style.setProperty('--cipher-mask-primary', primary.mask);
+    style.setProperty('--cipher-tile-primary', `${primary.width}px ${primary.height}px`);
+    style.setProperty('--cipher-shift-primary', `${primary.height}px`);
+    style.setProperty('--cipher-mask-accent', accent.mask);
+    style.setProperty('--cipher-tile-accent', `${accent.width}px ${accent.height}px`);
+    style.setProperty('--cipher-shift-accent', `${accent.height}px`);
   }
 }

@@ -4,20 +4,9 @@
   z-index: 0;
   display: block;
   overflow: hidden;
+  contain: strict;
   pointer-events: none;
   user-select: none;
-  -webkit-mask-image: radial-gradient(
-    ellipse at 50% 45%,
-    #000 0%,
-    rgba(0, 0, 0, 0.72) 55%,
-    rgba(0, 0, 0, 0.2) 100%
-  );
-  mask-image: radial-gradient(
-    ellipse at 50% 45%,
-    #000 0%,
-    rgba(0, 0, 0, 0.72) 55%,
-    rgba(0, 0, 0, 0.2) 100%
-  );
 }
 
 .cipher-rain {
@@ -25,81 +14,78 @@
   inset: 0;
 }
 
-.cipher-stream {
+/**
+ * Each layer is one composited surface: a repeating text tile used as a mask
+ * over a theme colour. Moving it one tile height loops seamlessly, so two
+ * layers replace the dozens of animated text nodes used before.
+ */
+.cipher-layer {
   position: absolute;
-  display: block;
-  width: 1ch;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-weight: 500;
-  line-height: 1.14;
-  text-align: center;
-  word-break: break-all;
-  color: var(--primary-500);
-  text-shadow: 0 0 0.5rem color-mix(in srgb, var(--primary-400) 55%, transparent);
-  animation-name: cipher-drift;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
+  left: 0;
+  width: 100%;
+  top: calc(-1 * var(--cipher-shift));
+  height: calc(100% + 2 * var(--cipher-shift));
+  background-color: var(--primary-500);
+  -webkit-mask-image: var(--cipher-mask);
+  mask-image: var(--cipher-mask);
+  -webkit-mask-size: var(--cipher-tile);
+  mask-size: var(--cipher-tile);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  animation: cipher-fall 90s linear infinite;
   will-change: transform;
 }
 
-.cipher-stream.accent {
-  color: var(--accent-500);
-  text-shadow: 0 0 0.45rem color-mix(in srgb, var(--accent-400) 45%, transparent);
+.cipher-layer.primary {
+  --cipher-mask: var(--cipher-mask-primary);
+  --cipher-tile: var(--cipher-tile-primary);
+  --cipher-shift: var(--cipher-shift-primary);
+  opacity: 0.22;
 }
 
-.cipher-glyph {
-  position: absolute;
-  font-family: var(--font-mono);
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--primary-400);
-  text-shadow: 0 0 0.35rem color-mix(in srgb, var(--primary-400) 32%, transparent);
+.cipher-layer.accent {
+  --cipher-mask: var(--cipher-mask-accent);
+  --cipher-tile: var(--cipher-tile-accent);
+  --cipher-shift: var(--cipher-shift-accent);
+  background-color: var(--accent-500);
+  opacity: 0.16;
+  animation-duration: 130s;
+  animation-direction: reverse;
 }
 
-.cipher-glyph.accent {
-  color: var(--accent-400);
-  text-shadow: 0 0 0.35rem color-mix(in srgb, var(--accent-400) 32%, transparent);
+/* Terminal is the cipher room: keep it noticeably denser than other themes. */
+:host-context([data-theme='terminal']) .cipher-layer.primary {
+  opacity: 0.3;
 }
 
-.cipher-glyph.large {
-  color: var(--primary-300);
-  font-weight: 700;
+:host-context([data-theme='terminal']) .cipher-layer.accent {
+  opacity: 0.22;
 }
 
-.cipher-glyph.blink {
-  animation-name: cipher-blink;
-  animation-timing-function: steps(1, end);
-  animation-iteration-count: infinite;
+/* Bright themes need a gentler watermark so content stays comfortable. */
+:host-context([data-theme='arctic']) {
+  opacity: 0.5;
 }
 
-@keyframes cipher-drift {
+@keyframes cipher-fall {
   from {
-    transform: translateY(-4%);
+    transform: translate3d(0, 0, 0);
   }
 
   to {
-    transform: translateY(4%);
+    transform: translate3d(0, var(--cipher-shift), 0);
   }
 }
 
-@keyframes cipher-blink {
-  0%,
-  62% {
-    filter: none;
-  }
-
-  63%,
-  100% {
-    filter: opacity(0.2);
+/* Never show two solid colour sheets if CSS masks are unavailable. */
+@supports not (mask-image: url('#cipher')) {
+  .cipher-layer {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cipher-stream,
-  .cipher-glyph.blink {
+  .cipher-layer {
     animation: none;
   }
 }

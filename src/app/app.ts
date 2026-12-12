@@ -16,12 +16,12 @@ import { ThemeService } from './core/services/theme.service';
 export class App {
   private readonly auth = inject(AuthService);
   private readonly socket = inject(SocketService);
-  private readonly themeService = inject(ThemeService);
-
-  /** Current palette; the cipher layer is terminal-only. */
-  protected readonly theme = this.themeService.theme;
 
   constructor() {
+    // Instantiate the theme service at boot so the saved palette is applied
+    // before the first route renders.
+    inject(ThemeService);
+
     // Restore presence after a page reload: the access token survives in
     // storage, so reconnect the chat socket even if the user never opens a
     // conversation page.
