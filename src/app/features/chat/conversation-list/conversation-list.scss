@@ -48,10 +48,10 @@
   width: 2rem;
   height: 2rem;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--alert-error-border);
   border-radius: 0.5rem;
-  background: transparent;
-  color: var(--text-faint);
+  background: var(--alert-error-bg);
+  color: var(--text-error);
   cursor: pointer;
   transition:
     color 0.15s,
@@ -61,13 +61,53 @@
 
 .delete-btn:hover,
 .delete-btn:focus-visible {
-  color: var(--text-error);
-  background: var(--alert-error-bg);
-  border-color: var(--alert-error-border);
+  color: var(--text-error-strong);
+  background: color-mix(in srgb, var(--error-500) 26%, transparent);
+  border-color: var(--error-500);
 }
 
 .conversation-item.saved .preview {
   font-style: italic;
+}
+
+.confirm-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-strong);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.confirm-dialog p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.confirm-dialog strong {
+  color: var(--text);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
 }
 
 .avatar {
