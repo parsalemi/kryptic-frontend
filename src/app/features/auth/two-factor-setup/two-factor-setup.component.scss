@@ -70,6 +70,7 @@ h3 {
 
 .secret {
   flex: 1;
+  min-width: 0;
   padding: 0.45rem 0.55rem;
   background: var(--input-bg);
   border: 1px solid var(--border-strong);

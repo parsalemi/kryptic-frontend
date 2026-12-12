@@ -8,6 +8,6 @@
 }
 
 .app-body {
-  min-height: calc(100dvh - 64px);
+  min-height: calc(100dvh - var(--navbar-h));
   padding: 0;
 }

@@ -5,7 +5,7 @@
 }
 
 .crypto-brief {
-  margin-top: 1.5rem;
+  margin: 0 0 1.25rem;
   background: var(--input-bg);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
@@ -78,4 +78,18 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.brief-body .brief-heading.danger {
+  color: var(--text-error);
+}
+
+@media (max-width: 520px) {
+  .crypto-brief summary {
+    font-size: 0.88rem;
+  }
+
+  .brief-body {
+    padding: 0.8rem 0.85rem 1rem;
+  }
 }

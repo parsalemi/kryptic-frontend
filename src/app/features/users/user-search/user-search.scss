@@ -28,11 +28,20 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  min-width: 0;
 }
 
 .username {
   color: var(--text);
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-item .btn {
+  flex-shrink: 0;
+  margin-left: 0.75rem;
 }
 
 .empty {
