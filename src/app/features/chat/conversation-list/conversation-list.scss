@@ -41,6 +41,35 @@
   border-color: var(--border-strong);
 }
 
+.delete-btn {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.delete-btn:hover,
+.delete-btn:focus-visible {
+  color: var(--text-error);
+  background: var(--alert-error-bg);
+  border-color: var(--alert-error-border);
+}
+
+.conversation-item.saved .preview {
+  font-style: italic;
+}
+
 .avatar {
   width: 44px;
   height: 44px;

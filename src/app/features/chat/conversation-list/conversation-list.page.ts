@@ -21,6 +21,10 @@ import {
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
+import {
+  ConversationStorageService,
+  SavedConversation,
+} from '../../../core/storage/conversation-storage';
 import { loadKeyPair } from '../../../core/storage/indexed-db';
 
 /**
@@ -45,6 +49,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
   private readonly socket = inject(SocketService);
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
+  private readonly conversationStorage = inject(ConversationStorageService);
 
   private currentUserId = '';
   private privateKeyPem = '';
@@ -112,13 +117,19 @@ export class ConversationListPage implements OnInit, OnDestroy {
       ]);
 
       const entries = new Map<string, ConversationEntry>();
+      const hiddenSince = this.conversationStorage.hiddenAt(this.currentUserId);
+      const isVisible = (otherId: string, activityAt: string): boolean => {
+        const hiddenAt = hiddenSince.get(otherId);
+        return !hiddenAt || this.isNewer(activityAt, hiddenAt);
+      };
 
       for (const dto of latestMessages) {
         const otherId = this.otherIdOf(dto);
-        if (!otherId) {
+        if (!otherId || !isVisible(otherId, dto.created_at)) {
           continue;
         }
         const otherUser = await this.loadProfile(otherId);
+        this.remember(otherId, otherUser, dto.created_at);
         entries.set(otherId, {
           otherUserId: otherId,
           otherUser,
@@ -132,18 +143,41 @@ export class ConversationListPage implements OnInit, OnDestroy {
         if (dto.sender_id === this.currentUserId) {
           continue;
         }
+        if (!isVisible(dto.sender_id, dto.created_at)) {
+          continue;
+        }
         const entry = entries.get(dto.sender_id);
         if (entry) {
           entry.unreadCount += 1;
         } else {
+          const otherUser = await this.loadProfile(dto.sender_id);
+          this.remember(dto.sender_id, otherUser, dto.created_at);
           entries.set(dto.sender_id, {
             otherUserId: dto.sender_id,
-            otherUser: await this.loadProfile(dto.sender_id),
+            otherUser,
             lastPreview: await this.preview(dto),
             unreadCount: 1,
             updatedAt: dto.created_at,
           });
         }
+      }
+
+      // Messages are purged by the backend shortly after being read. Restore
+      // the partner as a saved row so the conversation does not silently
+      // disappear; no message content is stored locally.
+      for (const saved of this.conversationStorage.list(this.currentUserId)) {
+        if (entries.has(saved.otherUserId) || !isVisible(saved.otherUserId, saved.savedAt)) {
+          continue;
+        }
+        const otherUser = await this.loadProfile(saved.otherUserId);
+        entries.set(saved.otherUserId, {
+          otherUserId: saved.otherUserId,
+          otherUser: otherUser ?? this.savedUser(saved),
+          lastPreview: 'No messages — saved chat',
+          unreadCount: 0,
+          updatedAt: saved.savedAt,
+          savedOnly: true,
+        });
       }
 
       this.conversations.set(this.sort(Array.from(entries.values())));
@@ -172,6 +206,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
     const otherId = dto.sender_id;
     const existing = this.conversations().find((entry) => entry.otherUserId === otherId);
     const otherUser = existing?.otherUser ?? (await this.loadProfile(otherId));
+    this.remember(otherId, otherUser, dto.created_at);
     const preview = await this.preview(dto);
 
     const entries = this.conversations().filter((entry) => entry.otherUserId !== otherId);
@@ -213,6 +248,39 @@ export class ConversationListPage implements OnInit, OnDestroy {
     }
   }
 
+  /** Persist the partner so the conversation survives backend message expiry. */
+  private remember(otherId: string, otherUser: PublicUser | null, at: string): void {
+    this.conversationStorage.save(
+      this.currentUserId,
+      {
+        otherUserId: otherId,
+        username: otherUser?.username ?? otherId,
+        ...(otherUser?.avatarUrl ? { avatarUrl: otherUser.avatarUrl } : {}),
+      },
+      at,
+    );
+  }
+
+  /** Minimal profile used when a saved partner can no longer be fetched. */
+  private savedUser(saved: SavedConversation): PublicUser {
+    return {
+      id: saved.otherUserId,
+      username: saved.username,
+      publicKey: '',
+      status: 'offline',
+      ...(saved.avatarUrl ? { avatarUrl: saved.avatarUrl } : {}),
+    };
+  }
+
+  private isNewer(activityAt: string, referenceAt: string): boolean {
+    const activity = Date.parse(activityAt);
+    const reference = Date.parse(referenceAt);
+    if (!Number.isNaN(activity) && !Number.isNaN(reference)) {
+      return activity > reference;
+    }
+    return activityAt.localeCompare(referenceAt) > 0;
+  }
+
   /** Decrypt a preview of the last message (best-effort). */
   private async preview(dto: MessageDto): Promise<string> {
     if (!this.privateKeyPem) {
@@ -244,6 +312,22 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
   open(otherUserId: string): void {
     void this.router.navigate(['/conversations', otherUserId]);
+  }
+
+  /**
+   * Hide a conversation from this list only. Backend messages are untouched,
+   * and a newer message automatically brings the conversation back.
+   */
+  removeConversation(conversation: ConversationEntry, event: Event): void {
+    event.stopPropagation();
+    this.conversationStorage.hide(
+      this.currentUserId,
+      conversation.otherUserId,
+      conversation.updatedAt,
+    );
+    this.conversations.update((entries) =>
+      entries.filter((entry) => entry.otherUserId !== conversation.otherUserId),
+    );
   }
 
   statusClass(status: string): string {
