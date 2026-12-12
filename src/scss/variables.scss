@@ -293,13 +293,9 @@ $themes: (
 }
 
 // Terminal carries its identity through type as well as colour. Its monospace
-// face renders wider than the sans themes, so pull the type scale and word
-// gaps down a touch to match the other palettes.
-[data-theme='terminal'] {
-  font-size: 15px;
-}
-
+// face renders wider than the sans themes, so trim the word gaps slightly while
+// keeping the same root type scale as every other theme.
 [data-theme='terminal'] body {
-  letter-spacing: -0.01em;
-  word-spacing: -0.12em;
+  letter-spacing: -0.005em;
+  word-spacing: -0.08em;
 }
