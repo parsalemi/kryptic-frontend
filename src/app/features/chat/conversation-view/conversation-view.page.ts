@@ -23,6 +23,7 @@ import {
 import { MessageService } from '../../../core/services/message.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
+import { ConversationStorageService } from '../../../core/storage/conversation-storage';
 import {
   ChatAttachment,
   ChatMessage,
@@ -85,6 +86,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly socket = inject(SocketService);
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
+  private readonly conversationStorage = inject(ConversationStorageService);
 
   private conversationId = '';
   private initToken = 0;
@@ -225,6 +227,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       }
 
       this.otherUser.set(otherProfile);
+      this.rememberConversation(me.id, userId, otherProfile);
       this.recipientPublicKeyPem.set(
         fetchedPublicKey || otherProfile?.publicKey || '',
       );
@@ -244,6 +247,28 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       this.error.set(this.messageOf(err, 'Failed to load conversation.'));
       this.loading.set(false);
     }
+  }
+
+  /** Keep this partner in the conversation list even after messages expire. */
+  private rememberConversation(
+    userId: string,
+    otherUserId: string,
+    profile: PublicUser | null,
+  ): void {
+    this.conversationStorage.save(userId, {
+      otherUserId,
+      username: profile?.username ?? otherUserId,
+      ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+    });
+  }
+
+  private touchConversation(): void {
+    const userId = this.currentUserId();
+    const otherUserId = this.otherUserId();
+    if (!userId || !otherUserId) {
+      return;
+    }
+    this.rememberConversation(userId, otherUserId, this.otherUser());
   }
 
   private setupSocketListeners(): void {
@@ -487,6 +512,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           isMine: true,
           isRead: false,
         });
+        this.touchConversation();
         return;
       }
 
@@ -520,6 +546,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       // Every file was sent; the preview URLs now belong to the rendered
       // messages, so drop the queue without revoking them.
       this.pendingFiles.set([]);
+      this.touchConversation();
     } catch (err: unknown) {
       // Keep unsent files queued so the user can retry without reselecting.
       if (sentCount > 0) {
@@ -629,6 +656,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       const decoded = await this.decryptDto(dto, true);
       const message = this.toChatMessage(dto, decoded);
       this.appendMessage(message);
+      this.touchConversation();
       if (message.attachment) {
         void this.hydrateAttachment(message.id);
       }

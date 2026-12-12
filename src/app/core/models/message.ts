@@ -75,6 +75,8 @@ export interface ConversationEntry {
   lastPreview: string;
   unreadCount: number;
   updatedAt: string;
+  /** True when the row comes from the local saved list (server messages are gone). */
+  savedOnly?: boolean;
 }
 
 /** Encrypted payload sent through Socket.io. */
