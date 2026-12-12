@@ -8,6 +8,8 @@
 }
 
 .app-body {
+  position: relative;
+  z-index: 1;
   min-height: calc(100dvh - var(--navbar-h));
   padding: 0;
 }
