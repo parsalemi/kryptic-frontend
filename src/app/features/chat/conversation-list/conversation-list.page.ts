@@ -1,9 +1,12 @@
 import {
   Component,
+  effect,
+  ElementRef,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 import { Router, NavigationEnd, RouterLink } from '@angular/router';
@@ -65,6 +68,24 @@ export class ConversationListPage implements OnInit, OnDestroy {
   protected readonly error: WritableSignal<string> = signal<string>('');
   /** Live socket connection state. */
   protected readonly connected = this.socket.connected;
+  /** Conversation awaiting confirmation before it is removed from the list. */
+  protected readonly pendingRemoval = signal<ConversationEntry | null>(null);
+
+  private readonly confirmDialog = viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
+
+  constructor() {
+    effect(() => {
+      const dialog = this.confirmDialog()?.nativeElement;
+      if (!dialog) {
+        return;
+      }
+      if (this.pendingRemoval() && !dialog.open) {
+        dialog.showModal();
+      } else if (!this.pendingRemoval() && dialog.open) {
+        dialog.close();
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     this.subscriptions.add(
@@ -314,12 +335,25 @@ export class ConversationListPage implements OnInit, OnDestroy {
     void this.router.navigate(['/conversations', otherUserId]);
   }
 
-  /**
-   * Hide a conversation from this list only. Backend messages are untouched,
-   * and a newer message automatically brings the conversation back.
-   */
-  removeConversation(conversation: ConversationEntry, event: Event): void {
+  /** Ask for confirmation before hiding a conversation from this list. */
+  requestRemoval(conversation: ConversationEntry, event: Event): void {
     event.stopPropagation();
+    this.pendingRemoval.set(conversation);
+  }
+
+  cancelRemoval(): void {
+    this.pendingRemoval.set(null);
+  }
+
+  /**
+   * Hide the confirmed conversation from this list only. Backend messages are
+   * untouched, and newer activity automatically brings the conversation back.
+   */
+  confirmRemoval(): void {
+    const conversation = this.pendingRemoval();
+    if (!conversation) {
+      return;
+    }
     this.conversationStorage.hide(
       this.currentUserId,
       conversation.otherUserId,
@@ -328,6 +362,24 @@ export class ConversationListPage implements OnInit, OnDestroy {
     this.conversations.update((entries) =>
       entries.filter((entry) => entry.otherUserId !== conversation.otherUserId),
     );
+    this.pendingRemoval.set(null);
+  }
+
+  /** Clicking the dialog backdrop cancels the removal. */
+  onDialogClick(event: MouseEvent): void {
+    const dialog = event.currentTarget as HTMLDialogElement | null;
+    if (!dialog) {
+      return;
+    }
+    const rect = dialog.getBoundingClientRect();
+    const insideDialog =
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom;
+    if (!insideDialog) {
+      this.cancelRemoval();
+    }
   }
 
   statusClass(status: string): string {

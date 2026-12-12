@@ -40,7 +40,7 @@
             class="delete-btn"
             title="Remove from list (messages are not deleted)"
             [attr.aria-label]="'Remove conversation with ' + (conv.otherUser?.username || conv.otherUserId) + ' from the list'"
-            (click)="removeConversation(conv, $event)"
+            (click)="requestRemoval(conv, $event)"
           >
             <svg
               viewBox="0 0 24 24"
@@ -64,4 +64,27 @@
       }
     </ul>
   }
+
+  <dialog
+    #confirmDialog
+    class="confirm-dialog"
+    role="alertdialog"
+    aria-labelledby="remove-conversation-title"
+    aria-describedby="remove-conversation-desc"
+    (cancel)="cancelRemoval()"
+    (click)="onDialogClick($event)"
+  >
+    @if (pendingRemoval(); as target) {
+      <h2 id="remove-conversation-title">Remove conversation?</h2>
+      <p id="remove-conversation-desc">
+        <strong>{{ target.otherUser?.username || target.otherUserId }}</strong> will be removed from
+        your conversation list. The messages are not deleted, and a new message will bring the
+        conversation back.
+      </p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-outline" (click)="cancelRemoval()">Cancel</button>
+        <button type="button" class="btn btn-danger" (click)="confirmRemoval()">Remove</button>
+      </div>
+    }
+  </dialog>
 </div>

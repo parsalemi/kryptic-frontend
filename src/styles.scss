@@ -213,6 +213,16 @@ pre {
   color: var(--primary);
 }
 
+.btn-danger {
+  background: color-mix(in srgb, var(--error-500) 82%, #000);
+  border-color: color-mix(in srgb, var(--error-500) 82%, #000);
+  color: #ffffff;
+}
+
+.btn-danger:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
 .btn-link {
   align-self: center;
   background: transparent;
