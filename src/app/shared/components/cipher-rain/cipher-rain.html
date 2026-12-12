@@ -1,31 +1,4 @@
 <div class="cipher-rain" aria-hidden="true">
-  @for (stream of streams; track stream.id) {
-    <span
-      class="cipher-stream"
-      [class.accent]="stream.accent"
-      [style.left.%]="stream.left"
-      [style.top.%]="stream.top"
-      [style.font-size.rem]="stream.size"
-      [style.opacity]="stream.opacity"
-      [style.animation-duration.s]="stream.duration"
-      [style.animation-delay.s]="stream.delay"
-      >{{ stream.text }}</span
-    >
-  }
-
-  @for (glyph of glyphs; track glyph.id) {
-    <span
-      class="cipher-glyph"
-      [class.accent]="glyph.accent"
-      [class.large]="glyph.large"
-      [class.blink]="glyph.blink"
-      [style.left.%]="glyph.x"
-      [style.top.%]="glyph.y"
-      [style.font-size.rem]="glyph.size"
-      [style.opacity]="glyph.opacity"
-      [style.transform]="'translate(-50%, -50%) rotate(' + glyph.rotate + 'deg)'"
-      [style.animation-duration.s]="glyph.blinkDuration"
-      >{{ glyph.char }}</span
-    >
-  }
+  <div class="cipher-layer primary"></div>
+  <div class="cipher-layer accent"></div>
 </div>
