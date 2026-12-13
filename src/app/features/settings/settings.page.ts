@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { BackgroundService } from '../../core/services/background.service';
 import { UserService } from '../../core/services/user.service';
 import { User } from '../../core/models/user';
 import {
@@ -30,6 +31,7 @@ import {
 })
 export class SettingsPage implements OnInit {
   private readonly themeService = inject(ThemeService);
+  private readonly backgroundService = inject(BackgroundService);
   private readonly userService = inject(UserService);
   readonly auth = inject(AuthService);
 
@@ -38,6 +40,7 @@ export class SettingsPage implements OnInit {
 
   readonly themes: readonly ThemeOption[] = this.themeService.themes;
   readonly theme = this.themeService.theme;
+  readonly backgroundEnabled = this.backgroundService.enabled;
 
   /** Contrast ratios are computed once from the preview palettes. */
   private readonly reports = new Map<ThemeId, ContrastReport>(
@@ -67,6 +70,10 @@ export class SettingsPage implements OnInit {
 
   selectTheme(id: ThemeId): void {
     this.themeService.setTheme(id);
+  }
+
+  toggleBackground(): void {
+    this.backgroundService.toggle();
   }
 
   report(theme: ThemeOption): ContrastReport {
