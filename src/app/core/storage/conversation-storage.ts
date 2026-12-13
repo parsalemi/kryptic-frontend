@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { AvatarId } from '../models/avatar';
 
 /**
  * Local list of chat partners.
@@ -15,7 +16,7 @@ import { Injectable } from '@angular/core';
 export interface SavedConversation {
   otherUserId: string;
   username: string;
-  avatarUrl?: string;
+  avatarId?: AvatarId;
   /** ISO timestamp of the last conversation activity. */
   savedAt: string;
 }
@@ -23,7 +24,7 @@ export interface SavedConversation {
 export interface SavedConversationInput {
   otherUserId: string;
   username: string;
-  avatarUrl?: string;
+  avatarId?: AvatarId;
 }
 
 interface HiddenConversation {
@@ -110,7 +111,7 @@ export class ConversationStorageService {
     entries.unshift({
       otherUserId: contact.otherUserId,
       username: contact.username,
-      ...(contact.avatarUrl ? { avatarUrl: contact.avatarUrl } : {}),
+      ...(contact.avatarId ? { avatarId: contact.avatarId } : {}),
       savedAt,
     });
     this.write(this.savedKey(userId), entries.slice(0, MAX_SAVED));

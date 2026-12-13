@@ -1,0 +1,78 @@
+<div class="page profile-page">
+  <div class="page-header">
+    <a routerLink="/conversations" class="btn btn-outline">← Back</a>
+    <h1>Profile</h1>
+  </div>
+
+  @if (loading()) {
+    <div class="empty">Loading profile…</div>
+  } @else if (error()) {
+    <div class="alert alert-error">{{ error() }}</div>
+  } @else if (profile(); as user) {
+    <section class="card profile-card">
+      <div class="identity">
+        <app-avatar
+          [username]="user.username"
+          [avatarId]="user.avatarId"
+          [size]="88"
+          [decorative]="false"
+        />
+        <div class="identity-text">
+          <h2>{{ user.username }}</h2>
+          <div class="identity-meta">
+            <span class="badge" [class]="statusClass(user.status)">{{ user.status }}</span>
+            @if (isSelf()) {
+              <span class="self-note">this is you</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <dl class="facts">
+        <div class="fact">
+          <dt>Member since</dt>
+          <dd>{{ joinedLabel() || 'Unknown' }}</dd>
+        </div>
+        <div class="fact">
+          <dt>User ID</dt>
+          <dd class="mono">{{ user.id }}</dd>
+        </div>
+      </dl>
+
+      <div class="key-block">
+        <div class="key-head">
+          <h3>Public key</h3>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            (click)="copyPublicKey()"
+            [disabled]="!user.publicKey"
+          >
+            {{ copied() ? 'Copied' : 'Copy public key' }}
+          </button>
+        </div>
+        <p class="hint">
+          This key is safe to share. Other people use it to encrypt messages for
+          {{ user.username }}; the matching private key never leaves their device.
+        </p>
+        <pre class="public-key" tabindex="0">{{ user.publicKey || 'No public key published yet.' }}</pre>
+        @if (copied()) {
+          <div class="alert alert-success" role="status">Public key copied to the clipboard.</div>
+        }
+        @if (copyError()) {
+          <div class="alert alert-error">{{ copyError() }}</div>
+        }
+      </div>
+
+      <div class="profile-actions">
+        @if (isSelf()) {
+          <a routerLink="/account" class="btn btn-primary">Manage my account</a>
+        } @else {
+          <a [routerLink]="['/conversations', user.id]" class="btn btn-primary">
+            Message {{ user.username }}
+          </a>
+        }
+      </div>
+    </section>
+  }
+</div>

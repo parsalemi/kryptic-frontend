@@ -1,4 +1,12 @@
-import { Component, inject, OnDestroy, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import {
   FormBuilder,
   FormControl,
@@ -11,7 +19,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { UserService } from '../../../core/services/user.service';
 import { User } from '../../../core/models/user';
+import {
+  AVATAR_OPTIONS,
+  AvatarId,
+  DEFAULT_AVATAR_ID,
+} from '../../../core/models/avatar';
 import { copyText } from '../../../core/utils/clipboard';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
 import {
   loadKeyPair,
@@ -38,7 +52,7 @@ import {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, RecoveryCodesComponent],
+  imports: [ReactiveFormsModule, RouterLink, RecoveryCodesComponent, AvatarComponent],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
@@ -71,6 +85,19 @@ export class AccountPage implements OnInit, OnDestroy {
   protected readonly saving: WritableSignal<boolean> = signal<boolean>(false);
   /** Reactive editing state. */
   protected readonly editing: WritableSignal<boolean> = signal<boolean>(false);
+
+  /** Avatar choices rendered by the picker. */
+  protected readonly avatars = AVATAR_OPTIONS;
+  /** The avatar currently stored for this account. */
+  protected readonly selectedAvatar = computed<AvatarId>(
+    () => this.user()?.avatarId ?? DEFAULT_AVATAR_ID,
+  );
+  /** Whether an avatar change is being saved. */
+  protected readonly avatarSaving: WritableSignal<boolean> = signal<boolean>(false);
+  /** Success message for avatar changes. */
+  protected readonly avatarNotice: WritableSignal<string> = signal<string>('');
+  /** Error message for avatar changes. */
+  protected readonly avatarError: WritableSignal<string> = signal<string>('');
 
   /** Whether this browser holds the private key matching the backend key. */
   protected readonly keyPresent: WritableSignal<boolean> = signal<boolean>(false);
@@ -192,6 +219,36 @@ export class AccountPage implements OnInit, OnDestroy {
       /* best-effort */
     });
     await this.router.navigateByUrl('/login');
+  }
+
+  /**
+   * Persist one of the bundled avatars. The choice is stored on the backend so
+   * it follows the account to every device.
+   */
+  async selectAvatar(avatarId: AvatarId): Promise<void> {
+    const user = this.user();
+    if (!user || this.avatarSaving() || this.selectedAvatar() === avatarId) {
+      return;
+    }
+
+    this.avatarSaving.set(true);
+    this.avatarNotice.set('');
+    this.avatarError.set('');
+    try {
+      const updated = await this.userService.updateProfile({ avatar_id: avatarId });
+      if (!updated) {
+        throw new Error('The server did not return the updated profile.');
+      }
+      this.user.set(updated);
+      this.auth.setUser(updated);
+      this.avatarNotice.set('Avatar updated.');
+    } catch (err: unknown) {
+      this.avatarError.set(
+        err instanceof Error ? err.message : 'Could not update your avatar.',
+      );
+    } finally {
+      this.avatarSaving.set(false);
+    }
   }
 
   /**

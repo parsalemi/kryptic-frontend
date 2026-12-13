@@ -356,6 +356,11 @@ async function main() {
       userA.session?.tokens?.accessToken != null &&
       userA.session?.user?.two_factor_enabled === true,
   );
+  check(
+    'registration assigns the default avatar',
+    userA.user?.avatar_id === 'cipher',
+    String(userA.user?.avatar_id),
+  );
 
   const duplicateRejected = await api('/api/auth/register', {
     method: 'POST',
@@ -561,9 +566,52 @@ async function main() {
     loginA.tokens.accessToken,
   );
   check('user search endpoint', search.user?.id === userB.user.id);
+  check('user search returns the avatar id', search.user?.avatar_id === 'cipher');
 
   const profile = await api(`/api/users/${userB.user.id}`, {}, loginA.tokens.accessToken);
   check('get user profile endpoint', profile.user?.id === userB.user.id, `status=${profile.user?.status}`);
+  check(
+    'public profile exposes only safe fields',
+    !!profile.user &&
+      !('email' in profile.user) &&
+      !('password' in profile.user) &&
+      !('two_factor_secret' in profile.user) &&
+      !('token_version' in profile.user) &&
+      !('last_seen_at' in profile.user) &&
+      !('avatar_url' in profile.user) &&
+      typeof profile.user.avatar_id === 'string' &&
+      typeof profile.user.created_at === 'string',
+    JSON.stringify(Object.keys(profile.user ?? {})),
+  );
+
+  const avatarUpdate = await api(
+    '/api/users/me',
+    { method: 'PUT', body: JSON.stringify({ avatar_id: 'vault' }) },
+    loginB.tokens.accessToken,
+  );
+  check('avatar update persists the chosen id', avatarUpdate.user?.avatar_id === 'vault');
+
+  const profileAfterAvatar = await api(
+    `/api/users/${userB.user.id}`,
+    {},
+    loginA.tokens.accessToken,
+  );
+  check(
+    'the chosen avatar is visible on the public profile',
+    profileAfterAvatar.user?.avatar_id === 'vault',
+  );
+
+  let invalidAvatarRejected = false;
+  try {
+    await api(
+      '/api/users/me',
+      { method: 'PUT', body: JSON.stringify({ avatar_id: 'not-a-real-avatar' }) },
+      loginB.tokens.accessToken,
+    );
+  } catch (error) {
+    invalidAvatarRejected = /-> 400:/.test(error.message);
+  }
+  check('invalid avatar ids are rejected', invalidAvatarRejected);
 
   let socketA;
   try {

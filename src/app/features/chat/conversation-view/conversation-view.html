@@ -2,7 +2,22 @@
   <div class="page-header">
     <button class="btn btn-outline" (click)="goBack()">← Back</button>
     <div class="title">
-      <div class="name">{{ otherUser()?.username || otherUserId() || 'Loading…' }}</div>
+      @if (otherUserId()) {
+        <a
+          class="identity-link profile-link"
+          [routerLink]="['/users', otherUserId()]"
+          [attr.aria-label]="'View ' + (otherUser()?.username || otherUserId()) + ' profile'"
+        >
+          <app-avatar
+            [username]="otherUser()?.username || otherUserId()"
+            [avatarId]="otherUser()?.avatarId"
+            [size]="40"
+          />
+          <span class="name">{{ otherUser()?.username || otherUserId() }}</span>
+        </a>
+      } @else {
+        <span class="name">Loading…</span>
+      }
       <div class="sub">
         @if (remoteTyping()) {
           typing…

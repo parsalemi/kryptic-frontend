@@ -24,6 +24,7 @@ import {
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import {
   ConversationStorageService,
   SavedConversation,
@@ -41,7 +42,7 @@ import { loadKeyPair } from '../../../core/storage/indexed-db';
 @Component({
   selector: 'app-conversation-list',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, AvatarComponent],
   templateUrl: './conversation-list.html',
   styleUrl: './conversation-list.scss',
 })
@@ -276,7 +277,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
       {
         otherUserId: otherId,
         username: otherUser?.username ?? otherId,
-        ...(otherUser?.avatarUrl ? { avatarUrl: otherUser.avatarUrl } : {}),
+        ...(otherUser?.avatarId ? { avatarId: otherUser.avatarId } : {}),
       },
       at,
     );
@@ -289,7 +290,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
       username: saved.username,
       publicKey: '',
       status: 'offline',
-      ...(saved.avatarUrl ? { avatarUrl: saved.avatarUrl } : {}),
+      ...(saved.avatarId ? { avatarId: saved.avatarId } : {}),
     };
   }
 
@@ -384,27 +385,6 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
   statusClass(status: string): string {
     return `badge ${status}`;
-  }
-
-  initials(name: string): string {
-    return name
-      .split(' ')
-      .map((part) => part[0] ?? '')
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  }
-
-  avatarColor(name: string): string {
-    const colors = [
-      '#818cf8', '#c084fc', '#f472b6', '#fb923c', '#60a5fa', '#34d399',
-      '#fbbf24', '#a78bfa', '#22d3ee', '#f43f5e',
-    ];
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return colors[Math.abs(hash) % colors.length];
   }
 
   formatTime(iso: string): string {

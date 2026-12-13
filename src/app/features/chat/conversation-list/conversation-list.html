@@ -19,12 +19,25 @@
     <ul class="conversation-list">
       @for (conv of conversations(); track conv.otherUserId) {
         <li class="conversation-item" [class.saved]="conv.savedOnly" (click)="open(conv.otherUserId)">
-          <div class="avatar" [style.backgroundColor]="avatarColor(conv.otherUser?.username || conv.otherUserId)">
-            {{ initials(conv.otherUser?.username || conv.otherUserId) }}
-          </div>
+          <a
+            class="avatar-link"
+            [routerLink]="['/users', conv.otherUserId]"
+            (click)="$event.stopPropagation()"
+            [attr.aria-label]="'View ' + (conv.otherUser?.username || conv.otherUserId) + ' profile'"
+          >
+            <app-avatar
+              [username]="conv.otherUser?.username || conv.otherUserId"
+              [avatarId]="conv.otherUser?.avatarId"
+              [size]="44"
+            />
+          </a>
           <div class="body">
             <div class="header">
-              <span class="name">{{ conv.otherUser?.username || conv.otherUserId }}</span>
+              <a
+                class="name profile-link"
+                [routerLink]="['/users', conv.otherUserId]"
+                (click)="$event.stopPropagation()"
+              >{{ conv.otherUser?.username || conv.otherUserId }}</a>
               <span class="time">{{ formatTime(conv.updatedAt) }}</span>
             </div>
             <div class="meta">

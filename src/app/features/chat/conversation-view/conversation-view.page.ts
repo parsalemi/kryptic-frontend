@@ -38,6 +38,7 @@ import {
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { loadKeyPair } from '../../../core/storage/indexed-db';
 
 /** A file queued in the composer, waiting to be encrypted and sent. */
@@ -73,7 +74,7 @@ const MAX_PENDING_FILES = 10;
 @Component({
   selector: 'app-conversation-view',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AvatarComponent],
   templateUrl: './conversation-view.html',
   styleUrl: './conversation-view.scss',
 })
@@ -258,7 +259,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.conversationStorage.save(userId, {
       otherUserId,
       username: profile?.username ?? otherUserId,
-      ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+      ...(profile?.avatarId ? { avatarId: profile.avatarId } : {}),
     });
   }
 
