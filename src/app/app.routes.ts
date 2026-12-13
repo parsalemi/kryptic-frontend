@@ -58,5 +58,13 @@ export const routes: Routes = [
         (m) => m.UserSearchPage,
       ),
   },
+  {
+    path: 'users/:userId',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/users/user-profile/user-profile.page').then(
+        (m) => m.UserProfilePage,
+      ),
+  },
   { path: '**', redirectTo: '/login' },
 ];

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="ghost-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#155e75"/>
+    </linearGradient>
+    <clipPath id="ghost-clip"><circle cx="32" cy="32" r="32"/></clipPath>
+  </defs>
+  <g clip-path="url(#ghost-clip)">
+    <rect width="64" height="64" fill="url(#ghost-bg)"/>
+    <circle cx="14" cy="50" r="20" fill="#22d3ee" opacity="0.1"/>
+    <path d="M32 11c-10 0-15 8-15 17 0 8 3 10 3 17h24c0-7 3-9 3-17 0-9-5-17-15-17z" fill="#e0f2fe" opacity="0.14" stroke="#e0f2fe" stroke-width="2.2" stroke-linejoin="round"/>
+    <ellipse cx="32" cy="30" rx="9" ry="10" fill="#0b1020"/>
+    <circle cx="27" cy="30" r="2.4" fill="#67e8f9"/>
+    <circle cx="37" cy="30" r="2.4" fill="#67e8f9"/>
+    <path d="M26 45h12" stroke="#67e8f9" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

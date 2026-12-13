@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="shield-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c4a6e"/>
+      <stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+    <clipPath id="shield-clip"><circle cx="32" cy="32" r="32"/></clipPath>
+  </defs>
+  <g clip-path="url(#shield-clip)">
+    <rect width="64" height="64" fill="url(#shield-bg)"/>
+    <circle cx="52" cy="52" r="18" fill="#ffffff" opacity="0.08"/>
+    <path d="M32 10l15 6v11c0 11-7 18-15 22-8-4-15-11-15-22V16z" fill="#ffffff" opacity="0.13" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="32" cy="27" r="4.2" fill="#ffffff"/>
+    <path d="M32 31.5v8" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

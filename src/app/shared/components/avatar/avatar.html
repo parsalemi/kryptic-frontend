@@ -1,0 +1,20 @@
+@if (src(); as source) {
+  <img
+    class="avatar-img"
+    [src]="source"
+    [width]="size()"
+    [height]="size()"
+    [alt]="altText()"
+    [attr.aria-hidden]="decorative() ? 'true' : null"
+  />
+} @else {
+  <span
+    class="avatar-fallback"
+    [style.width.px]="size()"
+    [style.height.px]="size()"
+    [style.fontSize.px]="size() * 0.42"
+    [style.background]="fallbackBackground()"
+    [attr.aria-hidden]="decorative() ? 'true' : null"
+    >{{ initial() }}</span
+  >
+}

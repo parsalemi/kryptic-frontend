@@ -24,6 +24,26 @@
   font-size: 1.1rem;
 }
 
+.identity-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.identity-link .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-link:hover .name,
+.identity-link:focus-visible .name {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .page-header .title .sub {
   color: var(--text-muted);
   font-size: 0.85rem;

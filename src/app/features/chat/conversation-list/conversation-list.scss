@@ -110,16 +110,14 @@
   margin-top: 1.25rem;
 }
 
-.avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 1.1rem;
-  color: #ffffff;
+.avatar-link {
+  display: inline-flex;
   flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.avatar-link:hover {
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .body {
@@ -141,6 +139,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.profile-link:hover,
+.profile-link:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .time {

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
+import { AvatarId } from '../models/avatar';
 import {
   mapPublicUser,
   mapUserDto,
@@ -72,6 +73,7 @@ export class UserService {
     username?: string;
     password?: string;
     public_key?: string;
+    avatar_id?: AvatarId;
   }): Promise<User | null> {
     const response = await firstValueFrom(
       this.api.put<UserDto>('/users/me', updates),

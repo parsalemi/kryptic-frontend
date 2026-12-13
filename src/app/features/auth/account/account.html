@@ -19,6 +19,45 @@
   }
 
   @if (user()) {
+    <section class="card avatar-card">
+      <div class="card-header">
+        <h2>Your avatar</h2>
+        <span class="badge" [class.online]="!avatarSaving()" [class.offline]="avatarSaving()">
+          {{ avatarSaving() ? 'saving…' : 'saved' }}
+        </span>
+      </div>
+      <p class="hint">
+        Choose the symbol other people see next to your name. It is stored with your account,
+        so it follows you to every device.
+      </p>
+      <div class="avatar-grid" role="group" aria-label="Choose your avatar">
+        @for (option of avatars; track option.id) {
+          <button
+            type="button"
+            class="avatar-option"
+            [class.selected]="selectedAvatar() === option.id"
+            [attr.aria-pressed]="selectedAvatar() === option.id"
+            [attr.title]="option.hint"
+            [disabled]="avatarSaving()"
+            (click)="selectAvatar(option.id)"
+          >
+            <app-avatar
+              [avatarId]="option.id"
+              [username]="user()?.username || ''"
+              [size]="56"
+            />
+            <span class="avatar-label">{{ option.label }}</span>
+          </button>
+        }
+      </div>
+      @if (avatarNotice()) {
+        <div class="alert alert-success" role="status">{{ avatarNotice() }}</div>
+      }
+      @if (avatarError()) {
+        <div class="alert alert-error">{{ avatarError() }}</div>
+      }
+    </section>
+
     <div class="account-layout">
       <div class="account-col">
         <form [formGroup]="form" class="card account-card">
