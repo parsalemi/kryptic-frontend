@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { CipherRainComponent } from './shared/components/cipher-rain/cipher-rain.component';
 import { AuthService } from './core/services/auth.service';
+import { BackgroundService } from './core/services/background.service';
 import { SocketService } from './core/services/socket.service';
 import { ThemeService } from './core/services/theme.service';
 
@@ -16,6 +17,7 @@ import { ThemeService } from './core/services/theme.service';
 export class App {
   private readonly auth = inject(AuthService);
   private readonly socket = inject(SocketService);
+  protected readonly background = inject(BackgroundService);
 
   constructor() {
     // Instantiate the theme service at boot so the saved palette is applied

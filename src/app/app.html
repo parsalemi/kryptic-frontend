@@ -1,4 +1,6 @@
-<app-cipher-rain />
+@if (background.enabled()) {
+  <app-cipher-rain />
+}
 <app-navbar></app-navbar>
 <main class="app-body">
   <router-outlet></router-outlet>

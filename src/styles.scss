@@ -87,6 +87,19 @@ pre {
   max-width: 700px;
   margin: 0 auto;
   padding: clamp(1rem, 2.5vw, 1.5rem);
+  animation: page-enter 0.26s cubic-bezier(0.22, 0.68, 0.3, 1);
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .page-header {
@@ -385,6 +398,7 @@ pre {
   padding: 1rem;
   background-color: var(--bg);
   background-image: var(--atmosphere), var(--gradient-auth);
+  animation: page-enter 0.26s cubic-bezier(0.22, 0.68, 0.3, 1);
 }
 
 .auth-card {
@@ -439,4 +453,11 @@ pre {
 
 .auth-footer a:hover {
   color: var(--primary-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .auth-page {
+    animation: none;
+  }
 }

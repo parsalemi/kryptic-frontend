@@ -93,5 +93,25 @@
       Text, muted text, and primary text are all tested. Themes below 4.5:1 are
       flagged as low contrast.
     </p>
+
+    <div class="preference">
+      <div class="preference-copy">
+        <span class="preference-title">Animated cipher background</span>
+        <span class="preference-description">
+          Drifting cipher glyphs behind the interface. Turn it off to save
+          battery or calm the screen; page animations stay on.
+        </span>
+      </div>
+      <button
+        type="button"
+        class="switch"
+        role="switch"
+        aria-label="Animated cipher background"
+        [attr.aria-checked]="backgroundEnabled()"
+        (click)="toggleBackground()"
+      >
+        <span class="switch-thumb" aria-hidden="true"></span>
+      </button>
+    </div>
   </section>
 </div>
