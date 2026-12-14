@@ -24,6 +24,21 @@
               {{ editing() ? 'Cancel' : 'Edit' }}
             </button>
           </div>
+          <div class="account-field">
+            <span class="label">Username</span>
+            @if (editing()) {
+              <input
+                formControlName="username"
+                type="text"
+                required
+                minlength="3"
+                maxlength="50"
+                class="edit-input"
+              />
+            } @else {
+              <span class="value">{{ user()?.username }}</span>
+            }
+          </div>
           <div class="account-field avatar-field">
             <span class="label">Avatar</span>
             <div class="avatar-summary">
@@ -42,21 +57,6 @@
                 {{ avatarSaving() ? 'Saving…' : 'Choose avatar' }}
               </button>
             </div>
-          </div>
-          <div class="account-field">
-            <span class="label">Username</span>
-            @if (editing()) {
-              <input
-                formControlName="username"
-                type="text"
-                required
-                minlength="3"
-                maxlength="50"
-                class="edit-input"
-              />
-            } @else {
-              <span class="value">{{ user()?.username }}</span>
-            }
           </div>
           <div class="account-field">
             <span class="label">Two-factor auth</span>
