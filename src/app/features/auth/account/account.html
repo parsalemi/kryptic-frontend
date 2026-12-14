@@ -37,7 +37,8 @@
             class="avatar-option"
             [class.selected]="selectedAvatar() === option.id"
             [attr.aria-pressed]="selectedAvatar() === option.id"
-            [attr.title]="option.hint"
+            [attr.aria-label]="option.label"
+            [attr.title]="option.label + ' — ' + option.hint"
             [disabled]="avatarSaving()"
             (click)="selectAvatar(option.id)"
           >
@@ -46,7 +47,6 @@
               [username]="user()?.username || ''"
               [size]="56"
             />
-            <span class="avatar-label">{{ option.label }}</span>
           </button>
         }
       </div>
