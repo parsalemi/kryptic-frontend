@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+} from '@angular/core';
 
 const HEX_CHARS = '0123456789ABCDEF';
 const BINARY_CHARS = '01';
@@ -23,6 +29,26 @@ interface CipherTile {
 }
 
 type CipherCharset = 'hex' | 'binary' | 'ascii';
+
+/** `deviceMemory` is Chromium-only, so it is read through this narrow type. */
+interface NavigatorWithMemory extends Navigator {
+  readonly deviceMemory?: number;
+}
+
+/**
+ * Masked full-screen layers cost GPU memory, so a single layer is used on
+ * devices that are likely to struggle with two of them.
+ */
+function isLowPowerDevice(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+
+  const memoryInGb = (navigator as NavigatorWithMemory).deviceMemory;
+  const lowMemory = typeof memoryInGb === 'number' && memoryInGb <= 4;
+  const fewCores = navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
+  return lowMemory || fewCores;
+}
 
 function pick(chars: string): string {
   return chars[Math.floor(Math.random() * chars.length)] ?? '0';
@@ -132,6 +158,7 @@ function buildTile(options: TileOptions): CipherTile {
 })
 export class CipherRainComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     const primary = buildTile({
@@ -151,12 +178,27 @@ export class CipherRainComponent {
       glyphCount: 20,
     });
 
-    const style = this.host.nativeElement.style;
+    const element = this.host.nativeElement;
+    const style = element.style;
     style.setProperty('--cipher-mask-primary', primary.mask);
     style.setProperty('--cipher-tile-primary', `${primary.width}px ${primary.height}px`);
     style.setProperty('--cipher-shift-primary', `${primary.height}px`);
     style.setProperty('--cipher-mask-accent', accent.mask);
     style.setProperty('--cipher-tile-accent', `${accent.width}px ${accent.height}px`);
     style.setProperty('--cipher-shift-accent', `${accent.height}px`);
+
+    if (isLowPowerDevice()) {
+      element.classList.add('cipher-rain-low-power');
+    }
+
+    // The compositor may keep animating a hidden tab on some platforms.
+    const syncVisibility = (): void => {
+      element.classList.toggle('cipher-rain-paused', document.hidden);
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    this.destroyRef.onDestroy(() => {
+      document.removeEventListener('visibilitychange', syncVisibility);
+    });
   }
 }

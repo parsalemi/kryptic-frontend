@@ -24,7 +24,7 @@
   left: 0;
   width: 100%;
   top: calc(-1 * var(--cipher-shift));
-  height: calc(100% + 2 * var(--cipher-shift));
+  height: calc(100% + var(--cipher-shift));
   background-color: var(--primary-500);
   -webkit-mask-image: var(--cipher-mask);
   mask-image: var(--cipher-mask);
@@ -65,6 +65,16 @@
 /* Bright themes need a gentler watermark so content stays comfortable. */
 :host-context([data-theme='arctic']) {
   opacity: 0.5;
+}
+
+/* One layer on low-memory devices halves the masked surface area. */
+:host(.cipher-rain-low-power) .cipher-layer.accent {
+  display: none;
+}
+
+/* Stop compositing work while the tab is in the background. */
+:host(.cipher-rain-paused) .cipher-layer {
+  animation-play-state: paused;
 }
 
 @keyframes cipher-fall {
