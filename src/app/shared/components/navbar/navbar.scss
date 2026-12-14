@@ -41,15 +41,17 @@
   align-items: center;
   flex-wrap: nowrap;
   min-width: 0;
+  height: 100%;
 }
 
 .nav-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  height: 100%;
   gap: 0.4rem;
   color: var(--text-soft);
   text-decoration: none;
-  border-radius: 0.4rem;
 }
 
 .nav-link .pi {
@@ -61,6 +63,30 @@
   color: var(--primary);
 }
 
+/**
+ * Active links become folder tabs: the page atmosphere is painted into the
+ * header and reaches the navbar's bottom border, so the tab looks like the
+ * page has been cut out through the header. The fixed background makes the
+ * gradient sample line up exactly with the page below at every theme.
+ */
 .nav-link.active {
-  background: var(--primary-soft-bg);
+  isolation: isolate;
+}
+
+.nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0.45rem;
+  bottom: -1px;
+  z-index: -1;
+  box-sizing: border-box;
+  background-color: var(--bg);
+  background-image: var(--atmosphere);
+  background-attachment: fixed;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 0.6rem 0.6rem 0 0;
+  pointer-events: none;
 }
