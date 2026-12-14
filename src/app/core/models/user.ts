@@ -33,7 +33,7 @@ export interface UserDtoData {
   id: string;
   username: string;
   public_key?: string;
-  avatar_id?: string;
+  avatar_id?: string | null;
   status?: string;
   two_factor_enabled?: boolean;
   created_at?: string;

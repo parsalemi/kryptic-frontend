@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  HostListener,
   inject,
   OnDestroy,
   OnInit,
@@ -22,7 +23,6 @@ import { User } from '../../../core/models/user';
 import {
   AVATAR_OPTIONS,
   AvatarId,
-  DEFAULT_AVATAR_ID,
 } from '../../../core/models/avatar';
 import { copyText } from '../../../core/utils/clipboard';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
@@ -88,10 +88,12 @@ export class AccountPage implements OnInit, OnDestroy {
 
   /** Avatar choices rendered by the picker. */
   protected readonly avatars = AVATAR_OPTIONS;
-  /** The avatar currently stored for this account. */
-  protected readonly selectedAvatar = computed<AvatarId>(
-    () => this.user()?.avatarId ?? DEFAULT_AVATAR_ID,
+  /** The avatar currently stored for this account; null means initials. */
+  protected readonly selectedAvatar = computed<AvatarId | null>(
+    () => this.user()?.avatarId ?? null,
   );
+  /** Whether the avatar picker dialog is open. */
+  protected readonly avatarPickerOpen: WritableSignal<boolean> = signal<boolean>(false);
   /** Whether an avatar change is being saved. */
   protected readonly avatarSaving: WritableSignal<boolean> = signal<boolean>(false);
   /** Success message for avatar changes. */
@@ -214,20 +216,36 @@ export class AccountPage implements OnInit, OnDestroy {
     }
   }
 
-  async logout(): Promise<void> {
-    await this.auth.logout().catch(() => {
-      /* best-effort */
-    });
-    await this.router.navigateByUrl('/login');
+  /** Open the avatar picker dialog. */
+  openAvatarPicker(): void {
+    this.avatarError.set('');
+    this.avatarPickerOpen.set(true);
+  }
+
+  closeAvatarPicker(): void {
+    this.avatarPickerOpen.set(false);
+  }
+
+  /** Escape closes the picker when it is open. */
+  @HostListener('document:keydown.escape')
+  protected handleEscape(): void {
+    if (this.avatarPickerOpen()) {
+      this.closeAvatarPicker();
+    }
   }
 
   /**
-   * Persist one of the bundled avatars. The choice is stored on the backend so
-   * it follows the account to every device.
+   * Persist one of the bundled avatars, or clear it with null so the account
+   * shows the username's initial instead. The choice is stored on the backend
+   * so it follows the account to every device.
    */
-  async selectAvatar(avatarId: AvatarId): Promise<void> {
+  async selectAvatar(avatarId: AvatarId | null): Promise<void> {
     const user = this.user();
-    if (!user || this.avatarSaving() || this.selectedAvatar() === avatarId) {
+    if (!user || this.avatarSaving()) {
+      return;
+    }
+    if (this.selectedAvatar() === avatarId) {
+      this.closeAvatarPicker();
       return;
     }
 
@@ -241,7 +259,8 @@ export class AccountPage implements OnInit, OnDestroy {
       }
       this.user.set(updated);
       this.auth.setUser(updated);
-      this.avatarNotice.set('Avatar updated.');
+      this.avatarNotice.set(avatarId ? 'Avatar updated.' : 'Avatar removed.');
+      this.closeAvatarPicker();
     } catch (err: unknown) {
       this.avatarError.set(
         err instanceof Error ? err.message : 'Could not update your avatar.',

@@ -260,6 +260,19 @@ pre {
   filter: brightness(1.12);
 }
 
+/* Secondary (outline) danger action: red text/border on the normal surface. */
+.btn-danger-outline {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--error-500) 55%, transparent);
+  color: var(--text-error);
+}
+
+.btn-danger-outline:not(:disabled):hover {
+  background: color-mix(in srgb, var(--error-500) 12%, transparent);
+  border-color: var(--error-500);
+  color: var(--text-error);
+}
+
 .btn-link {
   align-self: center;
   background: transparent;

@@ -25,6 +25,7 @@ describe('avatar model', () => {
   it('normalises unknown values to no avatar (initials fallback)', () => {
     expect(normaliseAvatarId('vault')).toBe('vault');
     expect(normaliseAvatarId('not-an-avatar')).toBeUndefined();
+    expect(normaliseAvatarId(null)).toBeUndefined();
   });
 
   it('builds only local asset paths', () => {
