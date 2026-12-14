@@ -1,6 +1,9 @@
 <div class="page profile-page">
   <div class="page-header">
-    <a routerLink="/conversations" class="btn btn-outline">← Back</a>
+    <a routerLink="/conversations" class="btn btn-outline">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>Back</span>
+    </a>
     <h1>Profile</h1>
   </div>
 
@@ -48,7 +51,8 @@
             (click)="copyPublicKey()"
             [disabled]="!user.publicKey"
           >
-            {{ copied() ? 'Copied' : 'Copy public key' }}
+            <i class="pi pi-copy" aria-hidden="true"></i>
+            <span>{{ copied() ? 'Copied' : 'Copy public key' }}</span>
           </button>
         </div>
         <p class="hint">
@@ -66,10 +70,14 @@
 
       <div class="profile-actions">
         @if (isSelf()) {
-          <a routerLink="/account" class="btn btn-primary">Manage my account</a>
+          <a routerLink="/account" class="btn btn-primary">
+            <i class="pi pi-cog" aria-hidden="true"></i>
+            <span>Manage my account</span>
+          </a>
         } @else {
           <a [routerLink]="['/conversations', user.id]" class="btn btn-primary">
-            Message {{ user.username }}
+            <i class="pi pi-comments" aria-hidden="true"></i>
+            <span>Message {{ user.username }}</span>
           </a>
         }
       </div>

@@ -129,7 +129,8 @@
         </div>
 
         <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
-          {{ loading() ? 'Creating account...' : 'Create account' }}
+          <i class="pi pi-user-plus" aria-hidden="true"></i>
+          <span>{{ loading() ? 'Creating account...' : 'Create account' }}</span>
         </button>
       </form>
 

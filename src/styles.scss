@@ -275,6 +275,9 @@ pre {
 
 .btn-link {
   align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   background: transparent;
   border: none;
   color: var(--text-muted);

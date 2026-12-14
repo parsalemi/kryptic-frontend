@@ -59,6 +59,10 @@
     border-color 0.15s;
 }
 
+.delete-btn .pi {
+  font-size: 0.9rem;
+}
+
 .delete-btn:hover,
 .delete-btn:focus-visible {
   color: var(--text-error-strong);

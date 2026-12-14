@@ -1,7 +1,10 @@
 <div class="page">
   <div class="page-header">
     <h1>Find a user</h1>
-    <a routerLink="/conversations" class="btn btn-outline">Back to conversations</a>
+    <a routerLink="/conversations" class="btn btn-outline">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>Back to conversations</span>
+    </a>
   </div>
 
   <form [formGroup]="form" (ngSubmit)="search()" class="search-form">
@@ -17,7 +20,8 @@
       />
     </div>
     <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
-      {{ loading() ? 'Searching...' : 'Search' }}
+      <i class="pi pi-search" aria-hidden="true"></i>
+      <span>{{ loading() ? 'Searching...' : 'Search' }}</span>
     </button>
   </form>
 
@@ -50,7 +54,10 @@
             <span class="username">{{ user.username }}</span>
             <span class="badge" [class]="statusClass(user.status)">{{ user.status }}</span>
           </div>
-          <button class="btn btn-outline btn-sm" (click)="openConversation(user)">Message</button>
+          <button class="btn btn-outline btn-sm" (click)="openConversation(user)">
+            <i class="pi pi-comments" aria-hidden="true"></i>
+            <span>Message</span>
+          </button>
         </li>
       }
     </ul>

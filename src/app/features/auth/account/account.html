@@ -2,7 +2,10 @@
   <div class="page-header">
     <h1>My Account</h1>
     <div class="header-actions">
-      <a routerLink="/conversations" class="btn btn-outline">← Back</a>
+      <a routerLink="/conversations" class="btn btn-outline">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        <span>Back</span>
+      </a>
     </div>
   </div>
 
@@ -21,7 +24,13 @@
           <div class="card-header">
             <h2>Profile</h2>
             <button type="button" class="btn btn-outline btn-sm" (click)="toggleEdit()">
-              {{ editing() ? 'Cancel' : 'Edit' }}
+              <i
+                class="pi"
+                [class.pi-pencil]="!editing()"
+                [class.pi-times]="editing()"
+                aria-hidden="true"
+              ></i>
+              <span>{{ editing() ? 'Cancel' : 'Edit' }}</span>
             </button>
           </div>
           <div class="account-field">
@@ -54,7 +63,8 @@
                 [disabled]="avatarSaving()"
                 aria-haspopup="dialog"
               >
-                {{ avatarSaving() ? 'Saving…' : 'Choose avatar' }}
+                <i class="pi pi-image" aria-hidden="true"></i>
+                <span>{{ avatarSaving() ? 'Saving…' : 'Choose avatar' }}</span>
               </button>
             </div>
           </div>
@@ -100,9 +110,13 @@
                 (click)="updateProfile()"
                 [disabled]="saving() || form.invalid"
               >
-                {{ saving() ? 'Saving…' : 'Save changes' }}
+                <i class="pi pi-check" aria-hidden="true"></i>
+                <span>{{ saving() ? 'Saving…' : 'Save changes' }}</span>
               </button>
-              <button class="btn btn-outline" (click)="toggleEdit()">Cancel</button>
+              <button class="btn btn-outline" (click)="toggleEdit()">
+                <i class="pi pi-times" aria-hidden="true"></i>
+                <span>Cancel</span>
+              </button>
             </div>
           }
 
@@ -162,7 +176,8 @@
             </div>
             <div class="key-actions">
               <button class="btn btn-outline" type="button" (click)="copyPublicKey()">
-                Copy public key
+                <i class="pi pi-copy" aria-hidden="true"></i>
+                <span>Copy public key</span>
               </button>
               <button
                 class="btn btn-danger-outline"
@@ -170,7 +185,8 @@
                 (click)="copyPrivateKey()"
                 [disabled]="!keyPresent()"
               >
-                Copy private key
+                <i class="pi pi-copy" aria-hidden="true"></i>
+                <span>Copy private key</span>
               </button>
             </div>
           </div>
@@ -191,7 +207,8 @@
                   (click)="requestRegenerate()"
                   [disabled]="regeneratingKey()"
                 >
-                  Generate new key pair
+                  <i class="pi pi-key" aria-hidden="true"></i>
+                  <span>Generate new key pair</span>
                 </button>
               </div>
             } @else {
@@ -207,7 +224,8 @@
                   (click)="regenerateKeyPair()"
                   [disabled]="regeneratingKey()"
                 >
-                  {{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}
+                  <i class="pi pi-refresh" aria-hidden="true"></i>
+                  <span>{{ regeneratingKey() ? 'Generating…' : 'Yes, replace my keys' }}</span>
                 </button>
                 <button
                   class="btn btn-outline"
@@ -215,7 +233,8 @@
                   (click)="cancelRegenerate()"
                   [disabled]="regeneratingKey()"
                 >
-                  Cancel
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                  <span>Cancel</span>
                 </button>
               </div>
             }
@@ -259,7 +278,8 @@
               (click)="importPrivateKey()"
               [disabled]="importingKey() || !importKeyControl.value.trim()"
             >
-              {{ importingKey() ? 'Saving…' : 'Save private key' }}
+              <i class="pi pi-save" aria-hidden="true"></i>
+              <span>{{ importingKey() ? 'Saving…' : 'Save private key' }}</span>
             </button>
           </div>
         </section>
@@ -303,7 +323,8 @@
                 (click)="requestRegenerateRecovery()"
                 [disabled]="regeneratingRecovery()"
               >
-                Generate new codes
+                <i class="pi pi-refresh" aria-hidden="true"></i>
+                <span>Generate new codes</span>
               </button>
             </div>
           } @else {
@@ -328,7 +349,8 @@
                   class="btn btn-primary"
                   [disabled]="regeneratingRecovery() || recoveryForm.invalid"
                 >
-                  {{ regeneratingRecovery() ? 'Generating…' : 'Replace my codes' }}
+                  <i class="pi pi-refresh" aria-hidden="true"></i>
+                  <span>{{ regeneratingRecovery() ? 'Generating…' : 'Replace my codes' }}</span>
                 </button>
                 <button
                   type="button"
@@ -336,7 +358,8 @@
                   (click)="cancelRegenerateRecovery()"
                   [disabled]="regeneratingRecovery()"
                 >
-                  Cancel
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                  <span>Cancel</span>
                 </button>
               </div>
             </form>
@@ -358,7 +381,8 @@
         <div class="card-header">
           <h2 id="avatar-picker-title">Choose avatar</h2>
           <button type="button" class="btn btn-outline btn-sm" (click)="closeAvatarPicker()">
-            Close
+            <i class="pi pi-times" aria-hidden="true"></i>
+            <span>Close</span>
           </button>
         </div>
         <p class="hint">
