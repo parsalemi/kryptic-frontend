@@ -90,6 +90,43 @@ pre {
   }
 }
 
+/* Route changes animate the routed page; the navbar and animated background
+   stay in place so only the content appears to change. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(page) {
+  animation: page-leave 0.18s ease both;
+}
+
+::view-transition-new(page) {
+  animation: page-enter-view 0.26s cubic-bezier(0.22, 0.68, 0.3, 1) both;
+}
+
+@keyframes page-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-enter-view {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Modern browsers animate route changes natively, so the page-level CSS
+   fallback would otherwise run twice. */
+@supports (view-transition-name: none) {
+  .page,
+  .auth-page {
+    animation: none;
+  }
+}
+
 .page-header {
   display: flex;
   align-items: center;
@@ -486,6 +523,13 @@ pre {
 @media (prefers-reduced-motion: reduce) {
   .page,
   .auth-page {
+    animation: none;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(page),
+  ::view-transition-new(page) {
     animation: none;
   }
 }
