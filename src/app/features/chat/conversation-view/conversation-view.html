@@ -1,6 +1,9 @@
 <div class="page">
   <div class="page-header">
-    <button class="btn btn-outline" (click)="goBack()">← Back</button>
+    <button class="btn btn-outline" (click)="goBack()">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>Back</span>
+    </button>
     <div class="title">
       @if (otherUserId()) {
         <a
@@ -149,7 +152,7 @@
                 [disabled]="sending()"
                 [attr.aria-label]="'Remove ' + item.file.name"
               >
-                ✕
+                <i class="pi pi-times" aria-hidden="true"></i>
               </button>
             </div>
           }
@@ -162,6 +165,7 @@
             (click)="clearPendingFiles()"
             [disabled]="sending()"
           >
+            <i class="pi pi-trash" aria-hidden="true"></i>
             Remove all ({{ pendingFiles().length }})
           </button>
         }
@@ -180,7 +184,7 @@
           title="Attach images, audio or video files (up to 10)"
           aria-label="Attach file"
         >
-          📎
+          <i class="pi pi-paperclip" aria-hidden="true"></i>
         </button>
         <input
           #fileInput
@@ -199,7 +203,8 @@
           (keydown.enter)="onEnter($event)"
         ></textarea>
         <button class="btn btn-send" (click)="send()" [disabled]="sending()">
-          {{ sending() ? 'Sending…' : 'Send' }}
+          <i class="pi pi-send" aria-hidden="true"></i>
+          <span>{{ sending() ? 'Sending…' : 'Send' }}</span>
         </button>
       </div>
 
@@ -224,7 +229,7 @@
       (click)="$event.stopPropagation(); closeImageViewer()"
       aria-label="Close image viewer"
     >
-      ✕
+      <i class="pi pi-times" aria-hidden="true"></i>
     </button>
 
     @if (viewerImages().length > 1) {
@@ -235,7 +240,7 @@
         (click)="$event.stopPropagation(); showPreviousImage()"
         aria-label="Previous image"
       >
-        ‹
+        <i class="pi pi-chevron-left" aria-hidden="true"></i>
       </button>
 
       <span class="viewer-counter">
@@ -249,7 +254,7 @@
         (click)="$event.stopPropagation(); showNextImage()"
         aria-label="Next image"
       >
-        ›
+        <i class="pi pi-chevron-right" aria-hidden="true"></i>
       </button>
     }
 

@@ -22,7 +22,8 @@
       <div class="secret-row">
         <code class="secret">{{ setup().secret }}</code>
         <button type="button" class="btn btn-outline btn-sm btn-copy" (click)="copySecret()">
-          {{ copied() ? 'Copied' : 'Copy' }}
+          <i class="pi pi-copy" aria-hidden="true"></i>
+          <span>{{ copied() ? 'Copied' : 'Copy' }}</span>
         </button>
       </div>
     </div>
@@ -53,7 +54,8 @@
     }
 
     <button type="submit" class="btn btn-primary" [disabled]="busy() || code().length !== 6">
-      {{ busy() ? 'Verifying…' : 'Verify and continue' }}
+      <i class="pi pi-check" aria-hidden="true"></i>
+      <span>{{ busy() ? 'Verifying…' : 'Verify and continue' }}</span>
     </button>
   </form>
 </div>

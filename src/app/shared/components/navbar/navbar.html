@@ -1,14 +1,32 @@
 <nav class="navbar">
   <div class="navbar-inner">
-    <a class="brand" [routerLink]="auth.isAuthenticated() ? '/conversations' : '/login'">Kryptic</a>
+    <a class="brand" [routerLink]="auth.isAuthenticated() ? '/conversations' : '/login'">
+      <i class="pi pi-lock" aria-hidden="true"></i>
+      <span>Kryptic</span>
+    </a>
     <div class="nav-links">
       @if (auth.isAuthenticated()) {
-        <a routerLink="/conversations" routerLinkActive="active" class="nav-link">Conversations</a>
-        <a routerLink="/settings" routerLinkActive="active" class="nav-link">Settings</a>
-        <button class="btn btn-danger-outline" (click)="logout()">Logout</button>
+        <a routerLink="/conversations" routerLinkActive="active" class="nav-link">
+          <i class="pi pi-comments" aria-hidden="true"></i>
+          <span class="nav-label">Conversations</span>
+        </a>
+        <a routerLink="/settings" routerLinkActive="active" class="nav-link">
+          <i class="pi pi-cog" aria-hidden="true"></i>
+          <span class="nav-label">Settings</span>
+        </a>
+        <button class="btn btn-danger-outline" (click)="logout()">
+          <i class="pi pi-sign-out" aria-hidden="true"></i>
+          <span class="nav-label">Logout</span>
+        </button>
       } @else {
-        <a routerLink="/login" class="nav-link">Log in</a>
-        <a routerLink="/register" class="nav-link">Sign up</a>
+        <a routerLink="/login" class="nav-link">
+          <i class="pi pi-sign-in" aria-hidden="true"></i>
+          <span class="nav-label">Log in</span>
+        </a>
+        <a routerLink="/register" class="nav-link">
+          <i class="pi pi-user-plus" aria-hidden="true"></i>
+          <span class="nav-label">Sign up</span>
+        </a>
       }
     </div>
   </div>

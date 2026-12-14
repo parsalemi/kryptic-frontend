@@ -15,10 +15,12 @@
 
   <div class="actions">
     <button type="button" class="btn btn-outline btn-sm btn-copy" (click)="copyAll()">
-      {{ copied() ? 'Copied' : 'Copy all' }}
+      <i class="pi pi-copy" aria-hidden="true"></i>
+      <span>{{ copied() ? 'Copied' : 'Copy all' }}</span>
     </button>
     <button type="button" class="btn btn-outline btn-sm btn-download" (click)="download()">
-      Download .txt
+      <i class="pi pi-download" aria-hidden="true"></i>
+      <span>Download .txt</span>
     </button>
   </div>
 
@@ -27,6 +29,7 @@
   }
 
   <button type="button" class="btn btn-primary" (click)="done()">
-    I've saved my codes
+    <i class="pi pi-check" aria-hidden="true"></i>
+    <span>I've saved my codes</span>
   </button>
 </section>

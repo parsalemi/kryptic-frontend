@@ -47,7 +47,8 @@
         </div>
 
         <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
-          {{ loading() ? 'Signing in...' : 'Sign in' }}
+          <i class="pi pi-sign-in" aria-hidden="true"></i>
+          <span>{{ loading() ? 'Signing in...' : 'Sign in' }}</span>
         </button>
       </form>
 
@@ -88,7 +89,8 @@
           class="btn btn-primary"
           [disabled]="verifying() || code().length !== 6"
         >
-          {{ verifying() ? 'Verifying...' : 'Verify' }}
+          <i class="pi pi-check" aria-hidden="true"></i>
+          <span>{{ verifying() ? 'Verifying...' : 'Verify' }}</span>
         </button>
 
         <button type="button" class="btn btn-link" (click)="backToCredentials()">

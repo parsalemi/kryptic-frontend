@@ -400,6 +400,10 @@
 }
 
 .btn-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   background: var(--gradient-primary);
   color: var(--on-primary);
   border: none;
