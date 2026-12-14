@@ -31,7 +31,7 @@
       against its background, so you always know which themes stay readable.
     </p>
 
-    <div class="theme-grid" role="group" aria-label="Colour theme">
+    <div class="theme-grid max-[540px]:grid-cols-1" role="group" aria-label="Colour theme">
       @for (option of themes; track option.id) {
         @let contrast = report(option);
         <button

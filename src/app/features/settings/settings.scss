@@ -226,9 +226,3 @@
   transform: translateX(20px);
   background: var(--on-primary);
 }
-
-@media (max-width: 540px) {
-  .theme-grid {
-    grid-template-columns: 1fr;
-  }
-}

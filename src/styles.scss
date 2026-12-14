@@ -1,6 +1,10 @@
 /* Kryptic - global styles and shared UI primitives. */
 @use './scss/variables';
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
@@ -66,27 +70,11 @@ pre {
 
 /* ------------------------------- layout --------------------------------- */
 
-/* Height of the sticky navbar; pages use it for full-height layouts. */
-:root {
-  --navbar-h: 57px;
-}
-
-@media (max-width: 620px) {
-  :root {
-    --navbar-h: 49px;
-  }
-}
-
-@media (max-width: 360px) {
-  :root {
-    --navbar-h: 47px;
-  }
-}
-
 .page {
   max-width: 700px;
   margin: 0 auto;
   padding: clamp(1rem, 2.5vw, 1.5rem);
+  min-height: calc(100dvh - var(--navbar-h));
   animation: page-enter 0.26s cubic-bezier(0.22, 0.68, 0.3, 1);
 }
 
