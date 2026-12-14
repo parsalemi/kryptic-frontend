@@ -51,9 +51,3 @@ h3 {
 .btn-download {
   flex: 1;
 }
-
-@media (max-width: 360px) {
-  .codes {
-    grid-template-columns: 1fr;
-  }
-}

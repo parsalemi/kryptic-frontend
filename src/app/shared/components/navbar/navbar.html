@@ -1,31 +1,53 @@
 <nav class="navbar">
-  <div class="navbar-inner">
-    <a class="brand" [routerLink]="auth.isAuthenticated() ? '/conversations' : '/login'">
+  <div
+    class="navbar-inner gap-4 px-4 max-[620px]:gap-2 max-[620px]:px-3 max-[360px]:gap-1 max-[360px]:px-[0.4rem]"
+  >
+    <a
+      class="brand text-[1.35rem] max-[620px]:text-[1.15rem] max-[360px]:text-[0.98rem]"
+      [routerLink]="auth.isAuthenticated() ? '/conversations' : '/login'"
+    >
       <i class="pi pi-lock" aria-hidden="true"></i>
       <span>Kryptic</span>
     </a>
-    <div class="nav-links">
+    <div class="nav-links gap-4 max-[620px]:gap-1 max-[360px]:gap-0">
       @if (auth.isAuthenticated()) {
-        <a routerLink="/conversations" routerLinkActive="active" class="nav-link">
+        <a
+          routerLink="/conversations"
+          routerLinkActive="active"
+          class="nav-link whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[360px]:px-1 max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+        >
           <i class="pi pi-comments" aria-hidden="true"></i>
-          <span class="nav-label">Conversations</span>
+          <span class="nav-label max-[520px]:sr-only">Conversations</span>
         </a>
-        <a routerLink="/settings" routerLinkActive="active" class="nav-link">
+        <a
+          routerLink="/settings"
+          routerLinkActive="active"
+          class="nav-link whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[360px]:px-1 max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+        >
           <i class="pi pi-cog" aria-hidden="true"></i>
-          <span class="nav-label">Settings</span>
+          <span class="nav-label max-[520px]:sr-only">Settings</span>
         </a>
-        <button class="btn btn-danger-outline" (click)="logout()">
+        <button
+          class="btn btn-danger-outline max-[620px]:px-[0.55rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.8rem] max-[360px]:px-[0.4rem] max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+          (click)="logout()"
+        >
           <i class="pi pi-sign-out" aria-hidden="true"></i>
-          <span class="nav-label">Logout</span>
+          <span class="nav-label max-[520px]:sr-only">Logout</span>
         </button>
       } @else {
-        <a routerLink="/login" class="nav-link">
+        <a
+          routerLink="/login"
+          class="nav-link whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[360px]:px-1 max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+        >
           <i class="pi pi-sign-in" aria-hidden="true"></i>
-          <span class="nav-label">Log in</span>
+          <span class="nav-label max-[520px]:sr-only">Log in</span>
         </a>
-        <a routerLink="/register" class="nav-link">
+        <a
+          routerLink="/register"
+          class="nav-link whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[360px]:px-1 max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+        >
           <i class="pi pi-user-plus" aria-hidden="true"></i>
-          <span class="nav-label">Sign up</span>
+          <span class="nav-label max-[520px]:sr-only">Sign up</span>
         </a>
       }
     </div>

@@ -13,6 +13,11 @@ import { ThemeService } from './core/services/theme.service';
   imports: [RouterOutlet, NavbarComponent, CipherRainComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
+  // Responsive navbar height, inherited by every layout that subtracts it.
+  host: {
+    class:
+      '[--navbar-h:57px] max-[620px]:[--navbar-h:49px] max-[360px]:[--navbar-h:47px]',
+  },
 })
 export class App {
   private readonly auth = inject(AuthService);

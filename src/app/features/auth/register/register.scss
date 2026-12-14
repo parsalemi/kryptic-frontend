@@ -83,13 +83,3 @@
 .brief-body .brief-heading.danger {
   color: var(--text-error);
 }
-
-@media (max-width: 520px) {
-  .crypto-brief summary {
-    font-size: 0.88rem;
-  }
-
-  .brief-body {
-    padding: 0.8rem 0.85rem 1rem;
-  }
-}

@@ -18,8 +18,12 @@
   }
 
   @if (user()) {
-    <div class="account-layout">
-      <div class="account-col">
+    <div
+      class="account-layout min-[900px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] min-[900px]:items-start min-[900px]:gap-6"
+    >
+      <div
+        class="account-col min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5 min-[900px]:min-w-0"
+      >
         <form [formGroup]="form" class="card account-card">
           <div class="card-header">
             <h2>Profile</h2>
@@ -242,7 +246,9 @@
         </section>
       </div>
 
-      <div class="account-col">
+      <div
+        class="account-col min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5 min-[900px]:min-w-0"
+      >
         <section class="card key-card restore-card">
           <div class="card-header">
             <h2>Restore a key on this device</h2>
@@ -389,7 +395,11 @@
           Pick the image other people see next to your name. It is stored with your account, so it
           follows you to every device.
         </p>
-        <div class="avatar-grid" role="group" aria-label="Choose your avatar">
+        <div
+          class="avatar-grid min-[720px]:grid-cols-[repeat(8,minmax(0,1fr))]"
+          role="group"
+          aria-label="Choose your avatar"
+        >
           <button
             type="button"
             class="avatar-option none"
