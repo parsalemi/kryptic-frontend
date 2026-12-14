@@ -2,11 +2,7 @@
   <div class="page-header">
     <h1>My Account</h1>
     <div class="header-actions">
-      <a routerLink="/settings" class="btn btn-outline">Settings</a>
-      <button class="btn btn-outline" (click)="toggleEdit()">
-        {{ editing() ? 'Cancel' : 'Edit' }}
-      </button>
-      <button class="btn btn-outline" (click)="logout()">Logout</button>
+      <a routerLink="/conversations" class="btn btn-outline">← Back</a>
     </div>
   </div>
 
@@ -19,48 +15,34 @@
   }
 
   @if (user()) {
-    <section class="card avatar-card">
-      <div class="card-header">
-        <h2>Your avatar</h2>
-        <span class="badge" [class.online]="!avatarSaving()" [class.offline]="avatarSaving()">
-          {{ avatarSaving() ? 'saving…' : 'saved' }}
-        </span>
-      </div>
-      <p class="hint">
-        Choose the symbol other people see next to your name. It is stored with your account,
-        so it follows you to every device.
-      </p>
-      <div class="avatar-grid" role="group" aria-label="Choose your avatar">
-        @for (option of avatars; track option.id) {
-          <button
-            type="button"
-            class="avatar-option"
-            [class.selected]="selectedAvatar() === option.id"
-            [attr.aria-pressed]="selectedAvatar() === option.id"
-            [attr.aria-label]="option.label"
-            [attr.title]="option.label + ' — ' + option.hint"
-            [disabled]="avatarSaving()"
-            (click)="selectAvatar(option.id)"
-          >
-            <app-avatar
-              [avatarId]="option.id"
-              [username]="user()?.username || ''"
-              [size]="56"
-            />
-          </button>
-        }
-      </div>
-      @if (avatarNotice()) {
-        <div class="alert alert-success" role="status">{{ avatarNotice() }}</div>
-      }
-      @if (avatarError()) {
-        <div class="alert alert-error">{{ avatarError() }}</div>
-      }
-    </section>
-
     <div class="account-layout">
       <div class="account-col">
         <form [formGroup]="form" class="card account-card">
+          <div class="card-header">
+            <h2>Profile</h2>
+            <button type="button" class="btn btn-outline btn-sm" (click)="toggleEdit()">
+              {{ editing() ? 'Cancel' : 'Edit' }}
+            </button>
+          </div>
+          <div class="account-field avatar-field">
+            <span class="label">Avatar</span>
+            <div class="avatar-summary">
+              <app-avatar
+                [avatarId]="user()?.avatarId"
+                [username]="user()?.username || ''"
+                [size]="40"
+              />
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="openAvatarPicker()"
+                [disabled]="avatarSaving()"
+                aria-haspopup="dialog"
+              >
+                {{ avatarSaving() ? 'Saving…' : 'Choose avatar' }}
+              </button>
+            </div>
+          </div>
           <div class="account-field">
             <span class="label">Username</span>
             @if (editing()) {
@@ -123,12 +105,16 @@
               <button class="btn btn-outline" (click)="toggleEdit()">Cancel</button>
             </div>
           }
+
+          @if (avatarNotice()) {
+            <div class="alert alert-success" role="status">{{ avatarNotice() }}</div>
+          }
         </form>
 
         <section class="card key-card">
           <div class="card-header">
             <h2>Encryption keys</h2>
-            <span class="badge" [class.online]="keyPresent()" [class.offline]="!keyPresent()">
+            <span class="badge" [class.online]="keyPresent()" [class.busy]="!keyPresent()">
               {{ keyPresent() ? 'ready' : 'missing' }}
             </span>
           </div>
@@ -179,7 +165,7 @@
                 Copy public key
               </button>
               <button
-                class="btn btn-outline"
+                class="btn btn-danger-outline"
                 type="button"
                 (click)="copyPrivateKey()"
                 [disabled]="!keyPresent()"
@@ -200,7 +186,7 @@
             @if (!confirmRegenerate()) {
               <div class="key-actions">
                 <button
-                  class="btn btn-outline"
+                  class="btn btn-primary"
                   type="button"
                   (click)="requestRegenerate()"
                   [disabled]="regeneratingKey()"
@@ -356,6 +342,64 @@
             </form>
           }
         </section>
+      </div>
+    </div>
+  }
+
+  @if (user() && avatarPickerOpen()) {
+    <div class="avatar-picker-backdrop" (click)="closeAvatarPicker()">
+      <div
+        class="card avatar-picker"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="avatar-picker-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="card-header">
+          <h2 id="avatar-picker-title">Choose avatar</h2>
+          <button type="button" class="btn btn-outline btn-sm" (click)="closeAvatarPicker()">
+            Close
+          </button>
+        </div>
+        <p class="hint">
+          Pick the image other people see next to your name. It is stored with your account, so it
+          follows you to every device.
+        </p>
+        <div class="avatar-grid" role="group" aria-label="Choose your avatar">
+          <button
+            type="button"
+            class="avatar-option none"
+            [class.selected]="!selectedAvatar()"
+            [attr.aria-pressed]="!selectedAvatar()"
+            aria-label="No avatar"
+            title="No avatar"
+            [disabled]="avatarSaving()"
+            (click)="selectAvatar(null)"
+          >
+            <span class="avatar-none" aria-hidden="true"></span>
+          </button>
+          @for (option of avatars; track option.id) {
+            <button
+              type="button"
+              class="avatar-option"
+              [class.selected]="selectedAvatar() === option.id"
+              [attr.aria-pressed]="selectedAvatar() === option.id"
+              [attr.aria-label]="option.label"
+              [attr.title]="option.label + ' — ' + option.hint"
+              [disabled]="avatarSaving()"
+              (click)="selectAvatar(option.id)"
+            >
+              <app-avatar
+                [avatarId]="option.id"
+                [username]="user()?.username || ''"
+                [size]="56"
+              />
+            </button>
+          }
+        </div>
+        @if (avatarError()) {
+          <div class="alert alert-error">{{ avatarError() }}</div>
+        }
       </div>
     </div>
   }

@@ -613,6 +613,23 @@ async function main() {
   }
   check('invalid avatar ids are rejected', invalidAvatarRejected);
 
+  const clearedAvatar = await api(
+    '/api/users/me',
+    { method: 'PUT', body: JSON.stringify({ avatar_id: null }) },
+    loginB.tokens.accessToken,
+  );
+  check('avatar can be cleared to no avatar', clearedAvatar.user?.avatar_id === null);
+
+  const profileWithoutAvatar = await api(
+    `/api/users/${userB.user.id}`,
+    {},
+    loginA.tokens.accessToken,
+  );
+  check(
+    'the cleared avatar is visible on the public profile',
+    profileWithoutAvatar.user?.avatar_id === null,
+  );
+
   let socketA;
   try {
     socketA = await connect(loginA.tokens.accessToken);

@@ -27,6 +27,16 @@ describe('user mapping', () => {
     expect(user.avatarId).toBeUndefined();
   });
 
+  it('treats a cleared avatar as the initials fallback', () => {
+    const user = mapPublicUser({
+      id: 'user-4',
+      username: 'dave',
+      avatar_id: null,
+    });
+
+    expect(user.avatarId).toBeUndefined();
+  });
+
   it('maps own-profile security settings while keeping public fields', () => {
     const user = mapUserDto({
       user: {
