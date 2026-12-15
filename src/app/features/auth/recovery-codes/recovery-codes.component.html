@@ -3,13 +3,15 @@
   <p class="intro">{{ intro() }}</p>
 
   <div class="alert alert-warning">
-    These codes are shown only once. If you lose them and your authenticator,
-    you will not be able to recover the account.
+    These codes are shown only once. If you lose them and your authenticator, you will not be able
+    to recover the account.
   </div>
 
-  <ol class="codes max-[360px]:grid-cols-1">
+  <ol class="codes max-sm:grid-cols-1">
     @for (code of codes(); track code) {
-      <li><code>{{ code }}</code></li>
+      <li>
+        <code>{{ code }}</code>
+      </li>
     }
   </ol>
 

@@ -19,11 +19,9 @@
 
   @if (user()) {
     <div
-      class="account-layout min-[900px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] min-[900px]:items-start min-[900px]:gap-6"
+      class="account-layout lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-6"
     >
-      <div
-        class="account-col min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5 min-[900px]:min-w-0"
-      >
+      <div class="account-col lg:flex lg:flex-col lg:gap-5 lg:min-w-0">
         <form [formGroup]="form" class="card account-card">
           <div class="card-header">
             <h2>Profile</h2>
@@ -246,9 +244,7 @@
         </section>
       </div>
 
-      <div
-        class="account-col min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5 min-[900px]:min-w-0"
-      >
+      <div class="account-col lg:flex lg:flex-col lg:gap-5 lg:min-w-0">
         <section class="card key-card restore-card">
           <div class="card-header">
             <h2>Restore a key on this device</h2>
@@ -396,7 +392,7 @@
           follows you to every device.
         </p>
         <div
-          class="avatar-grid min-[720px]:grid-cols-[repeat(8,minmax(0,1fr))]"
+          class="avatar-grid md:grid-cols-[repeat(8,minmax(0,1fr))]"
           role="group"
           aria-label="Choose your avatar"
         >
@@ -423,11 +419,7 @@
               [disabled]="avatarSaving()"
               (click)="selectAvatar(option.id)"
             >
-              <app-avatar
-                [avatarId]="option.id"
-                [username]="user()?.username || ''"
-                [size]="56"
-              />
+              <app-avatar [avatarId]="option.id" [username]="user()?.username || ''" [size]="56" />
             </button>
           }
         </div>

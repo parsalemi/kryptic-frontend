@@ -17,9 +17,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.85rem 1rem;
+  padding: 0.875rem 1rem;
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
   list-style: none;
@@ -33,7 +33,7 @@
   content: '+';
   color: var(--primary);
   font-family: var(--font-mono);
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   line-height: 1;
 }
 
@@ -42,28 +42,28 @@
 }
 
 .brief-body {
-  padding: 0.9rem 1rem 1.1rem;
+  padding: 0.875rem 1rem 1.125rem;
   border-top: 1px solid var(--border);
 }
 
 .brief-body p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   line-height: 1.55;
 }
 
 .brief-body ul {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  margin: 0.6rem 0 0;
-  padding-left: 1.1rem;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+  padding-left: 1.125rem;
 }
 
 .brief-body li {
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -72,9 +72,9 @@
 }
 
 .brief-body .brief-heading {
-  margin-top: 1.1rem;
+  margin-top: 1.125rem;
   color: var(--primary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;

@@ -1,5 +1,5 @@
 <div class="page">
-  <div class="page-header max-[420px]:gap-2 max-[420px]:px-3 max-[420px]:py-[0.65rem]">
+  <div class="page-header max-sm:gap-2 max-sm:px-3 max-sm:py-[0.625rem]">
     <button class="btn btn-outline" (click)="goBack()">
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
       <span>Back</span>
@@ -48,21 +48,20 @@
 
   @if (!privateKeyPem() && !loading()) {
     <div class="alert alert-warning">
-      Your private key is not stored in this browser, so encrypted messages cannot be
-      read here.
-      <a routerLink="/account">Create a new key pair</a> to use this browser (older
-      messages will stay unreadable).
+      Your private key is not stored in this browser, so encrypted messages cannot be read here.
+      <a routerLink="/account">Create a new key pair</a> to use this browser (older messages will
+      stay unreadable).
     </div>
   }
 
-  <div class="messages max-[420px]:p-3">
+  <div class="messages max-sm:p-3">
     @if (loading()) {
       <div class="empty">Loading messages…</div>
     } @else if (messages().length === 0) {
       <div class="empty">No messages yet. Send the first one!</div>
     }
     @for (m of messages(); track m.id) {
-      <div class="message max-[420px]:max-w-[85%]" [class.mine]="m.isMine">
+      <div class="message max-sm:max-w-[85%]" [class.mine]="m.isMine">
         @if (m.attachment; as attachment) {
           <div class="bubble bubble-media">
             @if (!attachment.url && !attachment.error) {
@@ -81,11 +80,7 @@
                     (click)="openImageViewer(m.id)"
                     [attr.aria-label]="'Open ' + attachment.name"
                   >
-                    <img
-                      class="media media-image"
-                      [src]="attachment.url"
-                      [alt]="attachment.name"
-                    />
+                    <img class="media media-image" [src]="attachment.url" [alt]="attachment.name" />
                   </button>
                 }
                 @case ('video') {
@@ -128,7 +123,7 @@
     }
   </div>
 
-  <div class="composer max-[420px]:p-3">
+  <div class="composer max-sm:p-3">
     <div class="composer-inner">
       @if (pendingFiles().length > 0) {
         <div class="pending-list">
@@ -175,7 +170,7 @@
         <div class="hint">{{ pendingFileError() }}</div>
       }
 
-      <div class="composer-row max-[420px]:gap-[0.4rem]">
+      <div class="composer-row max-sm:gap-[0.375rem]">
         <button
           class="btn btn-attach"
           type="button"
@@ -202,7 +197,7 @@
           (blur)="onTypingStop()"
           (keydown.enter)="onEnter($event)"
         ></textarea>
-        <button class="btn btn-send max-[420px]:px-[0.85rem]" (click)="send()" [disabled]="sending()">
+        <button class="btn btn-send max-sm:px-[0.875rem]" (click)="send()" [disabled]="sending()">
           <i class="pi pi-send" aria-hidden="true"></i>
           <span>{{ sending() ? 'Sending…' : 'Send' }}</span>
         </button>
@@ -217,7 +212,7 @@
 
 @if (viewerImage(); as image) {
   <div
-    class="image-viewer max-[600px]:px-2 max-[600px]:py-14"
+    class="image-viewer max-sm:px-2 max-sm:py-14"
     role="dialog"
     aria-modal="true"
     aria-label="Image viewer"
@@ -234,7 +229,7 @@
 
     @if (viewerImages().length > 1) {
       <button
-        class="viewer-nav prev max-[600px]:left-[0.35rem] max-[600px]:h-10 max-[600px]:w-10 max-[600px]:text-2xl"
+        class="viewer-nav prev max-sm:left-[0.375rem] max-sm:h-10 max-sm:w-10 max-sm:text-2xl"
         type="button"
         [disabled]="viewerIndex() === 0"
         (click)="$event.stopPropagation(); showPreviousImage()"
@@ -243,12 +238,10 @@
         <i class="pi pi-chevron-left" aria-hidden="true"></i>
       </button>
 
-      <span class="viewer-counter">
-        {{ viewerIndex() + 1 }} / {{ viewerImages().length }}
-      </span>
+      <span class="viewer-counter"> {{ viewerIndex() + 1 }} / {{ viewerImages().length }} </span>
 
       <button
-        class="viewer-nav next max-[600px]:right-[0.35rem] max-[600px]:h-10 max-[600px]:w-10 max-[600px]:text-2xl"
+        class="viewer-nav next max-sm:right-[0.375rem] max-sm:h-10 max-sm:w-10 max-sm:text-2xl"
         type="button"
         [disabled]="viewerIndex() === viewerImages().length - 1"
         (click)="$event.stopPropagation(); showNextImage()"
@@ -260,7 +253,7 @@
 
     <figure class="viewer-stage" (click)="$event.stopPropagation()">
       <img
-        class="viewer-image max-[600px]:max-h-[calc(100dvh_-_8rem)] max-[600px]:max-w-[100vw]"
+        class="viewer-image max-sm:max-h-[calc(100dvh_-_8rem)] max-sm:max-w-[100vw]"
         [src]="image.url"
         [alt]="image.name"
       />
@@ -268,4 +261,3 @@
     </figure>
   </div>
 }
-

@@ -15,8 +15,7 @@ import { ThemeService } from './core/services/theme.service';
   styleUrl: './app.scss',
   // Responsive navbar height, inherited by every layout that subtracts it.
   host: {
-    class:
-      '[--navbar-h:57px] max-[620px]:[--navbar-h:49px] max-[360px]:[--navbar-h:47px]',
+    class: '[--navbar-h:57px] max-sm:[--navbar-h:49px]',
   },
 })
 export class App {
