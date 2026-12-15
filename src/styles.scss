@@ -17,6 +17,15 @@ body {
   margin: 0;
 }
 
+/* Pages differ in height, so the scrollbar appears and disappears as you move
+   between them. Reserving its lane keeps the shell (navbar included) from
+   shifting sideways by the scrollbar width on every route change. The gutter
+   only reserves space while overflow is not `visible`, hence `auto` here. */
+html {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--bg);
