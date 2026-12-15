@@ -1,11 +1,14 @@
 import {
+  afterNextRender,
   Component,
   computed,
+  ElementRef,
   HostListener,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -89,6 +92,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly conversationStorage = inject(ConversationStorageService);
 
+  /** The composer textarea, grown to fit its content as the draft changes. */
+  private readonly draftInput = viewChild<ElementRef<HTMLTextAreaElement>>('draftInput');
+
   private conversationId = '';
   private initToken = 0;
   private ownPublicKeyPem = '';
@@ -159,6 +165,11 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     const index = this.viewerIndex();
     return index === -1 ? null : this.viewerImages()[index].attachment;
   });
+
+  constructor() {
+    // The field renders at two rows; re-measure once it has been laid out.
+    afterNextRender(() => this.resizeDraft());
+  }
 
   async ngOnInit(): Promise<void> {
     // Refresh whenever this route is (re)activated. Angular may reuse the
@@ -476,6 +487,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.draft.set('');
     this.error.set('');
     this.pendingFileError.set('');
+    this.resizeDraftSoon();
 
     let sentCount = 0;
     let captionSent = false;
@@ -556,6 +568,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       if (text && !captionSent) {
         this.draft.set(text);
       }
+      this.resizeDraftSoon();
       this.error.set(
         this.messageOf(
           err,
@@ -816,6 +829,48 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       result.push(message);
     }
     return result;
+  }
+
+  /** Keep the composer height in sync while the draft changes. */
+  onDraftInput(): void {
+    this.resizeDraft();
+    this.onTyping();
+  }
+
+  /** Re-measure the composer after a viewport change re-wraps its text. */
+  @HostListener('window:resize')
+  onViewportResize(): void {
+    this.resizeDraft();
+  }
+
+  /**
+   * Fit the composer to its content, between its two-line minimum and the CSS
+   * max-height. A scrollbar only appears once the content passes the cap.
+   */
+  private resizeDraft(): void {
+    const field = this.draftInput()?.nativeElement;
+    if (!field) {
+      return;
+    }
+
+    field.style.height = 'auto';
+    field.style.overflowY = 'hidden';
+
+    const style = getComputedStyle(field);
+    // `scrollHeight` leaves out the top and bottom borders, so add them back.
+    const borders =
+      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+    const height = field.scrollHeight + borders;
+    const maxHeight = Number.parseFloat(style.maxHeight);
+    const capped = Number.isFinite(maxHeight) ? Math.min(height, maxHeight) : height;
+
+    field.style.height = `${capped}px`;
+    field.style.overflowY = height > maxHeight ? 'auto' : 'hidden';
+  }
+
+  /** Re-measure once Angular has written a programmatic draft change to the field. */
+  private resizeDraftSoon(): void {
+    setTimeout(() => this.resizeDraft());
   }
 
   onTyping(): void {

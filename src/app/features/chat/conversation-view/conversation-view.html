@@ -190,10 +190,12 @@
           (change)="onFileSelected($event)"
         />
         <textarea
+          #draftInput
           [(ngModel)]="draft"
           name="draft"
+          rows="2"
           placeholder="Type a message…"
-          (input)="onTyping()"
+          (input)="onDraftInput()"
           (blur)="onTypingStop()"
           (keydown.enter)="onEnter($event)"
         ></textarea>
