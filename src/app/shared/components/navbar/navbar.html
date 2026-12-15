@@ -14,21 +14,45 @@
         <a
           routerLink="/conversations"
           routerLinkActive="active"
-          class="nav-link whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[360px]:px-1 max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+          class="nav-link group whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[520px]:min-w-[40px] max-[520px]:px-[0.3rem] max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
         >
-          <i class="pi pi-comments" aria-hidden="true"></i>
-          <span class="nav-label max-[520px]:sr-only">Conversations</span>
+          <i class="pi pi-comments max-[520px]:text-[22px]" aria-hidden="true"></i>
+          <span class="nav-label max-[520px]:sr-only group-[.active]:max-[520px]:not-sr-only"
+            >Conversations</span
+          >
         </a>
         <a
           routerLink="/settings"
           routerLinkActive="active"
-          class="nav-link whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[360px]:px-1 max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+          class="nav-link group whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:px-[0.4rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[520px]:min-w-[40px] max-[520px]:px-[0.3rem] max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
         >
-          <i class="pi pi-cog" aria-hidden="true"></i>
-          <span class="nav-label max-[520px]:sr-only">Settings</span>
+          <i class="pi pi-cog max-[520px]:text-[22px]" aria-hidden="true"></i>
+          <span class="nav-label max-[520px]:sr-only group-[.active]:max-[520px]:not-sr-only"
+            >Settings</span
+          >
+        </a>
+        <a
+          routerLink="/account"
+          routerLinkActive="active"
+          class="nav-link group min-w-0 whitespace-nowrap px-[0.6rem] py-[0.4rem] text-[0.95rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.82rem] max-[520px]:min-w-[40px] max-[520px]:gap-[0.25rem] max-[520px]:px-[0.4rem] max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+          [attr.aria-label]="accountLabel()"
+        >
+          @if (auth.user(); as currentUser) {
+            <app-avatar
+              [username]="currentUser.username"
+              [avatarId]="currentUser.avatarId"
+              [size]="24"
+            />
+            <span
+              class="min-w-0 max-w-[8.5rem] truncate max-[520px]:hidden max-[520px]:max-w-[6.5rem] group-[.active]:max-[520px]:inline"
+              >{{ currentUser.username }}</span
+            >
+          } @else {
+            <i class="pi pi-user" aria-hidden="true"></i>
+          }
         </a>
         <button
-          class="btn btn-danger-outline max-[620px]:px-[0.55rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.8rem] max-[360px]:px-[0.4rem] max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
+          class="btn btn-danger-outline max-[620px]:px-[0.55rem] max-[620px]:py-[0.35rem] max-[620px]:text-[0.8rem] max-[520px]:min-h-[36px] max-[520px]:min-w-[40px] max-[360px]:px-[0.4rem] max-[360px]:py-[0.28rem] max-[360px]:text-[0.72rem]"
           (click)="logout()"
         >
           <i class="pi pi-sign-out" aria-hidden="true"></i>
