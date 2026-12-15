@@ -12,8 +12,8 @@
       }
     </div>
     <p class="hint">
-      Update your username or password, copy or restore encryption keys, and
-      regenerate your one-time recovery codes.
+      Update your username or password, copy or restore encryption keys, and regenerate your
+      one-time recovery codes.
     </p>
     <a class="btn btn-outline" routerLink="/account">
       <i class="pi pi-user" aria-hidden="true"></i>
@@ -27,11 +27,11 @@
       <span class="badge offline">saved on this device</span>
     </div>
     <p class="hint">
-      Pick a theme. Each card shows the measured WCAG contrast of its text
-      against its background, so you always know which themes stay readable.
+      Pick a theme. Each card shows the measured WCAG contrast of its text against its background,
+      so you always know which themes stay readable.
     </p>
 
-    <div class="theme-grid max-[540px]:grid-cols-1" role="group" aria-label="Colour theme">
+    <div class="theme-grid max-sm:grid-cols-1" role="group" aria-label="Colour theme">
       @for (option of themes; track option.id) {
         @let contrast = report(option);
         <button
@@ -52,24 +52,12 @@
               [style.border-color]="option.palette.border"
             >
               <span class="preview-row">
-                <span
-                  class="preview-dot"
-                  [style.background]="option.palette.gradient"
-                ></span>
-                <span
-                  class="preview-line"
-                  [style.background]="option.palette.text"
-                ></span>
+                <span class="preview-dot" [style.background]="option.palette.gradient"></span>
+                <span class="preview-line" [style.background]="option.palette.text"></span>
               </span>
-              <span
-                class="preview-line short"
-                [style.background]="option.palette.muted"
-              ></span>
+              <span class="preview-line short" [style.background]="option.palette.muted"></span>
               <span class="preview-row end">
-                <span
-                  class="preview-bubble"
-                  [style.background]="option.palette.gradient"
-                ></span>
+                <span class="preview-bubble" [style.background]="option.palette.gradient"></span>
               </span>
             </span>
           </span>
@@ -93,16 +81,16 @@
     </div>
 
     <p class="theme-footnote">
-      Text, muted text, and primary text are all tested. Themes below 4.5:1 are
-      flagged as low contrast.
+      Text, muted text, and primary text are all tested. Themes below 4.5:1 are flagged as low
+      contrast.
     </p>
 
     <div class="preference">
       <div class="preference-copy">
         <span class="preference-title">Animated cipher background</span>
         <span class="preference-description">
-          Drifting cipher glyphs behind the interface. Turn it off to save
-          battery or calm the screen; page animations stay on.
+          Drifting cipher glyphs behind the interface. Turn it off to save battery or calm the
+          screen; page animations stay on.
         </span>
       </div>
       <button
