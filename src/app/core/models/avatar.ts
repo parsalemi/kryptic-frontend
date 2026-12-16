@@ -21,7 +21,6 @@ export const AVATAR_IDS = [
   'cryptographer',
   'guardian',
   'archivist',
-  'scout',
 ] as const;
 
 export type AvatarId = (typeof AVATAR_IDS)[number];
@@ -51,7 +50,6 @@ export const AVATAR_OPTIONS: readonly AvatarOption[] = [
   { id: 'cryptographer', label: 'Keymaker', hint: 'Long hair and a key pendant' },
   { id: 'guardian', label: 'Guardian', hint: 'Blazer and earpiece' },
   { id: 'archivist', label: 'Archivist', hint: 'Grey bun and round glasses' },
-  { id: 'scout', label: 'Scout', hint: 'Curly hair, freckles and a field strap' },
 ];
 
 export function isAvatarId(value: unknown): value is AvatarId {

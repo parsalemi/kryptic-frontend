@@ -1,6 +1,6 @@
 import { Component, inject, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { UserService } from '../../../core/services/user.service';
 import { PublicUser } from '../../../core/models/user';
 
@@ -13,7 +13,7 @@ import { PublicUser } from '../../../core/models/user';
 @Component({
   selector: 'app-user-search',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './user-search.html',
   styleUrl: './user-search.scss',
 })
