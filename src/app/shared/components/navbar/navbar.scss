@@ -23,17 +23,21 @@
   align-items: center;
   gap: 0.5rem;
   white-space: nowrap;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  background: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
   text-decoration: none;
 }
 
-.brand .pi {
-  font-size: 0.82em;
+/**
+ * The wordmark is spelled out of random cipher characters and used as an SVG
+ * mask filled with the theme's brand gradient, so the letters follow the theme
+ * while reading as encrypted text.
+ */
+.brand-word {
+  display: inline-block;
+  height: 1.7em;
+  aspect-ratio: 739 / 211;
+  background: var(--gradient-brand);
+  -webkit-mask: url('/icons/kryptic-wordmark.svg') no-repeat center / 100% 100%;
+  mask: url('/icons/kryptic-wordmark.svg') no-repeat center / 100% 100%;
 }
 
 .nav-links {
