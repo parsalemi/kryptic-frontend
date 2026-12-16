@@ -5,8 +5,7 @@
       [routerLink]="auth.isAuthenticated() ? '/conversations' : '/login'"
       aria-label="Kryptic home"
     >
-      <i class="pi pi-lock hidden sm:inline" aria-hidden="true"></i>
-      <span>Kryptic</span>
+      <span class="brand-word" aria-hidden="true"></span>
     </a>
     <div class="nav-links min-w-0 flex-1 justify-end gap-0 sm:gap-1 md:gap-4">
       @if (auth.isAuthenticated()) {

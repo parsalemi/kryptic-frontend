@@ -23,7 +23,8 @@ describe('App', () => {
     await fixture.whenStable();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.brand')?.textContent).toContain('Kryptic');
+    // The wordmark is a masked SVG, so the brand's name comes from aria-label.
+    expect(element.querySelector('.brand')?.getAttribute('aria-label')).toBe('Kryptic home');
     expect(element.textContent).toContain('Log in');
     expect(element.textContent).toContain('Sign up');
   });
