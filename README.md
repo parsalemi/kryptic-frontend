@@ -40,10 +40,28 @@ stores ciphertext and cannot read them.
   stale pair is never silently used to decrypt the wrong messages.
 * If you sign in on a browser without the private key (another device, cleared
   site data, or a private window), the account page reports **missing** and
-  every message shows “private key unavailable”. Use **Generate new key pair**
-  to replace it: the new public key is uploaded and the previous local key is
-  deleted. Messages encrypted for the old key can never be recovered, and other
-  devices must generate a new pair before they can read new messages again.
+  messages encrypted for it show `[unable to decrypt]`. In a conversation the
+  app shows a recovery banner: **Restore key from backup** (opens My Account at
+  `#restore-key`) or **Generate new key pair**. Generating replaces the public
+  key and deletes the previous local key; messages encrypted for the old key
+  can never be recovered, but the new key lets you read newly encrypted
+  messages again.
+* After a usable current key exists, unreadable incoming messages from a sender
+  are grouped in a banner (*N messages from … can't be read (old key)*) with
+  **Ask to resend all**, and each unreadable bubble has its own **Ask to
+  resend** action. The recipient must have a public key before asking
+  (`POST /api/messages/:id/resend-request`). Requests are persisted in the
+  backend, so they reach the sender live if online and appear in the sender's
+  Conversations inbox, conversation view, and navbar badge when they return.
+* The sender reviews each request with a decrypted preview of their own copy
+  (`sender_key` + private key) and chooses **Resend** (decrypt own copy,
+  re-encrypt for the recipient's current public key fetched fresh from the
+  backend, send as a new message tagged `resent_from_message_id`, displayed as
+  **Resent**) or **Not now**. If the sender's browser no longer holds the key
+  that can decrypt their original, the request offers **Type it again** to
+  focus the composer instead. A resend marks pending requests as `sent` and
+  notifies both sides live; a dismissed request leaves the old bubble
+  requestable again.
 * Messages are always encrypted with the recipient's **current** public key,
   fetched from the backend at send time. A key change therefore applies
   immediately, even to conversations that were already open elsewhere.
@@ -86,7 +104,11 @@ Attachments use the same model, with a second layer for the file bytes:
 
 Attachments are capped at 50 MB. The backend stores them under
 `uploads/media/<uploaderId>/` (not publicly served), links them to the message
-row, and deletes the file together with the message when it expires.
+row, and deletes the file together with the message when it expires. Resending
+a media message reuses the sender's existing uploaded file (same `mediaId`/
+`mediaType`) on the new resent message row; the file is kept while any active
+message still references it, including while a pending resend request protects
+the source message from expiry.
 
 Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 
@@ -106,12 +128,18 @@ Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 | GET | `/api/messages/:userId` | message history |
 | GET | `/api/messages/unread` | unread messages |
 | POST | `/api/messages/:id/read` | mark read |
+| POST | `/api/messages/:id/resend-request` | recipient asks sender to resend an unreadable message |
+| GET | `/api/messages/resend-requests` | pending resend requests waiting for the sender (includes source message) |
+| GET | `/api/messages/resend-requests/requested` | resend requests created by the recipient (for bubble status) |
+| POST | `/api/messages/resend-requests/:requestId/dismiss` | sender declines a pending resend request |
 | POST | `/api/media?type=` | upload encrypted attachment bytes |
 | GET | `/api/media/:id` | download encrypted attachment bytes |
 
 Socket.io (default namespace `/`, authenticated via `auth:{token}`):
-`join_conversation`, `send_message`, `message_received`, `new_message`,
-`presence_update`, `message_read`, `mark_read`, `typing_start/stop`.
+client → server `join_conversation`, `send_message` (optional
+`resentFromMessageId`), `mark_read`, `typing_start/stop`; server → client
+`message_received`, `new_message`, `presence_update`, `message_read`,
+`resend_requested`, `resend_request_resolved`.
 
 > **Socket path gotcha:** connect with `io({ path: '/socket.io', auth })`.
 > `io('/socket.io')` treats the argument as a *namespace* and fails with
