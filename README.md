@@ -104,11 +104,12 @@ Attachments use the same model, with a second layer for the file bytes:
 
 Attachments are capped at 50 MB. The backend stores them under
 `uploads/media/<uploaderId>/` (not publicly served), links them to the message
-row, and deletes the file together with the message when it expires. Resending
-a media message reuses the sender's existing uploaded file (same `mediaId`/
-`mediaType`) on the new resent message row; the file is kept while any active
-message still references it, including while a pending resend request protects
-the source message from expiry.
+row, and deletes the file together with the message when it expires. Messages
+are permanently removed from the database 30 minutes after they are read, or
+7 days after they are sent if still unread; pending resend requests keep their
+source message until resolved. Resending a media message reuses the sender's
+existing uploaded file (same `mediaId`/`mediaType`) on the new resent message
+row; the file is kept while any active message still references it.
 
 Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
 

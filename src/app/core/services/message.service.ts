@@ -70,7 +70,7 @@ export class MessageService {
     await firstValueFrom(this.api.post(`/messages/${messageId}/read`, null));
   }
 
-  /** Soft-delete a message (DELETE /messages/:messageId). */
+  /** Permanently delete a message (DELETE /messages/:messageId). */
   async delete(messageId: string): Promise<void> {
     await firstValueFrom(this.api.delete(`/messages/${messageId}`));
   }
