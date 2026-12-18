@@ -5,6 +5,8 @@ import { ENVIRONMENT } from '../config/env.token';
 import {
   MessageReadEvent,
   PresenceUpdateEvent,
+  ResendRequestDto,
+  ResendRequestEvent,
   SendMessageAck,
   SendMessagePayload,
   SocketMessageEvent,
@@ -18,6 +20,8 @@ interface ServerToClientEvents {
   typing_stop: (payload: SocketTypingEvent) => void;
   presence_update: (payload: PresenceUpdateEvent) => void;
   message_read: (payload: MessageReadEvent) => void;
+  resend_requested: (payload: ResendRequestEvent) => void;
+  resend_request_resolved: (payload: ResendRequestEvent) => void;
 }
 
 interface ClientToServerEvents {
@@ -65,6 +69,8 @@ export class SocketService {
   private readonly typingStop$ = new Subject<SocketTypingEvent>();
   private readonly presenceUpdate$ = new Subject<PresenceUpdateEvent>();
   private readonly messageRead$ = new Subject<MessageReadEvent>();
+  private readonly resendRequested$ = new Subject<ResendRequestDto>();
+  private readonly resendRequestResolved$ = new Subject<ResendRequestDto>();
 
   /** Reactive socket connection state. */
   private readonly _connected: WritableSignal<boolean> = signal<boolean>(false);
@@ -137,6 +143,10 @@ export class SocketService {
       socket.on('typing_stop', (payload) => this.typingStop$.next(payload));
       socket.on('presence_update', (payload) => this.presenceUpdate$.next(payload));
       socket.on('message_read', (payload) => this.messageRead$.next(payload));
+      socket.on('resend_requested', (payload) => this.resendRequested$.next(payload.request));
+      socket.on('resend_request_resolved', (payload) =>
+        this.resendRequestResolved$.next(payload.request),
+      );
     });
 
     return this.connectPromise;
@@ -178,6 +188,16 @@ export class SocketService {
 
   get messageRead(): Observable<MessageReadEvent> {
     return this.messageRead$.asObservable();
+  }
+
+  /** A recipient asked this user to resend one of their messages. */
+  get resendRequested(): Observable<ResendRequestDto> {
+    return this.resendRequested$.asObservable();
+  }
+
+  /** A resend request was fulfilled or dismissed. */
+  get resendRequestResolved(): Observable<ResendRequestDto> {
+    return this.resendRequestResolved$.asObservable();
   }
 
   /** Join the conversation room with another user. */

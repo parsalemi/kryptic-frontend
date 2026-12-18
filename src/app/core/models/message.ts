@@ -45,6 +45,9 @@ export interface MessageDto {
   sender_key?: string | null;
   iv: string;
   auth_tag: string;
+  /** Source message when this is a re-encrypted resend. */
+  resent_from_message_id?: string | null;
+  is_deleted?: boolean;
   media_id?: string | null;
   media_type?: MediaType | null;
   media_path?: string | null;
@@ -65,7 +68,28 @@ export interface ChatMessage {
   createdAt: string;
   isMine: boolean;
   isRead: boolean;
+  /** True when decryption failed (the bubble shows the unable-to-decrypt state). */
+  decryptionFailed?: boolean;
+  /** True when this row is a resend of an older unreadable message. */
+  isResent?: boolean;
   attachment?: ChatAttachment;
+}
+
+export type ResendRequestStatus = 'pending' | 'sent' | 'dismissed';
+
+/** A request asking a sender to re-encrypt a message for the recipient's new key. */
+export interface ResendRequestDto {
+  id: string;
+  message_id: string;
+  requester_id: string;
+  requester_username?: string | null;
+  sender_id: string;
+  status: ResendRequestStatus;
+  created_at: string;
+  updated_at: string;
+  resolved_at?: string | null;
+  /** Source message, included in sender pending lists/events. */
+  message?: MessageDto;
 }
 
 /** A conversation list row. */
@@ -86,6 +110,8 @@ export interface SendMessagePayload {
   sessionKey: string;
   /** Session key wrapped with the sender's own public key (for history). */
   senderKey?: string;
+  /** Original message id when re-encrypting a resend request. */
+  resentFromMessageId?: string;
   iv: string;
   authTag: string;
   /** Uploaded encrypted file id (POST /media). */
@@ -129,9 +155,18 @@ export interface MessageReadEvent {
 export interface DecodedMessage {
   text: string;
   media?: MediaMetadata;
+  decryptionFailed?: boolean;
+}
+
+/** Payload of the resend-request socket events. */
+export interface ResendRequestEvent {
+  request: ResendRequestDto;
 }
 
 export const MESSAGE_ENVELOPE_VERSION = 2;
+
+/** Placeholder shown when a message cannot be decrypted with the current key. */
+export const UNDECRYPTABLE_TEXT = '[unable to decrypt]';
 
 export function conversationIdFor(userId: string, otherUserId: string): string {
   return [userId, otherUserId].sort().join(':');

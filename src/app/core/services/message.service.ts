@@ -6,12 +6,21 @@ import { SocketService } from './socket.service';
 import {
   MessageDto,
   PresenceUpdateEvent,
+  ResendRequestDto,
   SocketMessageEvent,
   SocketTypingEvent,
 } from '../models/message';
 
 interface MessagesResponse {
   messages: MessageDto[];
+}
+
+interface ResendRequestsResponse {
+  requests: ResendRequestDto[];
+}
+
+interface ResendRequestResponse {
+  request: ResendRequestDto;
 }
 
 /**
@@ -66,9 +75,58 @@ export class MessageService {
     await firstValueFrom(this.api.delete(`/messages/${messageId}`));
   }
 
+  /** Pending requests waiting for the current user to resend (GET /messages/resend-requests). */
+  async getPendingResendRequests(): Promise<ResendRequestDto[]> {
+    const response = await firstValueFrom(
+      this.api.get<ResendRequestsResponse>('/messages/resend-requests'),
+    );
+    return response?.requests ?? [];
+  }
+
+  /** Requests this user created for unreadable incoming messages. */
+  async getRequestedResendRequests(): Promise<ResendRequestDto[]> {
+    const response = await firstValueFrom(
+      this.api.get<ResendRequestsResponse>('/messages/resend-requests/requested'),
+    );
+    return response?.requests ?? [];
+  }
+
+  /** Ask the sender to re-encrypt one unreadable incoming message. */
+  async createResendRequest(messageId: string): Promise<ResendRequestDto> {
+    const response = await firstValueFrom(
+      this.api.post<ResendRequestResponse>(`/messages/${messageId}/resend-request`, null),
+    );
+    if (!response?.request) {
+      throw new Error('The resend request was not saved.');
+    }
+    return response.request;
+  }
+
+  /** Sender declines a pending resend request. */
+  async dismissResendRequest(requestId: string): Promise<ResendRequestDto> {
+    const response = await firstValueFrom(
+      this.api.post<ResendRequestResponse>(
+        `/messages/resend-requests/${requestId}/dismiss`,
+        null,
+      ),
+    );
+    if (!response?.request) {
+      throw new Error('The resend request was not updated.');
+    }
+    return response.request;
+  }
+
   /** Expose socket event streams. */
   get messageReceived(): Observable<SocketMessageEvent> {
     return this.socket.messageReceived;
+  }
+
+  get resendRequested(): Observable<ResendRequestDto> {
+    return this.socket.resendRequested;
+  }
+
+  get resendRequestResolved(): Observable<ResendRequestDto> {
+    return this.socket.resendRequestResolved;
   }
 
   get newMessage(): Observable<SocketMessageEvent> {

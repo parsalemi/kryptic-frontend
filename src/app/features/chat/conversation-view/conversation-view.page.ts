@@ -24,6 +24,7 @@ import {
   resolveMediaType,
 } from '../../../core/services/media.service';
 import { MessageService } from '../../../core/services/message.service';
+import { ResendService, ResendSourceError } from '../../../core/services/resend.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
 import { ConversationStorageService } from '../../../core/storage/conversation-storage';
@@ -36,13 +37,20 @@ import {
   encodeMediaMessage,
   MessageDto,
   MediaType,
+  ResendRequestDto,
   SendMessageAck,
   SendMessagePayload,
   SocketMessageEvent,
+  UNDECRYPTABLE_TEXT,
 } from '../../../core/models/message';
-import { PublicUser } from '../../../core/models/user';
+import { PublicUser, User } from '../../../core/models/user';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
-import { loadKeyPair } from '../../../core/storage/indexed-db';
+import {
+  loadKeyPair,
+  removeKeyPair,
+  removeLegacyKeyPair,
+  saveKeyPair,
+} from '../../../core/storage/indexed-db';
 
 /** A file queued in the composer, waiting to be encrypted and sent. */
 interface PendingAttachment {
@@ -86,6 +94,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly userService = inject(UserService);
   private readonly messageService = inject(MessageService);
+  private readonly resendService = inject(ResendService);
   private readonly media = inject(MediaService);
   private readonly socket = inject(SocketService);
   private readonly encryption = inject(EncryptionService);
@@ -97,9 +106,12 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   private conversationId = '';
   private initToken = 0;
+  private currentUser: User | null = null;
   private ownPublicKeyPem = '';
   /** Shared in-flight reload of the local key pair, if any. */
   private ownKeyRefresh: Promise<boolean> | null = null;
+  /** Guards async preview refreshes for pending resend requests. */
+  private previewToken = 0;
   /** Message ids currently being decrypted, preventing duplicate appends. */
   private readonly incomingInFlight = new Set<string>();
   /** Message ids whose attachment is currently downloading/decrypting. */
@@ -142,6 +154,24 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   /** Last socket connection error. */
   protected readonly connectionError = this.socket.connectionError;
 
+  /** Inline key recovery state shown when this browser has no private key. */
+  protected readonly confirmGenerateKey = signal<boolean>(false);
+  protected readonly generatingKey = signal<boolean>(false);
+  protected readonly keyRecoveryError = signal<string>('');
+  protected readonly keyRecoveryNotice = signal<string>('');
+  /** Requests I created for unreadable incoming messages, keyed by message id. */
+  protected readonly requestedResend = signal<Record<string, ResendRequestDto>>({});
+  /** Pending resend requests waiting for me (the sender) to act on. */
+  protected readonly pendingOutgoingResend = signal<ResendRequestDto[]>([]);
+  /** Preview + recoverability of pending requests in this conversation. */
+  protected readonly outgoingPreviews = signal<
+    Record<string, { text: string; recoverable: boolean }>
+  >({});
+  protected readonly requestingResend = signal<boolean>(false);
+  protected readonly resendingIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly dismissingIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly resendError = signal<string>('');
+
   protected readonly mediaAccept = MEDIA_ACCEPT;
 
   /** Id of the image currently shown in the full-screen viewer, if any. */
@@ -165,6 +195,59 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     const index = this.viewerIndex();
     return index === -1 ? null : this.viewerImages()[index].attachment;
   });
+
+  /** Incoming messages that could not be decrypted with the current key. */
+  protected readonly unreadableIncoming = computed(() =>
+    this.messages().filter((message) => !message.isMine && message.decryptionFailed),
+  );
+  /** Unreadable incoming messages still needing a resend request. */
+  protected readonly needsResendIncoming = computed(() =>
+    this.unreadableIncoming().filter((message) => {
+      const request = this.requestedResend()[message.id];
+      return !request || request.status === 'dismissed';
+    }),
+  );
+  /** Unreadable incoming messages the sender has already been asked about. */
+  protected readonly pendingIncomingResendCount = computed(
+    () =>
+      this.unreadableIncoming().filter(
+        (message) => this.requestedResend()[message.id]?.status === 'pending',
+      ).length,
+  );
+  /** Pending requests for this conversation's other user to receive a resend. */
+  protected readonly pendingOutgoingForConversation = computed(() =>
+    this.pendingOutgoingResend().filter(
+      (request) => request.requester_id === this.otherUserId(),
+    ),
+  );
+  /** Pending resend requests by message id for the other user in this thread. */
+  protected readonly pendingOutgoingByMessage = computed<Record<string, ResendRequestDto>>(() => {
+    const map: Record<string, ResendRequestDto> = {};
+    for (const request of this.pendingOutgoingForConversation()) {
+      map[request.message_id] = request;
+    }
+    return map;
+  });
+  /** Pending requests from other users (shown as a shortcut to the inbox). */
+  protected readonly pendingOutgoingOther = computed(() =>
+    this.pendingOutgoingResend().filter(
+      (request) => request.requester_id !== this.otherUserId(),
+    ),
+  );
+  /** Display name for the other participant. */
+  protected readonly otherUsername = computed(
+    () => this.otherUser()?.username || this.otherUserId(),
+  );
+
+  /** True when this browser has a usable private key for the account. */
+  protected hasPrivateKey(): boolean {
+    return !!this.privateKeyPem();
+  }
+
+  /** Resend status of the incoming message, if a request exists. */
+  protected resendStatusOf(messageId: string): ResendRequestDto['status'] | null {
+    return this.requestedResend()[messageId]?.status ?? null;
+  }
 
   constructor() {
     // The field renders at two rows; re-measure once it has been laid out.
@@ -204,6 +287,17 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.clearPendingFiles();
     this.attachmentInFlight.clear();
     this.messages.set([]);
+    this.requestedResend.set({});
+    this.pendingOutgoingResend.set([]);
+    this.requestingResend.set(false);
+    this.resendingIds.set(new Set());
+    this.dismissingIds.set(new Set());
+    this.resendError.set('');
+    this.keyRecoveryError.set('');
+    this.keyRecoveryNotice.set('');
+    this.confirmGenerateKey.set(false);
+    this.previewToken++;
+    this.outgoingPreviews.set({});
 
     // Start the socket handshake immediately; it is awaited below.
     const connectPromise = this.socket.connect(this.auth.accessToken);
@@ -216,6 +310,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       if (token !== this.initToken) {
         return;
       }
+      this.currentUser = me;
       this.currentUserId.set(me.id);
       this.ownPublicKeyPem = me.publicKey;
 
@@ -244,7 +339,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         fetchedPublicKey || otherProfile?.publicKey || '',
       );
 
-      await this.loadHistory();
+      await Promise.all([this.loadHistory(), this.loadResendRequests()]);
       if (token !== this.initToken) {
         return;
       }
@@ -252,6 +347,13 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       await this.markHistoryRead();
 
       this.loading.set(false);
+      if (this.route.snapshot.queryParamMap.get('compose') === '1') {
+        // Opened from "Type it again" on a resend request: focus the composer.
+        setTimeout(() => {
+          this.resizeDraft();
+          this.draftInput()?.nativeElement.focus();
+        });
+      }
     } catch (err: unknown) {
       if (token !== this.initToken) {
         return;
@@ -334,6 +436,12 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         );
       }),
     );
+    this.socketSubscriptions.add(
+      this.socket.resendRequested.subscribe((request) => this.handleResendRequested(request)),
+    );
+    this.socketSubscriptions.add(
+      this.socket.resendRequestResolved.subscribe((request) => this.handleResendResolved(request)),
+    );
   }
 
   private handleIncoming(event: SocketMessageEvent): void {
@@ -372,6 +480,8 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       createdAt: dto.created_at,
       isMine: dto.sender_id === this.currentUserId(),
       isRead: dto.is_read,
+      ...(decoded.decryptionFailed && { decryptionFailed: true }),
+      ...(dto.resent_from_message_id && { isResent: true }),
       ...(attachment !== undefined && { attachment }),
     };
   }
@@ -385,7 +495,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     // key; incoming messages use the copy wrapped for the recipient (us).
     const wrappedSessionKey = isMine ? dto.sender_key : dto.session_key;
     if (!wrappedSessionKey) {
-      return { text: '[unable to decrypt]' };
+      return { text: UNDECRYPTABLE_TEXT, decryptionFailed: true };
     }
 
     const decrypted = await this.tryDecrypt(dto, wrappedSessionKey);
@@ -402,7 +512,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         return decodeMessage(retried);
       }
     }
-    return { text: '[unable to decrypt]' };
+    return { text: UNDECRYPTABLE_TEXT, decryptionFailed: true };
   }
 
   private async tryDecrypt(
@@ -459,6 +569,278 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Generate a new key pair inline, save it locally, and publish its public
+   * half. If the upload fails the previous local pair is restored so this
+   * browser never holds a key the backend does not know about.
+   */
+  protected async generateNewKeyPair(): Promise<void> {
+    if (this.generatingKey() || !this.currentUser) {
+      return;
+    }
+    const me = this.currentUser;
+    this.generatingKey.set(true);
+    this.keyRecoveryError.set('');
+    this.keyRecoveryNotice.set('');
+
+    // Mismatch-tolerant read keeps a stale pair around for rollback.
+    const previous = await loadKeyPair(me.id).catch(() => null);
+    try {
+      const { publicKeyPem, privateKeyPem } = await this.encryption.generateKeyPair();
+      await saveKeyPair(me.id, publicKeyPem, privateKeyPem);
+
+      const updated = await this.userService.updateProfile({ public_key: publicKeyPem });
+      if (!updated) {
+        throw new Error('The server did not return the updated profile.');
+      }
+
+      await removeLegacyKeyPair(previous?.publicKeyPem ?? me.publicKey);
+      this.currentUser = updated;
+      this.auth.setUser(updated);
+      this.ownPublicKeyPem = updated.publicKey || publicKeyPem;
+      this.privateKeyPem.set(privateKeyPem);
+      this.confirmGenerateKey.set(false);
+      this.keyRecoveryNotice.set(
+        'New key pair created. Unreadable messages can now be requested again so they are resent for your new key.',
+      );
+    } catch (err: unknown) {
+      try {
+        if (previous) {
+          await saveKeyPair(me.id, previous.publicKeyPem, previous.privateKeyPem);
+        } else {
+          await removeKeyPair(me.id);
+        }
+      } catch {
+        /* best-effort rollback */
+      }
+      this.privateKeyPem.set(previous?.privateKeyPem ?? '');
+      this.keyRecoveryError.set(
+        this.messageOf(err, 'Failed to create a new key pair.'),
+      );
+    } finally {
+      this.generatingKey.set(false);
+    }
+  }
+
+  /* --------------------------- Resend requests --------------------------- */
+
+  /** Load pending sender requests and this recipient's request states. */
+  private async loadResendRequests(): Promise<void> {
+    try {
+      const [pending, requested] = await Promise.all([
+        this.messageService.getPendingResendRequests(),
+        this.messageService.getRequestedResendRequests(),
+      ]);
+      this.pendingOutgoingResend.set(pending);
+      this.requestedResend.set(
+        requested.reduce<Record<string, ResendRequestDto>>((map, request) => {
+          map[request.message_id] = request;
+          return map;
+        }, {}),
+      );
+      void this.refreshOutgoingPreviews();
+    } catch {
+      /* The thread still works; requests are retried when reopening. */
+    }
+  }
+
+  /** Decrypt previews of pending requests so the sender can review them. */
+  private async refreshOutgoingPreviews(): Promise<void> {
+    const token = ++this.previewToken;
+    const requests = this.pendingOutgoingForConversation();
+    const privateKeyPem = this.privateKeyPem();
+    const previews: Record<string, { text: string; recoverable: boolean }> = {};
+    for (const request of requests) {
+      const preview = privateKeyPem
+        ? await this.resendService.previewOwnCopy(request.message, privateKeyPem)
+        : null;
+      previews[request.id] =
+        preview !== null
+          ? { text: preview, recoverable: true }
+          : {
+              text: 'Cannot recover this message from this browser.',
+              recoverable: false,
+            };
+    }
+    if (token === this.previewToken) {
+      this.outgoingPreviews.set(previews);
+    }
+  }
+
+  private handleResendRequested(request: ResendRequestDto): void {
+    if (request.sender_id !== this.currentUserId()) {
+      return;
+    }
+    this.upsertPendingOutgoing(request);
+  }
+
+  private handleResendResolved(request: ResendRequestDto): void {
+    if (request.sender_id === this.currentUserId()) {
+      this.removePendingOutgoing(request.id);
+    }
+    if (request.requester_id === this.currentUserId()) {
+      this.requestedResend.update((map) => ({
+        ...map,
+        [request.message_id]: request,
+      }));
+    }
+  }
+
+  private upsertPendingOutgoing(request: ResendRequestDto): void {
+    this.pendingOutgoingResend.update((requests) => {
+      const rest = requests.filter(
+        (item) => item.id !== request.id && item.message_id !== request.message_id,
+      );
+      return request.status === 'pending' ? [...rest, request] : rest;
+    });
+    void this.refreshOutgoingPreviews();
+  }
+
+  private removePendingOutgoing(requestId: string): void {
+    this.pendingOutgoingResend.update((requests) =>
+      requests.filter((item) => item.id !== requestId),
+    );
+    void this.refreshOutgoingPreviews();
+  }
+
+  /** Recipient action: ask the sender to resend one unreadable message. */
+  protected async askResend(messageId: string): Promise<void> {
+    if (!this.privateKeyPem() || this.requestingResend()) {
+      return;
+    }
+    this.requestingResend.set(true);
+    this.resendError.set('');
+    try {
+      const request = await this.messageService.createResendRequest(messageId);
+      this.requestedResend.update((map) => ({ ...map, [messageId]: request }));
+    } catch (err: unknown) {
+      this.resendError.set(this.messageOf(err, 'Could not ask for a resend.'));
+    } finally {
+      this.requestingResend.set(false);
+    }
+  }
+
+  /** Recipient action: ask for every unreadable message in this thread. */
+  protected async askResendAll(): Promise<void> {
+    if (!this.privateKeyPem() || this.requestingResend()) {
+      return;
+    }
+    const targets = this.needsResendIncoming();
+    if (targets.length === 0) {
+      return;
+    }
+    this.requestingResend.set(true);
+    this.resendError.set('');
+    const failures: string[] = [];
+    try {
+      for (const message of targets) {
+        try {
+          const request = await this.messageService.createResendRequest(message.id);
+          this.requestedResend.update((map) => ({ ...map, [message.id]: request }));
+        } catch (err: unknown) {
+          failures.push(this.messageOf(err, 'Could not ask for a resend.'));
+        }
+      }
+    } finally {
+      this.requestingResend.set(false);
+    }
+    if (failures.length > 0) {
+      this.resendError.set(
+        failures.length === targets.length
+          ? failures[0]
+          : `${failures.length} of ${targets.length} requests could not be sent. ${failures[0]}`,
+      );
+    }
+  }
+
+  /** Sender action: re-encrypt the original message for the recipient's new key. */
+  protected async resendRequest(request: ResendRequestDto): Promise<void> {
+    if (this.resendingIds().has(request.id)) {
+      return;
+    }
+    this.setBusy(this.resendingIds, request.id, true);
+    this.resendError.set('');
+    try {
+      const result = await this.resendService.resend(
+        request,
+        this.privateKeyPem(),
+        this.ownPublicKeyPem,
+      );
+      const media = result.decoded.media;
+      this.appendMessage({
+        id: result.messageId,
+        senderId: this.currentUserId(),
+        text: result.decoded.text,
+        createdAt: result.createdAt,
+        isMine: true,
+        isRead: false,
+        isResent: true,
+        ...(media !== undefined && { attachment: { ...media, loading: true } }),
+      });
+      if (media !== undefined) {
+        void this.hydrateAttachment(result.messageId);
+      }
+      this.removePendingOutgoing(request.id);
+      this.touchConversation();
+    } catch (err: unknown) {
+      if (err instanceof ResendSourceError) {
+        this.outgoingPreviews.update((previews) => ({
+          ...previews,
+          [request.id]: {
+            text: 'Cannot recover this message from this browser.',
+            recoverable: false,
+          },
+        }));
+        this.resendError.set(
+          'You cannot recover that message from this browser’s key. Type it again instead, or choose Not now.',
+        );
+      } else {
+        this.resendError.set(this.messageOf(err, 'Could not resend the message.'));
+      }
+    } finally {
+      this.setBusy(this.resendingIds, request.id, false);
+    }
+  }
+
+  /** Sender action: decline a request without resending. */
+  protected async dismissRequest(request: ResendRequestDto): Promise<void> {
+    if (this.dismissingIds().has(request.id)) {
+      return;
+    }
+    this.setBusy(this.dismissingIds, request.id, true);
+    this.resendError.set('');
+    try {
+      await this.messageService.dismissResendRequest(request.id);
+      this.removePendingOutgoing(request.id);
+    } catch (err: unknown) {
+      this.resendError.set(this.messageOf(err, 'Could not dismiss the resend request.'));
+    } finally {
+      this.setBusy(this.dismissingIds, request.id, false);
+    }
+  }
+
+  /** Focus the composer so the sender can retype an unrecoverable message. */
+  protected typeItAgain(): void {
+    this.scrollToBottom();
+    setTimeout(() => this.draftInput()?.nativeElement.focus(), 0);
+  }
+
+  private setBusy(
+    target: WritableSignal<ReadonlySet<string>>,
+    id: string,
+    busy: boolean,
+  ): void {
+    target.update((current) => {
+      const next = new Set(current);
+      if (busy) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
   }
 
   private async markHistoryRead(): Promise<void> {
