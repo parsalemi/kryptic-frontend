@@ -789,6 +789,306 @@ async function main() {
   const publicStatus = await statusOf(`/uploads/${mediaMessage.media_path}`, null);
   check('encrypted media is not publicly served', publicStatus === 404, `status=${publicStatus}`);
 
+  // ---------------------------------------------------------------
+  // Resend requests: the recipient replaced their key pair and can no
+  // longer read old messages, so they ask the sender to resend them
+  // encrypted for the recipient's current public key.
+  // ---------------------------------------------------------------
+  const keysBNew = await generateKeys();
+  const bobNewPublicPem = await publicKeyPem(keysBNew.publicKey);
+  const bobKeyUpdate = await api(
+    '/api/users/me',
+    { method: 'PUT', body: JSON.stringify({ public_key: bobNewPublicPem }) },
+    loginB.tokens.accessToken,
+  );
+  check(
+    'recipient can publish a replacement public key',
+    bobKeyUpdate.user?.public_key === bobNewPublicPem,
+  );
+
+  const newKeyReadsOld = await decryptWith(
+    await privateKeyPem(keysBNew.privateKey),
+    receivedB.message,
+  ).then(
+    () => true,
+    () => false,
+  );
+  check('old message is unreadable with the replacement key', !newKeyReadsOld);
+
+  const carolResendStatus = await fetch(
+    `${BASE}/api/messages/${ack.messageId}/resend-request`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${loginC.tokens.accessToken}` },
+    },
+  ).then((res) => res.status);
+  check(
+    'only the recipient can request a resend',
+    carolResendStatus === 403,
+    `status=${carolResendStatus}`,
+  );
+
+  const aliceResendStatus = await fetch(
+    `${BASE}/api/messages/${ack.messageId}/resend-request`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${loginA.tokens.accessToken}` },
+    },
+  ).then((res) => res.status);
+  check(
+    'the sender cannot ask for a resend of their own message',
+    aliceResendStatus === 403,
+    `status=${aliceResendStatus}`,
+  );
+
+  const requestedOnA = once(socketA, 'resend_requested');
+  const resendRequest = (
+    await api(
+      `/api/messages/${ack.messageId}/resend-request`,
+      { method: 'POST' },
+      loginB.tokens.accessToken,
+    )
+  ).request;
+  check(
+    'recipient can ask the sender to resend an unreadable message',
+    resendRequest?.status === 'pending' &&
+      resendRequest?.message_id === ack.messageId &&
+      resendRequest?.sender_id === userA.user.id &&
+      resendRequest?.requester_id === userB.user.id &&
+      resendRequest?.requester_username === bobUsername,
+    JSON.stringify({ status: resendRequest?.status, requester: resendRequest?.requester_username }),
+  );
+  const requestedEvent = await requestedOnA;
+  check(
+    'sender receives live resend_requested with the source message',
+    requestedEvent?.request?.id === resendRequest.id &&
+      requestedEvent?.request?.message?.id === ack.messageId,
+  );
+
+  const senderPending = await api(
+    '/api/messages/resend-requests',
+    {},
+    loginA.tokens.accessToken,
+  );
+  const pendingEntry = senderPending.requests?.find((r) => r.id === resendRequest.id);
+  check(
+    'sender pending list includes the request and source message',
+    pendingEntry?.message?.id === ack.messageId && !!pendingEntry?.message?.sender_key,
+  );
+  check(
+    'sender pending list does not expose the request to other users',
+    (await api('/api/messages/resend-requests', {}, loginC.tokens.accessToken)).requests
+      ?.length === 0,
+  );
+
+  const recipientRequested = await api(
+    '/api/messages/resend-requests/requested',
+    {},
+    loginB.tokens.accessToken,
+  );
+  check(
+    'recipient requested list shows the pending request',
+    recipientRequested.requests?.some(
+      (r) => r.id === resendRequest.id && r.status === 'pending',
+    ),
+  );
+
+  const ownPlain = await decryptWith(await privateKeyPem(keysA.privateKey), {
+    ...pendingEntry.message,
+    session_key: pendingEntry.message.sender_key,
+  });
+  check('sender can recover their own copy for the request', ownPlain === plaintext, ownPlain);
+
+  const resentEncrypted = await encryptFor(
+    bobNewPublicPem,
+    ownPlain,
+    await publicKeyPem(keysA.publicKey),
+  );
+  const resentOnB = once(socketB, 'new_message');
+  const resolvedOnA = once(socketA, 'resend_request_resolved');
+  const resolvedOnB = once(socketB, 'resend_request_resolved');
+  const resentAck = await emitAck(socketA, 'send_message', {
+    receiverId: userB.user.id,
+    ...resentEncrypted,
+    resentFromMessageId: ack.messageId,
+  });
+  check(
+    'resent message send ack ok',
+    resentAck?.ok === true && resentAck.messageId !== ack.messageId,
+    JSON.stringify(resentAck),
+  );
+
+  const resentEvent = await resentOnB;
+  check(
+    'recipient receives the resent message tagged with the source id',
+    resentEvent?.message?.id === resentAck.messageId &&
+      resentEvent?.message?.resent_from_message_id === ack.messageId,
+  );
+  const resentPlain = await decryptWith(
+    await privateKeyPem(keysBNew.privateKey),
+    resentEvent.message,
+  );
+  check(
+    'recipient decrypts the resent message with the replacement key',
+    resentPlain === plaintext,
+    resentPlain,
+  );
+
+  const resolvedForA = await resolvedOnA;
+  const resolvedForB = await resolvedOnB;
+  check(
+    'both parties receive live resend_request_resolved with sent state',
+    resolvedForA?.request?.id === resendRequest.id &&
+      resolvedForA?.request?.status === 'sent' &&
+      resolvedForB?.request?.id === resendRequest.id &&
+      resolvedForB?.request?.status === 'sent',
+  );
+
+  const senderPendingAfter = await api(
+    '/api/messages/resend-requests',
+    {},
+    loginA.tokens.accessToken,
+  );
+  check(
+    'fulfilled request leaves the sender pending list',
+    senderPendingAfter.requests?.length === 0,
+  );
+  const requestedAfter = await api(
+    '/api/messages/resend-requests/requested',
+    {},
+    loginB.tokens.accessToken,
+  );
+  check(
+    'recipient sees the fulfilled request as sent',
+    requestedAfter.requests?.find((r) => r.message_id === ack.messageId)?.status === 'sent',
+  );
+
+  // Dismiss a media resend request, ask again, then resend reusing the
+  // existing uploaded file by its mediaId/mediaType.
+  const mediaRequestOnA = once(socketA, 'resend_requested');
+  const mediaRequest = (
+    await api(
+      `/api/messages/${mediaAck.messageId}/resend-request`,
+      { method: 'POST' },
+      loginB.tokens.accessToken,
+    )
+  ).request;
+  const mediaRequestedEvent = await mediaRequestOnA;
+  check(
+    'recipient can request a resend for a media message',
+    mediaRequest?.status === 'pending' &&
+      mediaRequestedEvent?.request?.message?.id === mediaAck.messageId &&
+      mediaRequestedEvent?.request?.message?.media_id === uploaded.id,
+  );
+
+  const dismissedOnB = once(socketB, 'resend_request_resolved');
+  const dismissedOnA = once(socketA, 'resend_request_resolved');
+  const dismissResponse = await api(
+    `/api/messages/resend-requests/${mediaRequest.id}/dismiss`,
+    { method: 'POST' },
+    loginA.tokens.accessToken,
+  );
+  check(
+    'sender can dismiss a pending resend request',
+    dismissResponse.request?.status === 'dismissed',
+  );
+  const dismissedEventB = await dismissedOnB;
+  const dismissedEventA = await dismissedOnA;
+  check(
+    'both parties receive live resend_request_resolved with dismissed state',
+    dismissedEventB?.request?.id === mediaRequest.id &&
+      dismissedEventB?.request?.status === 'dismissed' &&
+      dismissedEventA?.request?.id === mediaRequest.id,
+  );
+  const pendingAfterDismiss = await api(
+    '/api/messages/resend-requests',
+    {},
+    loginA.tokens.accessToken,
+  );
+  check(
+    'dismissed request leaves the sender pending list',
+    pendingAfterDismiss.requests?.length === 0,
+  );
+
+  const reRequestedOnA = once(socketA, 'resend_requested');
+  const reopened = (
+    await api(
+      `/api/messages/${mediaAck.messageId}/resend-request`,
+      { method: 'POST' },
+      loginB.tokens.accessToken,
+    )
+  ).request;
+  await reRequestedOnA;
+  check(
+    'recipient can ask again after a dismissal and the same request reopens',
+    reopened?.id === mediaRequest.id && reopened?.status === 'pending',
+  );
+
+  const mediaOwnPlain = await decryptWith(await privateKeyPem(keysA.privateKey), {
+    ...reopened.message,
+    session_key: reopened.message.sender_key,
+  });
+  const recoveredEnvelope = JSON.parse(mediaOwnPlain);
+  check(
+    'sender can recover the original media envelope from their own copy',
+    mediaOwnPlain === envelope && recoveredEnvelope.media?.id === uploaded.id,
+  );
+
+  const resentMediaEncrypted = await encryptFor(
+    bobNewPublicPem,
+    mediaOwnPlain,
+    await publicKeyPem(keysA.publicKey),
+  );
+  const resentMediaOnB = once(socketB, 'new_message');
+  const mediaResolvedOnA = once(socketA, 'resend_request_resolved');
+  const mediaResolvedOnB = once(socketB, 'resend_request_resolved');
+  const resentMediaAck = await emitAck(socketA, 'send_message', {
+    receiverId: userB.user.id,
+    ...resentMediaEncrypted,
+    resentFromMessageId: mediaAck.messageId,
+    mediaId: recoveredEnvelope.media.id,
+    mediaType: recoveredEnvelope.media.type,
+  });
+  check(
+    'resent media message send ack ok',
+    resentMediaAck?.ok === true && resentMediaAck.messageId !== mediaAck.messageId,
+    JSON.stringify(resentMediaAck),
+  );
+  const resentMediaEvent = await resentMediaOnB;
+  check(
+    'resent media message reuses the uploaded file id and type',
+    resentMediaEvent?.message?.id === resentMediaAck.messageId &&
+      resentMediaEvent?.message?.resent_from_message_id === mediaAck.messageId &&
+      resentMediaEvent?.message?.media_id === uploaded.id &&
+      resentMediaEvent?.message?.media_type === 'image' &&
+      resentMediaEvent?.message?.media_path === mediaMessage?.media_path,
+  );
+  const resentMediaPlain = await decryptWith(
+    await privateKeyPem(keysBNew.privateKey),
+    resentMediaEvent.message,
+  );
+  check(
+    'recipient decrypts the resent media envelope with the replacement key',
+    resentMediaPlain === envelope && JSON.parse(resentMediaPlain).media?.id === uploaded.id,
+  );
+  const resentDownload = await downloadMedia(loginB.tokens.accessToken, uploaded.id);
+  check(
+    'recipient can still download and decrypt the reused media file',
+    Buffer.compare(
+      Buffer.from(await aesDecrypt(mediaKey, mediaIv, resentDownload)),
+      Buffer.from(mediaBytes),
+    ) === 0,
+  );
+  const mediaResolvedA = await mediaResolvedOnA;
+  const mediaResolvedB = await mediaResolvedOnB;
+  check(
+    'resent media fulfils the reopened request for both parties',
+    mediaResolvedA?.request?.id === mediaRequest.id &&
+      mediaResolvedA?.request?.status === 'sent' &&
+      mediaResolvedB?.request?.id === mediaRequest.id &&
+      mediaResolvedB?.request?.status === 'sent',
+  );
+
   const updated = await api(
     '/api/users/me',
     { method: 'PUT', body: JSON.stringify({ username: `alice_${suffix}_x` }) },
