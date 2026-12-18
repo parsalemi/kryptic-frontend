@@ -1,0 +1,157 @@
+<section class="card">
+  <div class="card-header">
+    <h2>
+      <i class="pi pi-lock" aria-hidden="true"></i> Encrypted messages ({{ messageTotal() }})
+    </h2>
+    <div class="pager">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        aria-label="Previous page of messages"
+        [disabled]="messagesLoading() || messageOffset() === 0"
+        (click)="previousMessages()"
+      >
+        <i class="pi pi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <span class="pager-label">Page {{ messagePage() }} / {{ messagePages() }}</span>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        aria-label="Next page of messages"
+        [disabled]="messagesLoading() || messageOffset() + messageLimit >= messageTotal()"
+        (click)="nextMessages()"
+      >
+        <i class="pi pi-chevron-right" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="refreshMessages()"
+        [disabled]="messagesLoading()"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="messagesLoading()" aria-hidden="true"></i>
+        <span>Reload</span>
+      </button>
+    </div>
+  </div>
+
+  <p class="hint">
+    Only ciphertext is stored on the server. Copy a message's ciphertext or full encrypted
+    envelope; plaintext is never available here.
+  </p>
+
+  @if (copyNotice()) {
+    <div class="alert alert-success section-alert" role="status">{{ copyNotice() }}</div>
+  }
+  @if (copyError()) {
+    <div class="alert alert-error section-alert">{{ copyError() }}</div>
+  }
+  @if (messagesError()) {
+    <div class="alert alert-error section-alert">{{ messagesError() }}</div>
+  }
+
+  <div class="message-list">
+    @for (message of messages(); track message.id) {
+      @let contentKey = 'content-' + message.id;
+      @let envelopeKey = 'envelope-' + message.id;
+      <article class="message-card">
+        <div class="message-head">
+          <div class="message-route">
+            <strong>{{ message.senderUsername || 'unknown sender' }}</strong>
+            <i class="pi pi-arrow-right" aria-hidden="true"></i>
+            <strong>{{ message.receiverUsername || 'unknown receiver' }}</strong>
+            @if (message.isDeleted) {
+              <span class="badge busy">deleted</span>
+            }
+            @if (message.isRead) {
+              <span class="badge online">read</span>
+            } @else {
+              <span class="badge offline">unread</span>
+            }
+          </div>
+          <span class="message-time">{{ formatDate(message.createdAt) }}</span>
+        </div>
+
+        <div class="cipher-block">
+          <div class="cipher-label">
+            <span>Ciphertext (AES-256-GCM, base64)</span>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="copyCiphertext(message)"
+            >
+              <i
+                class="pi"
+                [class.pi-check]="isCopied(contentKey)"
+                [class.pi-copy]="!isCopied(contentKey)"
+                aria-hidden="true"
+              ></i>
+              <span>{{ isCopied(contentKey) ? 'Copied' : 'Copy ciphertext' }}</span>
+            </button>
+          </div>
+          <code class="cipher-value">{{ message.content }}</code>
+        </div>
+
+        <details class="envelope">
+          <summary>
+            <span>Encrypted envelope</span>
+            <span class="envelope-summary-hint">session key, IV, auth tag, media metadata</span>
+          </summary>
+          <div class="envelope-body">
+            <div class="envelope-row">
+              <span class="envelope-label">session_key</span>
+              <code class="envelope-value">{{ message.sessionKey }}</code>
+            </div>
+            @if (message.senderKey) {
+              <div class="envelope-row">
+                <span class="envelope-label">sender_key</span>
+                <code class="envelope-value">{{ message.senderKey }}</code>
+              </div>
+            }
+            <div class="envelope-row">
+              <span class="envelope-label">iv</span>
+              <code class="envelope-value">{{ message.iv }}</code>
+            </div>
+            <div class="envelope-row">
+              <span class="envelope-label">auth_tag</span>
+              <code class="envelope-value">{{ message.authTag }}</code>
+            </div>
+            @if (message.mediaId) {
+              <div class="envelope-row">
+                <span class="envelope-label">media_id</span>
+                <code class="envelope-value">{{ message.mediaId }}</code>
+              </div>
+              <div class="envelope-row">
+                <span class="envelope-label">media_type</span>
+                <code class="envelope-value">{{ message.mediaType }}</code>
+              </div>
+              <div class="envelope-row">
+                <span class="envelope-label">media_path</span>
+                <code class="envelope-value">{{ message.mediaPath }}</code>
+              </div>
+            }
+            <div class="envelope-actions">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="copyEnvelope(message)"
+              >
+                <i
+                  class="pi"
+                  [class.pi-check]="isCopied(envelopeKey)"
+                  [class.pi-copy]="!isCopied(envelopeKey)"
+                  aria-hidden="true"
+                ></i>
+                <span>{{ isCopied(envelopeKey) ? 'Copied JSON' : 'Copy full JSON' }}</span>
+              </button>
+            </div>
+          </div>
+        </details>
+      </article>
+    } @empty {
+      <p class="empty">
+        {{ messagesLoading() ? 'Loading encrypted messages...' : 'No encrypted messages stored.' }}
+      </p>
+    }
+  </div>
+</section>

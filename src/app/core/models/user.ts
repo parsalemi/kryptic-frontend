@@ -12,6 +12,20 @@ import { AvatarId, normaliseAvatarId } from './avatar';
 
 export type UserStatus = 'online' | 'offline' | 'away' | 'busy';
 
+/**
+ * Account role.
+ *
+ * - `admin` can open the guarded /admin panel.
+ * - `super_admin` is the account configured through ADMIN_USERNAME; it can
+ *   additionally add or remove admins.
+ */
+export type UserRole = 'user' | 'admin' | 'super_admin';
+
+/** True for both admin tiers (panel access). */
+export function isAdminRole(role: UserRole | null | undefined): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
+
 /** A user as seen by someone else (no security settings). */
 export interface PublicUser {
   id: string;
@@ -26,6 +40,7 @@ export interface PublicUser {
 /** The authenticated user's own profile. */
 export interface User extends PublicUser {
   twoFactorEnabled: boolean;
+  role: UserRole;
 }
 
 /** Raw user object as returned by the backend. */
@@ -34,6 +49,7 @@ export interface UserDtoData {
   username: string;
   public_key?: string;
   avatar_id?: string | null;
+  role?: string;
   status?: string;
   two_factor_enabled?: boolean;
   created_at?: string;
@@ -92,10 +108,18 @@ export function mapPublicUser(data: UserDtoData): PublicUser {
   };
 }
 
+function mapRole(role: string | undefined): UserRole {
+  if (role === 'super_admin') {
+    return 'super_admin';
+  }
+  return role === 'admin' ? 'admin' : 'user';
+}
+
 export function mapUserDto(dto: UserDto): User {
   const data = dto.user;
   return {
     ...mapPublicUser(data),
     twoFactorEnabled: data.two_factor_enabled ?? false,
+    role: mapRole(data.role),
   };
 }

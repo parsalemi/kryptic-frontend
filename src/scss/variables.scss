@@ -279,7 +279,9 @@ $themes: (
 }
 
 :root {
-  @include theme-tokens(map.get($themes, violet));
+  // Cipher Terminal is the default theme; the inline script in index.html
+  // applies it before the app boots.
+  @include theme-tokens(map.get($themes, terminal));
   @include semantic-tokens;
   color-scheme: dark;
 

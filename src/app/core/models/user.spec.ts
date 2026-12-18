@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapPublicUser, mapUserDto } from './user';
+import { mapPublicUser, mapUserDto, isAdminRole } from './user';
 
 describe('user mapping', () => {
   it('maps a validated avatar id and joined date', () => {
@@ -51,5 +51,36 @@ describe('user mapping', () => {
 
     expect(user.avatarId).toBe('signal');
     expect(user.twoFactorEnabled).toBe(true);
+    expect(user.role).toBe('user');
+  });
+
+  it('keeps the admin role from the backend on the profile', () => {
+    const user = mapUserDto({
+      user: {
+        id: 'user-5',
+        username: 'root',
+        public_key: '',
+        role: 'admin',
+        status: 'online',
+      },
+    });
+
+    expect(user.role).toBe('admin');
+  });
+
+  it('keeps the super_admin role from the backend on the profile', () => {
+    const user = mapUserDto({
+      user: {
+        id: 'user-6',
+        username: 'owner',
+        public_key: '',
+        role: 'super_admin',
+        status: 'online',
+      },
+    });
+
+    expect(user.role).toBe('super_admin');
+    expect(isAdminRole(user.role)).toBe(true);
+    expect(isAdminRole('user')).toBe(false);
   });
 });

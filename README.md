@@ -135,27 +135,52 @@ frontend is CORS-free in dev too.
 ## Running everything with Docker Compose (single command)
 
 The compose file lives in the **parent** `kryptic/` folder, one level above the
-separate backend and frontend projects:
+separate backend and frontend projects. All environment values (database
+credentials, JWT secrets, bootstrap super-admin login, ports) come from a single
+`.env` file there; copy the template first:
 
 ```sh
-cd ../                      # -> kryptic/
+cd ..                      # -> kryptic/
+cp .env.example .env       # first run only; then edit .env
 docker compose up -d --build
 ```
 
-Then open http://localhost (frontend on port 80, proxied to the backend).
+Set at least `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_REFRESH_SECRET`,
+`ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` before starting (see the
+comments in `.env.example`). Then open http://localhost (or
+`http://localhost:<FRONTEND_PORT>`).
 
 To stop:
 ```sh
 docker compose down
 ```
 
+### Updating `.env` or the code later
+
+From the `kryptic/` folder, edit `.env` (or pull the new code) and run:
+
+```sh
+docker compose up -d --build
+```
+
+`docker compose up -d` recreates containers so updated `.env` values take
+effect; `docker compose restart` does **not** reload `.env`. Changing
+`ADMIN_PASSWORD` updates the bootstrap super admin's password on the next
+backend start (and invalidates old tokens). Changing `ADMIN_USERNAME` promotes
+the new account to `super_admin` and demotes the previous one to a regular
+`admin`. `ADMIN_USERNAME` / `ADMIN_PASSWORD` can be any credentials you choose
+(username 3-50 characters, password at least 8).
+`POSTGRES_PASSWORD` is only applied when the database volume is first created:
+use `docker compose down -v` (wipes data) or update the password inside
+PostgreSQL if you change it later.
+
 ### How docker-compose works from a different folder
 
-Docker Compose resolves every **relative path** (build context, volumes)
-relative to the folder that **contains the compose file** — here `kryptic/` —
-**not** relative to the folder you run the command from. The compose file sits
-next to the two project folders, so it is intentionally outside both git
-repositories.
+Docker Compose resolves every **relative path** (build context, volumes, and
+the `.env` file it loads automatically) relative to the folder that **contains
+the compose file** - here `kryptic/` - **not** relative to the folder you run
+the command from. The compose file sits next to the two project folders, so it
+is intentionally outside both git repositories.
 
 So `docker compose up` uses:
 
@@ -166,16 +191,19 @@ So `docker compose up` uses:
 All three services share the `kryptic-network` bridge, so they reach each other
 by service name. Inside the network the frontend reaches the backend at
 `http://backend:3000`; the backend reaches PostgreSQL at `postgres:5432`
-(that's why the compose overrides `DB_HOST=postgres` — inside Docker,
+(that's why the compose overrides `DB_HOST=postgres` - inside Docker,
 `localhost` would mean the container itself).
 
 The frontend (nginx) proxies `/api` and `/socket.io` to the backend container,
-so the browser talks to the frontend on the same origin — no CORS issues.
+so the browser talks to the frontend on the same origin - no CORS issues.
 
-Only the frontend is published (`http://localhost:80`). Backend and database
-stay on the internal network, so the stack does not clash with a local dev
-server or database. The backend container applies migrations on start, and all
-environment values are set in `docker-compose.yml`; no `.env` file is required.
+Only the frontend is published (`http://localhost:80` by default). Backend and
+database stay on the internal network, so the stack does not clash with a
+local dev server or database. The backend container applies migrations on
+start, and the bootstrap super admin configured through `.env` is created/promoted
+before the API starts accepting requests. Missing required values stop Compose
+with a `Set ... in kryptic/.env` message instead of falling back to hardcoded
+credentials.
 
 To wipe the database and start over:
 

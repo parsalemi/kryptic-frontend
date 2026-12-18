@@ -23,9 +23,8 @@
       try {
         var stored = localStorage.getItem('kryptic.theme');
         var themes = ['violet', 'terminal', 'arctic', 'ember'];
-        if (stored && themes.indexOf(stored) !== -1) {
-          document.documentElement.setAttribute('data-theme', stored);
-        }
+        var theme = stored && themes.indexOf(stored) !== -1 ? stored : 'terminal';
+        document.documentElement.setAttribute('data-theme', theme);
       } catch (e) {
         /* storage unavailable */
       }

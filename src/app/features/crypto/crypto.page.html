@@ -1,0 +1,234 @@
+<div class="page crypto-page">
+  <div class="page-header">
+    <h1>Crypto tools</h1>
+    <span class="badge online">client-side only</span>
+  </div>
+
+  @if (copyNotice()) {
+    <div class="alert alert-success copy-alert" role="status">{{ copyNotice() }}</div>
+  }
+  @if (copyError()) {
+    <div class="alert alert-error copy-alert">{{ copyError() }}</div>
+  }
+
+  <div class="crypto-forms grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <!-- ------------------------------ encrypt ------------------------------ -->
+    <section class="card">
+      <div class="card-header">
+        <h2><i class="pi pi-lock" aria-hidden="true"></i> Encrypt</h2>
+      </div>
+      <p class="hint">
+        Encrypt a message for someone using their public key. The output block contains
+        everything the recipient needs to decrypt it (except their private key).
+      </p>
+
+      <form [formGroup]="encryptForm" (ngSubmit)="encrypt()" novalidate>
+        <div class="field">
+          <label for="crypto-encrypt-message">Message to encrypt</label>
+          <textarea
+            id="crypto-encrypt-message"
+            formControlName="message"
+            rows="4"
+            placeholder="Type the secret message..."
+            autocomplete="off"
+            required
+          ></textarea>
+          @if (
+            encryptForm.get('message')?.touched &&
+            encryptForm.get('message')?.invalid
+          ) {
+            <span class="field-hint error">Enter a message to encrypt.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="crypto-encrypt-public-key">Recipient public key</label>
+          <textarea
+            id="crypto-encrypt-public-key"
+            class="mono-input"
+            formControlName="publicKey"
+            rows="6"
+            placeholder="-----BEGIN PUBLIC KEY-----"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          ></textarea>
+          @if (
+            encryptForm.get('publicKey')?.touched &&
+            encryptForm.get('publicKey')?.invalid
+          ) {
+            <span class="field-hint error">Paste the recipient’s public key.</span>
+          }
+        </div>
+
+        @if (encryptError()) {
+          <div class="alert alert-error run-alert">{{ encryptError() }}</div>
+        }
+
+        <button
+          type="submit"
+          class="btn btn-primary run-button"
+          [disabled]="encryptBusy()"
+        >
+          <i
+            class="pi"
+            [class.pi-lock]="!encryptBusy()"
+            [class.pi-spinner]="encryptBusy()"
+            [class.pi-spin]="encryptBusy()"
+            aria-hidden="true"
+          ></i>
+          <span>{{ encryptBusy() ? 'Encrypting…' : 'Encrypt message' }}</span>
+        </button>
+      </form>
+
+      <div class="output-head">
+        <label for="crypto-encrypt-output">Encrypted output</label>
+      </div>
+      <div class="output-row">
+        <textarea
+          id="crypto-encrypt-output"
+          class="output-text"
+          rows="10"
+          readonly
+          spellcheck="false"
+          placeholder="The encrypted block appears here."
+          aria-label="Encrypted output"
+          [value]="encryptOutput()"
+        ></textarea>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm copy-button"
+          aria-label="Copy encrypted output"
+          [disabled]="!encryptOutput()"
+          (click)="copyOutput('encrypt')"
+        >
+          <i
+            class="pi"
+            [class.pi-check]="copied() === 'encrypt'"
+            [class.pi-copy]="copied() !== 'encrypt'"
+            aria-hidden="true"
+          ></i>
+          <span>{{ copied() === 'encrypt' ? 'Copied' : 'Copy' }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ------------------------------ decrypt ------------------------------ -->
+    <section class="card">
+      <div class="card-header">
+        <h2><i class="pi pi-lock-open" aria-hidden="true"></i> Decrypt</h2>
+      </div>
+      <p class="hint">
+        Paste an encrypted block to read it. It is decrypted with the private key saved in
+        this browser for the signed-in account; the key stays on this device.
+      </p>
+
+      @switch (keyStatus()) {
+        @case ('ready') {
+          <p class="key-source">
+            <i class="pi pi-key" aria-hidden="true"></i>
+            <span>
+              Using the private key stored in this browser for
+              <strong>{{ keyOwner() }}</strong
+              >.
+            </span>
+          </p>
+        }
+        @case ('missing') {
+          <p class="key-source missing">
+            <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+            <span>
+              This browser does not hold the private key for
+              <strong>{{ keyOwner() }}</strong
+              >. <a routerLink="/account">Import it on the Account page</a> to decrypt.
+            </span>
+          </p>
+        }
+        @case ('error') {
+          <p class="key-source missing">
+            <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+            <span>Could not check the private key stored in this browser.</span>
+          </p>
+        }
+        @default {
+          <p class="key-source">
+            <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+            <span>Checking the private key stored in this browser…</span>
+          </p>
+        }
+      }
+
+      <form [formGroup]="decryptForm" (ngSubmit)="decrypt()" novalidate>
+        <div class="field">
+          <label for="crypto-decrypt-input">Encrypted text</label>
+          <textarea
+            id="crypto-decrypt-input"
+            class="mono-input"
+            formControlName="encryptedText"
+            rows="10"
+            placeholder="Paste the encrypted JSON block here..."
+            autocomplete="off"
+            spellcheck="false"
+            required
+          ></textarea>
+          @if (
+            decryptForm.get('encryptedText')?.touched &&
+            decryptForm.get('encryptedText')?.invalid
+          ) {
+            <span class="field-hint error">Paste the encrypted text to decrypt.</span>
+          }
+        </div>
+
+        @if (decryptError()) {
+          <div class="alert alert-error run-alert">{{ decryptError() }}</div>
+        }
+
+        <button
+          type="submit"
+          class="btn btn-primary run-button"
+          [disabled]="decryptBusy()"
+        >
+          <i
+            class="pi"
+            [class.pi-lock-open]="!decryptBusy()"
+            [class.pi-spinner]="decryptBusy()"
+            [class.pi-spin]="decryptBusy()"
+            aria-hidden="true"
+          ></i>
+          <span>{{ decryptBusy() ? 'Decrypting…' : 'Decrypt message' }}</span>
+        </button>
+      </form>
+
+      <div class="output-head">
+        <label for="crypto-decrypt-output">Decrypted text</label>
+      </div>
+      <div class="output-row">
+        <textarea
+          id="crypto-decrypt-output"
+          class="output-text decrypted-output"
+          rows="4"
+          readonly
+          spellcheck="false"
+          placeholder="The decrypted message appears here."
+          aria-label="Decrypted text"
+          [value]="decryptOutput()"
+        ></textarea>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm copy-button"
+          aria-label="Copy decrypted text"
+          [disabled]="!decryptOutput()"
+          (click)="copyOutput('decrypt')"
+        >
+          <i
+            class="pi"
+            [class.pi-check]="copied() === 'decrypt'"
+            [class.pi-copy]="copied() !== 'decrypt'"
+            aria-hidden="true"
+          ></i>
+          <span>{{ copied() === 'decrypt' ? 'Copied' : 'Copy' }}</span>
+        </button>
+      </div>
+    </section>
+  </div>
+</div>

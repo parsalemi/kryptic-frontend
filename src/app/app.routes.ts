@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { adminGuard } from './core/guards/admin.guard';
 import { guestGuard } from './core/guards/guest.guard';
 
 export const routes: Routes = [
@@ -21,6 +22,44 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/recover/recover.page').then((m) => m.RecoverPage),
+  },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./features/admin/admin-layout/admin-layout.page').then(
+        (m) => m.AdminLayoutPage,
+      ),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      {
+        path: 'overview',
+        loadComponent: () =>
+          import('./features/admin/admin-overview/admin-overview.page').then(
+            (m) => m.AdminOverviewPage,
+          ),
+      },
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./features/admin/admin-users/admin-users.page').then(
+            (m) => m.AdminUsersPage,
+          ),
+      },
+      {
+        path: 'messages',
+        loadComponent: () =>
+          import('./features/admin/admin-messages/admin-messages.page').then(
+            (m) => m.AdminMessagesPage,
+          ),
+      },
+    ],
+  },
+  {
+    path: 'crypto',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/crypto/crypto.page').then((m) => m.CryptoPage),
   },
   {
     path: 'settings',

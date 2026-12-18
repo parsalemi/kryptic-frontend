@@ -1,0 +1,155 @@
+<div class="view-toolbar">
+  <span class="hint">
+    Live health refreshed every 10 seconds. CPU usage is sampled over a short window;
+    drive usage covers the backend container filesystem.
+  </span>
+  <button
+    type="button"
+    class="btn btn-outline btn-sm"
+    (click)="refreshAll()"
+    [disabled]="refreshing()"
+  >
+    <i
+      class="pi pi-refresh"
+      [class.pi-spin]="refreshing() || loading()"
+      aria-hidden="true"
+    ></i>
+    <span>{{ refreshing() ? 'Refreshing...' : 'Refresh' }}</span>
+  </button>
+</div>
+
+@if (statsError()) {
+  <div class="alert alert-error section-alert">{{ statsError() }}</div>
+}
+
+<section class="stats-grid grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Overview">
+  <article class="stat-card">
+    <span class="stat-label"><i class="pi pi-users" aria-hidden="true"></i> Total users</span>
+    <span class="stat-value">{{ stats()?.totalUsers ?? '—' }}</span>
+    <span class="stat-meta">registered accounts</span>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label"><i class="pi pi-shield" aria-hidden="true"></i> Admins</span>
+    <span class="stat-value">{{ stats()?.adminUsers ?? '—' }}</span>
+    <span class="stat-meta">accounts with admin access</span>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label"><i class="pi pi-lock" aria-hidden="true"></i> Encrypted messages</span>
+    <span class="stat-value">{{ stats()?.totalMessages ?? '—' }}</span>
+    <span class="stat-meta">ciphertext records stored</span>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2><i class="pi pi-server" aria-hidden="true"></i> Backend status</h2>
+    @if (system(); as sys) {
+      <span class="badge" [class.online]="sys.database.up" [class.busy]="!sys.database.up">
+        {{ sys.database.up ? 'healthy' : 'degraded' }}
+      </span>
+    }
+  </div>
+
+  @if (systemError()) {
+    <div class="alert alert-error">{{ systemError() }}</div>
+  }
+
+  @if (system(); as sys) {
+    <div class="status-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <article class="status-item">
+        <span class="status-label"><i class="pi pi-server" aria-hidden="true"></i> Backend</span>
+        <span class="status-value status-ok">Running</span>
+        <span class="status-meta">
+          Uptime {{ formatUptime(sys.uptimeSeconds) }} · checked
+          {{ formatDate(sys.timestamp) }}
+        </span>
+      </article>
+
+      <article class="status-item">
+        <span class="status-label"><i class="pi pi-database" aria-hidden="true"></i> Database</span>
+        <span
+          class="status-value"
+          [class.status-ok]="sys.database.up"
+          [class.status-bad]="!sys.database.up"
+        >
+          {{ sys.database.up ? 'Up' : 'Down' }}
+        </span>
+        <span class="status-meta">
+          @if (sys.database.up) {
+            Ping {{ sys.database.latencyMs ?? 0 }} ms
+          } @else {
+            PostgreSQL is not reachable
+          }
+        </span>
+      </article>
+
+      <article class="status-item">
+        <span class="status-label"><i class="pi pi-desktop" aria-hidden="true"></i> Free RAM</span>
+        <span class="status-value">{{ formatBytes(sys.memory.freeBytes) }} free</span>
+        <span class="status-meta">
+          {{ formatPercent(sys.memory.usedPercent) }} used of
+          {{ formatBytes(sys.memory.totalBytes) }}
+        </span>
+        <div
+          class="meter"
+          role="progressbar"
+          aria-label="Memory used"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="sys.memory.usedPercent"
+        >
+          <span class="meter-fill" [style.width.%]="sys.memory.usedPercent"></span>
+        </div>
+      </article>
+
+      <article class="status-item">
+        <span class="status-label"><i class="pi pi-microchip" aria-hidden="true"></i> CPU usage</span>
+        <span class="status-value">{{ formatPercent(sys.cpu.usagePercent) }}</span>
+        <span class="status-meta">
+          {{ sys.cpu.cores }} cores · load {{ sys.cpu.loadAverage[0] ?? 0 }}
+        </span>
+        <div
+          class="meter"
+          role="progressbar"
+          aria-label="CPU usage"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="sys.cpu.usagePercent"
+        >
+          <span class="meter-fill" [style.width.%]="sys.cpu.usagePercent"></span>
+        </div>
+      </article>
+
+      <article class="status-item">
+        <span class="status-label"><i class="pi pi-hdd" aria-hidden="true"></i> Drive usage</span>
+        @if (sys.disk; as disk) {
+          <span class="status-value">{{ formatPercent(disk.usedPercent) }} used</span>
+          <span class="status-meta">
+            {{ formatBytes(disk.freeBytes) }} free of {{ formatBytes(disk.totalBytes) }}
+          </span>
+          <div
+            class="meter"
+            role="progressbar"
+            aria-label="Drive used"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="disk.usedPercent"
+          >
+            <span class="meter-fill" [style.width.%]="disk.usedPercent"></span>
+          </div>
+        } @else {
+          <span class="status-value">Unavailable</span>
+          <span class="status-meta">Drive statistics could not be read</span>
+        }
+      </article>
+
+      <article class="status-item">
+        <span class="status-label"><i class="pi pi-chart-bar" aria-hidden="true"></i> Process memory</span>
+        <span class="status-value">{{ formatBytes(sys.memory.processRssBytes) }} RSS</span>
+        <span class="status-meta">Resident memory of the backend process</span>
+      </article>
+    </div>
+  } @else if (!systemError()) {
+    <p class="empty">Loading backend status...</p>
+  }
+</section>

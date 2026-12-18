@@ -22,7 +22,7 @@ export interface ThemeOption {
 }
 
 export const THEME_STORAGE_KEY = 'kryptic.theme';
-export const DEFAULT_THEME: ThemeId = 'violet';
+export const DEFAULT_THEME: ThemeId = 'terminal';
 
 /**
  * Metadata for the theme picker.
