@@ -13,19 +13,20 @@ describe('ThemeService', () => {
     TestBed.resetTestingModule();
   });
 
-  it('defaults to the violet theme and applies it to <html>', () => {
+  it('defaults to the terminal theme and applies it to <html>', () => {
     const service = TestBed.inject(ThemeService);
-    expect(service.theme()).toBe(DEFAULT_THEME);
-    expect(document.documentElement.dataset['theme']).toBe(DEFAULT_THEME);
+    expect(DEFAULT_THEME).toBe('terminal');
+    expect(service.theme()).toBe('terminal');
+    expect(document.documentElement.dataset['theme']).toBe('terminal');
   });
 
   it('switches theme, updates the signal, and persists the choice', () => {
     const service = TestBed.inject(ThemeService);
-    service.setTheme('terminal');
+    service.setTheme('arctic');
 
-    expect(service.theme()).toBe('terminal');
-    expect(document.documentElement.dataset['theme']).toBe('terminal');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('terminal');
+    expect(service.theme()).toBe('arctic');
+    expect(document.documentElement.dataset['theme']).toBe('arctic');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('arctic');
   });
 
   it('ignores an invalid stored value', () => {

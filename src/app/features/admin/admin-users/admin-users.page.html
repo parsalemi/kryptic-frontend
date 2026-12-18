@@ -1,0 +1,319 @@
+<section class="card">
+  <div class="card-header">
+    <h2><i class="pi pi-users" aria-hidden="true"></i> Users ({{ userTotal() }})</h2>
+    <div class="pager">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        aria-label="Previous page of users"
+        [disabled]="usersLoading() || userOffset() === 0"
+        (click)="previousUsers()"
+      >
+        <i class="pi pi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <span class="pager-label">Page {{ userPage() }} / {{ userPages() }}</span>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        aria-label="Next page of users"
+        [disabled]="usersLoading() || userOffset() + userLimit >= userTotal()"
+        (click)="nextUsers()"
+      >
+        <i class="pi pi-chevron-right" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="refreshUsers()"
+        [disabled]="usersLoading()"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="usersLoading()" aria-hidden="true"></i>
+        <span>Reload</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="search-bar" role="search">
+    <i class="pi pi-search" aria-hidden="true"></i>
+    <input
+      type="text"
+      [formControl]="searchControl"
+      placeholder="Search all users by username"
+      aria-label="Search all users by username"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    @if (search()) {
+      <button
+        type="button"
+        class="search-clear"
+        aria-label="Clear search"
+        (click)="clearSearch()"
+      >
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
+    }
+  </div>
+  @if (search()) {
+    <p class="search-hint">
+      Matching {{ userTotal() }} account(s) for “{{ search() }}” across all users.
+    </p>
+  }
+
+  <form class="add-user-form" [formGroup]="addUserForm" (ngSubmit)="addUser()">
+    <h3><i class="pi pi-user-plus" aria-hidden="true"></i> Add user</h3>
+    <div class="add-user-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="field">
+        <label for="admin-new-username">Username</label>
+        <input
+          id="admin-new-username"
+          type="text"
+          formControlName="username"
+          autocomplete="off"
+          placeholder="new-user"
+          maxlength="50"
+          required
+        />
+        @if (
+          addUserForm.get('username')?.touched && addUserForm.get('username')?.invalid
+        ) {
+          <span class="field-hint error">Use 3-50 characters.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="admin-new-password">Password</label>
+        <input
+          id="admin-new-password"
+          type="password"
+          formControlName="password"
+          autocomplete="new-password"
+          placeholder="At least 8 characters"
+          required
+        />
+        @if (
+          addUserForm.get('password')?.touched && addUserForm.get('password')?.invalid
+        ) {
+          <span class="field-hint error">Use at least 8 characters.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="admin-new-role">Role</label>
+        <select id="admin-new-role" formControlName="role" required>
+          <option value="user">User</option>
+          @if (auth.isSuperAdmin()) {
+            <option value="admin">Admin</option>
+          }
+        </select>
+      </div>
+      <button
+        type="submit"
+        class="btn btn-primary add-user-submit"
+        [disabled]="addUserBusy() || addUserForm.invalid"
+      >
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        <span>{{ addUserBusy() ? 'Creating...' : 'Add user' }}</span>
+      </button>
+    </div>
+    <p class="field-hint">
+      The new account starts without a public key; users can generate one at first sign-in, or
+      you can import one from the list below.
+    </p>
+    @if (!auth.isSuperAdmin()) {
+      <p class="field-hint">
+        Only the super admin can create admin accounts, change roles or remove admins.
+      </p>
+    }
+  </form>
+
+  @if (notice()) {
+    <div class="alert alert-success section-alert" role="status">{{ notice() }}</div>
+  }
+  @if (addUserNotice()) {
+    <div class="alert alert-success section-alert" role="status">{{ addUserNotice() }}</div>
+  }
+  @if (addUserError()) {
+    <div class="alert alert-error section-alert">{{ addUserError() }}</div>
+  }
+  @if (usersError()) {
+    <div class="alert alert-error section-alert">{{ usersError() }}</div>
+  }
+
+  <div class="user-list">
+    @for (user of users(); track user.id) {
+      <article class="user-row">
+        <div class="user-main">
+          <div class="user-identity">
+            <span class="user-name">{{ user.username }}</span>
+            @if (user.id === auth.user()?.id) {
+              <span class="badge offline">you</span>
+            }
+            <span
+              class="badge"
+              [class.online]="user.role !== 'user'"
+              [class.offline]="user.role === 'user'"
+            >
+              {{ user.role === 'super_admin' ? 'super admin' : user.role }}
+            </span>
+            <span
+              class="badge"
+              [class.online]="user.status === 'online'"
+              [class.away]="user.status === 'away'"
+              [class.busy]="user.status === 'busy'"
+              [class.offline]="user.status === 'offline'"
+            >
+              {{ user.status }}
+            </span>
+          </div>
+          <div class="user-meta">
+            <span>
+              <i class="pi pi-key" aria-hidden="true"></i>
+              {{ user.publicKey ? 'Public key on file' : 'No public key' }}
+            </span>
+            <span>
+              <i class="pi pi-shield" aria-hidden="true"></i>
+              {{ user.twoFactorEnabled ? '2FA enabled' : '2FA not set up' }}
+            </span>
+            <span>
+              <i class="pi pi-calendar" aria-hidden="true"></i>
+              Joined {{ formatDate(user.createdAt) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="user-actions">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            (click)="openKeyModal(user)"
+          >
+            <i class="pi pi-upload" aria-hidden="true"></i>
+            <span>Import key</span>
+          </button>
+          @if (auth.isSuperAdmin() && user.role !== 'super_admin') {
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="!canChangeRole(user) || roleBusyId() === user.id"
+              [attr.title]="changeRoleTitle(user)"
+              (click)="toggleRole(user)"
+            >
+              <i class="pi pi-shield" aria-hidden="true"></i>
+              <span>{{ user.role === 'admin' ? 'Make user' : 'Make admin' }}</span>
+            </button>
+          }
+
+          @if (confirmDeleteId() === user.id) {
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              [disabled]="deletingId() === user.id"
+              (click)="deleteUser(user)"
+            >
+              <i class="pi pi-trash" aria-hidden="true"></i>
+              <span>{{ deletingId() === user.id ? 'Deleting...' : 'Confirm delete' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="deletingId() === user.id"
+              (click)="cancelDelete()"
+            >
+              Cancel
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-danger-outline btn-sm"
+              [disabled]="!canDelete(user)"
+              [attr.title]="deleteTitle(user)"
+              (click)="askDelete(user)"
+            >
+              <i class="pi pi-trash" aria-hidden="true"></i>
+              <span>Delete</span>
+            </button>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p class="empty">
+        {{ usersLoading() ? 'Loading users...' : search() ? 'No users match that search.' : 'No users found.' }}
+      </p>
+    }
+  </div>
+</section>
+
+<!-- Import public key modal -->
+@if (keyModalUser(); as target) {
+  <div class="modal-backdrop" (click)="closeKeyModal()">
+    <div
+      class="card key-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="key-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="card-header">
+        <h2 id="key-modal-title">Import public key</h2>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          (click)="closeKeyModal()"
+          [disabled]="keySaving()"
+        >
+          <i class="pi pi-times" aria-hidden="true"></i>
+          <span>Close</span>
+        </button>
+      </div>
+      <p class="hint">
+        Paste or load the PEM public key for <strong>{{ target.username }}</strong
+        >. New messages sent to this user will be encrypted with this key.
+      </p>
+
+      @if (keyError()) {
+        <div class="alert alert-error section-alert">{{ keyError() }}</div>
+      }
+
+      <label class="btn btn-outline btn-sm file-button">
+        <i class="pi pi-file-import" aria-hidden="true"></i>
+        <span>Load from .pem file</span>
+        <input
+          type="file"
+          class="sr-only"
+          accept=".pem,.pub,.key,.txt"
+          (change)="onKeyFileSelected($event)"
+        />
+      </label>
+
+      <textarea
+        class="key-textarea"
+        rows="8"
+        spellcheck="false"
+        autocomplete="off"
+        aria-label="Public key PEM"
+        placeholder="-----BEGIN PUBLIC KEY-----"
+        [value]="keyDraft()"
+        (input)="onKeyDraftInput($event)"
+      ></textarea>
+
+      <div class="key-modal-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="savePublicKey()"
+          [disabled]="keySaving() || !keyDraft().trim()"
+        >
+          <i class="pi pi-save" aria-hidden="true"></i>
+          <span>{{ keySaving() ? 'Saving...' : 'Save public key' }}</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="closeKeyModal()"
+          [disabled]="keySaving()"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+}

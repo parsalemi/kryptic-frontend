@@ -183,3 +183,84 @@
   text-overflow: ellipsis;
   margin-top: 0.375rem;
 }
+
+/* --------------------------- Resend request inbox -------------------------- */
+
+.resend-notice {
+  margin-bottom: 1rem;
+}
+
+.resend-inbox {
+  margin-bottom: 1rem;
+}
+
+.resend-inbox-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.resend-inbox-title > .pi {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+}
+
+.resend-inbox-title p {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.resend-inbox-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.resend-inbox-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--alert-warning-border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.resend-inbox-info {
+  flex: 1;
+  min-width: 11rem;
+}
+
+.resend-requester {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.resend-inbox-text {
+  margin-top: 0.125rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.resend-source {
+  font-style: italic;
+}
+
+.resend-unrecoverable {
+  color: var(--text-muted);
+}
+
+.resend-inbox-actions {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}

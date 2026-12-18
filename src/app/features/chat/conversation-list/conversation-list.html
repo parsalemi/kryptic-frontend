@@ -9,6 +9,92 @@
     </div>
   </div>
 
+  @if (resendNotice()) {
+    <div class="alert alert-success resend-notice" role="status">{{ resendNotice() }}</div>
+  }
+  @if (resendError()) {
+    <div class="alert alert-error resend-notice" role="alert">{{ resendError() }}</div>
+  }
+
+  @if (pendingResendRequests().length > 0) {
+    <section class="alert alert-warning resend-inbox" aria-label="Resend requests">
+      <div class="resend-inbox-title">
+        <i class="pi pi-bell" aria-hidden="true"></i>
+        <div>
+          <strong>
+            {{ pendingResendRequests().length }} resend request{{
+              pendingResendRequests().length === 1 ? '' : 's'
+            }}
+            waiting
+          </strong>
+          <p>
+            Someone can't read an old message and asked you to resend it encrypted for their
+            current key.
+          </p>
+        </div>
+      </div>
+      <ul class="resend-inbox-list">
+        @for (request of pendingResendRequests(); track request.id) {
+          @let preview = resendPreviews()[request.id];
+          <li class="resend-inbox-item">
+            <div class="resend-inbox-info">
+              <a
+                class="resend-requester profile-link"
+                [routerLink]="['/users', request.requester_id]"
+              >{{ request.requester_username || request.requester_id }}</a>
+              <div class="resend-inbox-text">
+                @if (preview) {
+                  @if (preview.recoverable) {
+                    <span class="resend-source">“{{ preview.text }}”</span>
+                  } @else {
+                    <span class="resend-unrecoverable">{{ preview.text }}</span>
+                  }
+                } @else {
+                  <span class="resend-source">Checking message…</span>
+                }
+              </div>
+            </div>
+            <div class="resend-inbox-actions">
+              @if (preview?.recoverable) {
+                <button
+                  class="btn btn-primary btn-sm"
+                  type="button"
+                  [disabled]="resendingIds().has(request.id)"
+                  (click)="resendRequest(request)"
+                >
+                  <i class="pi pi-send" aria-hidden="true"></i>
+                  <span>{{ resendingIds().has(request.id) ? 'Resending…' : 'Resend' }}</span>
+                </button>
+                <button
+                  class="btn btn-outline btn-sm"
+                  type="button"
+                  (click)="openResendConversation(request)"
+                >
+                  <i class="pi pi-comments" aria-hidden="true"></i>
+                  <span>Open</span>
+                </button>
+              } @else if (preview) {
+                <button class="btn btn-primary btn-sm" type="button" (click)="typeItAgain(request)">
+                  <i class="pi pi-pencil" aria-hidden="true"></i>
+                  <span>Type it again</span>
+                </button>
+              }
+              <button
+                class="btn btn-outline btn-sm"
+                type="button"
+                [disabled]="dismissingIds().has(request.id)"
+                (click)="dismissRequest(request)"
+              >
+                <i class="pi pi-times" aria-hidden="true"></i>
+                <span>{{ dismissingIds().has(request.id) ? 'Dismissing…' : 'Not now' }}</span>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   @if (error()) {
     <div class="alert alert-error">{{ error() }}</div>
   } @else if (loading()) {

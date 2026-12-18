@@ -14,6 +14,7 @@ import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { MessageService } from '../../../core/services/message.service';
+import { ResendService, ResendSourceError } from '../../../core/services/resend.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { UserService } from '../../../core/services/user.service';
 import {
@@ -21,6 +22,7 @@ import {
   decodeMessage,
   mediaPreviewText,
   MessageDto,
+  ResendRequestDto,
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
@@ -50,6 +52,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly userService = inject(UserService);
   private readonly messageService = inject(MessageService);
+  private readonly resendService = inject(ResendService);
   private readonly socket = inject(SocketService);
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
@@ -57,6 +60,8 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
   private currentUserId = '';
   private privateKeyPem = '';
+  private ownPublicKeyPem = '';
+  private resendPreviewToken = 0;
   private readonly profiles = new Map<string, PublicUser | null>();
   private readonly seenMessageIds = new Set<string>();
   private readonly subscriptions = new Subscription();
@@ -71,6 +76,17 @@ export class ConversationListPage implements OnInit, OnDestroy {
   protected readonly connected = this.socket.connected;
   /** Conversation awaiting confirmation before it is removed from the list. */
   protected readonly pendingRemoval = signal<ConversationEntry | null>(null);
+
+  /* ----------------------- Resend request inbox ----------------------- */
+  /** Pending resend requests from other users waiting for me to resend. */
+  protected readonly pendingResendRequests = signal<ResendRequestDto[]>([]);
+  protected readonly resendPreviews = signal<
+    Record<string, { text: string; recoverable: boolean }>
+  >({});
+  protected readonly resendingIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly dismissingIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly resendNotice = signal<string>('');
+  protected readonly resendError = signal<string>('');
 
   private readonly confirmDialog = viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
 
@@ -108,6 +124,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
       return;
     }
     this.currentUserId = me.id;
+    this.ownPublicKeyPem = me.publicKey;
 
     const keyPair = await loadKeyPair(me.id, me.publicKey || undefined);
     this.privateKeyPem = keyPair?.privateKeyPem ?? '';
@@ -124,6 +141,13 @@ export class ConversationListPage implements OnInit, OnDestroy {
     this.subscriptions.add(
       this.socket.presenceUpdate.subscribe((event) => this.handlePresence(event.userId, event.status)),
     );
+    this.subscriptions.add(
+      this.socket.resendRequested.subscribe((request) => this.handleResendRequested(request)),
+    );
+    this.subscriptions.add(
+      this.socket.resendRequestResolved.subscribe((request) => this.handleResendResolved(request)),
+    );
+    await this.loadPendingResendRequests();
   }
 
   async refresh(): Promise<void> {
@@ -250,6 +274,146 @@ export class ConversationListPage implements OnInit, OnDestroy {
           : entry,
       ),
     );
+  }
+
+  /* ------------------------- Resend request inbox ------------------------- */
+
+  private async loadPendingResendRequests(): Promise<void> {
+    try {
+      const requests = await this.messageService.getPendingResendRequests();
+      this.pendingResendRequests.set(requests);
+      await this.refreshResendPreviews();
+    } catch {
+      /* Non-fatal; pending requests load again on the next visit. */
+    }
+  }
+
+  /** Decrypt previews so the sender can review each request before resending. */
+  private async refreshResendPreviews(): Promise<void> {
+    const token = ++this.resendPreviewToken;
+    const requests = this.pendingResendRequests();
+    const previews: Record<string, { text: string; recoverable: boolean }> = {};
+    for (const request of requests) {
+      const preview = this.privateKeyPem
+        ? await this.resendService.previewOwnCopy(request.message, this.privateKeyPem)
+        : null;
+      previews[request.id] =
+        preview !== null
+          ? { text: preview, recoverable: true }
+          : {
+              text: 'Cannot recover this message from this browser.',
+              recoverable: false,
+            };
+    }
+    if (token === this.resendPreviewToken) {
+      this.resendPreviews.set(previews);
+    }
+  }
+
+  private handleResendRequested(request: ResendRequestDto): void {
+    if (request.sender_id !== this.currentUserId) {
+      return;
+    }
+    this.pendingResendRequests.update((requests) => {
+      const rest = requests.filter(
+        (item) => item.id !== request.id && item.message_id !== request.message_id,
+      );
+      return request.status === 'pending' ? [...rest, request] : rest;
+    });
+    void this.refreshResendPreviews();
+  }
+
+  private handleResendResolved(request: ResendRequestDto): void {
+    if (request.sender_id !== this.currentUserId) {
+      return;
+    }
+    this.removeResendRequest(request.id);
+  }
+
+  private removeResendRequest(requestId: string): void {
+    this.pendingResendRequests.update((requests) =>
+      requests.filter((item) => item.id !== requestId),
+    );
+    void this.refreshResendPreviews();
+  }
+
+  /** Sender action: re-encrypt the original message for the recipient's current key. */
+  protected async resendRequest(request: ResendRequestDto): Promise<void> {
+    if (this.resendingIds().has(request.id)) {
+      return;
+    }
+    this.setResendBusy(this.resendingIds, request.id, true);
+    this.resendNotice.set('');
+    this.resendError.set('');
+    try {
+      await this.resendService.resend(request, this.privateKeyPem, this.ownPublicKeyPem);
+      this.removeResendRequest(request.id);
+      this.resendNotice.set(
+        `Message resent to ${request.requester_username || 'the recipient'}.`,
+      );
+    } catch (err: unknown) {
+      if (err instanceof ResendSourceError) {
+        this.resendPreviews.update((previews) => ({
+          ...previews,
+          [request.id]: {
+            text: 'Cannot recover this message from this browser.',
+            recoverable: false,
+          },
+        }));
+        this.resendError.set(
+          'You cannot recover that message from this browser’s key. Type it again in the conversation instead.',
+        );
+      } else {
+        this.resendError.set(this.messageOf(err, 'Could not resend the message.'));
+      }
+    } finally {
+      this.setResendBusy(this.resendingIds, request.id, false);
+    }
+  }
+
+  /** Sender action: decline a request without resending. */
+  protected async dismissRequest(request: ResendRequestDto): Promise<void> {
+    if (this.dismissingIds().has(request.id)) {
+      return;
+    }
+    this.setResendBusy(this.dismissingIds, request.id, true);
+    this.resendError.set('');
+    try {
+      await this.messageService.dismissResendRequest(request.id);
+      this.removeResendRequest(request.id);
+    } catch (err: unknown) {
+      this.resendError.set(this.messageOf(err, 'Could not dismiss the resend request.'));
+    } finally {
+      this.setResendBusy(this.dismissingIds, request.id, false);
+    }
+  }
+
+  /** Open the conversation and focus its composer so the sender can retype. */
+  protected typeItAgain(request: ResendRequestDto): void {
+    void this.router.navigate(['/conversations', request.requester_id], {
+      queryParams: { compose: '1' },
+    });
+  }
+
+  /** Open the conversation the resend request came from. */
+  protected openResendConversation(request: ResendRequestDto): void {
+    void this.router.navigate(['/conversations', request.requester_id]);
+  }
+
+  private setResendBusy(
+    target: WritableSignal<ReadonlySet<string>>,
+    id: string,
+    busy: boolean,
+  ): void {
+    target.update((current) => {
+      const next = new Set(current);
+      if (busy) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
   }
 
   private otherIdOf(dto: MessageDto): string {

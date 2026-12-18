@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, Signal } from '@angular/core';
+import { computed, Injectable, inject, signal, Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { EncryptionService } from './encryption.service';
@@ -15,6 +15,7 @@ import {
   TwoFactorSetup,
   User,
   UserDtoData,
+  isAdminRole,
 } from '../models/user';
 
 interface LoginWireResponse {
@@ -141,6 +142,12 @@ export class AuthService {
   /** Reactive user profile. Populated during login, cleared during logout. */
   private readonly _user = signal<User | null>(null);
   readonly user: Signal<User | null> = this._user.asReadonly();
+
+  /** True for accounts that can open the admin panel (`admin` or `super_admin`). */
+  readonly isAdmin = computed(() => isAdminRole(this._user()?.role));
+
+  /** True only for the bootstrap super admin configured through ADMIN_USERNAME. */
+  readonly isSuperAdmin = computed(() => this._user()?.role === 'super_admin');
 
   /** POST an auth request, surfacing a readable backend message on failure. */
   private async post<T>(path: string, body: unknown, fallback: string): Promise<T> {

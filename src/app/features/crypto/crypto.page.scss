@@ -1,0 +1,137 @@
+.crypto-page {
+  max-width: 1100px;
+}
+
+.crypto-forms {
+  align-items: start;
+}
+
+/* The grid gap already spaces the cards; cancel the global stacked-card rule. */
+.crypto-forms .card + .card {
+  margin-top: 0;
+}
+
+.card-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.card-header h2 .pi {
+  color: var(--primary);
+  font-size: 1rem;
+}
+
+.copy-alert {
+  margin-bottom: 1rem;
+}
+
+form .field {
+  margin-bottom: 0.75rem;
+}
+
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mono-input,
+.output-text {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.run-alert {
+  margin-bottom: 0.75rem;
+}
+
+.run-button {
+  margin-top: 0.25rem;
+}
+
+/* ---------------------------- key status hint ---------------------------- */
+
+.key-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.key-source .pi {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--primary);
+}
+
+.key-source strong {
+  color: var(--text);
+}
+
+.key-source.missing .pi {
+  color: var(--text-error);
+}
+
+.key-source a {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* -------------------------------- outputs -------------------------------- */
+
+.output-head {
+  margin-top: 1rem;
+  margin-bottom: 0.375rem;
+}
+
+.output-head label {
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.output-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.output-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  color: var(--text-soft);
+  resize: vertical;
+}
+
+.decrypted-output {
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.output-text:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.output-text::placeholder {
+  color: var(--text-faint);
+}
+
+.copy-button {
+  flex-shrink: 0;
+}
