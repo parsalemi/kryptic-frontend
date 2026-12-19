@@ -62,6 +62,12 @@ export const routes: Routes = [
       import('./features/crypto/crypto.page').then((m) => m.CryptoPage),
   },
   {
+    path: 'settings/preferences',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/settings/preferences/preferences.page').then((m) => m.PreferencesPage),
+  },
+  {
     path: 'settings',
     canActivate: [authGuard],
     loadComponent: () =>

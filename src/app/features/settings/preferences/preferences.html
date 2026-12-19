@@ -1,0 +1,146 @@
+<div class="page preferences-page">
+  <div class="page-header">
+    <div class="header-copy">
+      <h1>Preferences</h1>
+      <p class="header-subtitle">Themes, backgrounds, and motion — saved on this device.</p>
+    </div>
+    <a class="btn btn-outline btn-sm" routerLink="/settings">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>Settings</span>
+    </a>
+  </div>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Colour theme</h2>
+      <span class="badge offline">saved on this device</span>
+    </div>
+    <p class="hint">
+      Pick a theme. Each card shows the measured WCAG contrast of its text against its background,
+      so you always know which themes stay readable.
+    </p>
+
+    <div class="theme-grid max-sm:grid-cols-1" role="group" aria-label="Colour theme">
+      @for (option of themes; track option.id) {
+        @let contrast = report(option);
+        <button
+          type="button"
+          class="theme-card"
+          [attr.aria-pressed]="theme() === option.id"
+          [class.selected]="theme() === option.id"
+          (click)="selectTheme(option.id)"
+        >
+          <span
+            class="theme-preview"
+            [style.background]="option.palette.background"
+            aria-hidden="true"
+          >
+            <span
+              class="preview-window"
+              [style.background]="option.palette.surface"
+              [style.border-color]="option.palette.border"
+            >
+              <span class="preview-row">
+                <span class="preview-dot" [style.background]="option.palette.gradient"></span>
+                <span class="preview-line" [style.background]="option.palette.text"></span>
+              </span>
+              <span class="preview-line short" [style.background]="option.palette.muted"></span>
+              <span class="preview-row end">
+                <span class="preview-bubble" [style.background]="option.palette.gradient"></span>
+              </span>
+            </span>
+          </span>
+
+          <span class="theme-body">
+            <span class="theme-title">
+              <span class="theme-name">{{ option.name }}</span>
+              @if (theme() === option.id) {
+                <span class="theme-current">active</span>
+              }
+            </span>
+            <span class="theme-description">{{ option.description }}</span>
+            <span class="contrast" [class.low]="!contrast.passesAA">
+              <span class="contrast-dot" aria-hidden="true"></span>
+              {{ contrastLabel(contrast) }}
+              <span class="contrast-ratio">{{ formatRatio(contrast.lowest) }}</span>
+            </span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <p class="theme-footnote">
+      Text, muted text, and primary text are all tested. Themes below 4.5:1 are flagged as low
+      contrast.
+    </p>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Animated background</h2>
+      <span class="badge offline">saved on this device</span>
+    </div>
+    <p class="hint">
+      Choose the backdrop behind the interface. All four styles are animated with a few
+      compositor-only layers, pause while the tab is hidden, and respect your reduced-motion
+      setting.
+    </p>
+
+    <div
+      class="background-grid max-sm:grid-cols-1"
+      role="group"
+      aria-label="Animated background style"
+    >
+      @for (option of backgrounds; track option.id) {
+        <button
+          type="button"
+          class="background-card"
+          [attr.aria-pressed]="background() === option.id"
+          [class.selected]="background() === option.id"
+          (click)="selectBackground(option.id)"
+        >
+          <span
+            class="background-preview"
+            [attr.data-background]="option.id"
+            aria-hidden="true"
+          ></span>
+          <span class="background-body">
+            <span class="background-title">
+              <span class="background-name">{{ option.name }}</span>
+              @if (background() === option.id) {
+                <span class="choice-current">active</span>
+              }
+            </span>
+            <span class="background-description">{{ option.description }}</span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <div class="preference">
+      <div class="preference-copy">
+        <span class="preference-title">Animate background</span>
+        <span class="preference-description">
+          Switch motion on or off for every background. When off, the selected backdrop is hidden to
+          save battery or calm the screen; page transitions are unaffected.
+        </span>
+      </div>
+      <button
+        type="button"
+        class="switch"
+        role="switch"
+        aria-label="Animate background"
+        [attr.aria-checked]="backgroundEnabled()"
+        (click)="toggleBackground()"
+      >
+        <span class="switch-thumb" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    @if (!backgroundEnabled()) {
+      <p class="motion-note">
+        Background animation is off. Turn it on to see {{ activeBackground().name }}.
+      </p>
+    }
+  </section>
+</div>

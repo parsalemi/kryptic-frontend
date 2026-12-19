@@ -146,6 +146,35 @@ client → server `join_conversation`, `send_message` (optional
 > `io('/socket.io')` treats the argument as a *namespace* and fails with
 > "Invalid namespace".
 
+## Themes, backgrounds, and preferences
+
+Settings live under `/settings` (the hub with links and short descriptions for
+**Account** and **Preferences**):
+
+* `/account` — profile, avatar, password, recovery codes, and encryption-key
+  backup/restore.
+* `/settings/preferences` — everything visual:
+  * **Eight colour themes**: the original `Violet Cipher`, default `Cipher
+    Terminal`, `Arctic Ledger`, `Ember Vault`, plus `Abyssal Tide` (deep teal),
+    `Sakura Paper` (soft blush), `Moss & Parchment` (warm earthy), and
+    `Obsidian Noir` (monochrome with crimson). Each card reports its measured
+    WCAG contrast, and every palette passes AA (`src/app/core/utils/contrast.spec.ts`).
+  * **Four animated backgrounds**: `Cipher Rain` (default animated encrypted
+    characters), `Aurora Veil`, `Pulse Grid`, and `Cipher Orbits`. All four are
+    optimized compositor-only CSS animations (transform/opacity on a few layers,
+    no canvas or per-frame JavaScript), pause while the browser tab is hidden,
+    drop secondary layers on low-memory devices, and stop under
+    `prefers-reduced-motion`.
+  * **Animate background** switch: one on/off control that applies to whichever
+    background is selected. Turning it off hides the decorative layer for all
+    styles without changing the chosen theme or background; page transitions
+    stay governed by the system reduced-motion setting.
+
+Theme, background style, and motion preferences are stored per browser in
+`localStorage` (`kryptic.theme`, `kryptic.background.id`, and
+`kryptic.background`). The inline script in `src/index.html` applies the saved
+theme before Angular boots to avoid a palette flash.
+
 ## Running locally (without Docker)
 
 1. Start the backend (from `../kryptic-backend`):
@@ -290,10 +319,12 @@ src/
       interceptors/  - tokenInterceptor, errorInterceptor
     features/
       auth/          - login, register, account (profile view/edit)
+      settings/      - settings hub + preferences (themes, backgrounds, motion)
       users/         - user-search
       chat/          - conversation-list, conversation-view
+      admin/         - admin overview, users, messages
     shared/
-      components/    - navbar
+      components/    - navbar, animated background, avatar
 ```
 
 ## Tech stack
