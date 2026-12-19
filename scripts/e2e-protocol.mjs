@@ -789,6 +789,53 @@ async function main() {
   const publicStatus = await statusOf(`/uploads/${mediaMessage.media_path}`, null);
   check('encrypted media is not publicly served', publicStatus === 404, `status=${publicStatus}`);
 
+  // Generic safe files use the same encrypted upload flow with type=file.
+  const genericUpload = await uploadMedia(
+    loginA.tokens.accessToken,
+    cipherMedia,
+    'file',
+  );
+  check(
+    'generic file upload returns file type',
+    typeof genericUpload?.id === 'string' && genericUpload?.type === 'file',
+    JSON.stringify(genericUpload),
+  );
+  const genericEnvelope = JSON.stringify({
+    v: 2,
+    text: 'report attached',
+    media: {
+      ...mediaMetadata,
+      id: genericUpload.id,
+      type: 'file',
+      mime: 'application/pdf',
+      name: 'report.pdf',
+    },
+  });
+  const genericPayload = await encryptFor(recipientPem, genericEnvelope, senderPem);
+  const genericEventPromise = once(socketB, 'new_message');
+  const genericAck = await emitAck(socketA, 'send_message', {
+    receiverId: userB.user.id,
+    ...genericPayload,
+    mediaId: genericUpload.id,
+    mediaType: 'file',
+  });
+  const genericEvent = await genericEventPromise;
+  check(
+    'generic file message is accepted with media_type file',
+    genericAck?.ok === true &&
+      genericEvent?.message?.media_type === 'file' &&
+      genericEvent?.message?.media_id === genericUpload.id,
+    JSON.stringify({ ack: genericAck, type: genericEvent?.message?.media_type }),
+  );
+  const genericDownload = await downloadMedia(
+    loginB.tokens.accessToken,
+    genericUpload.id,
+  );
+  check(
+    'recipient downloads encrypted generic file bytes',
+    genericDownload.length === cipherMedia.length,
+  );
+
   // ---------------------------------------------------------------
   // Resend requests: the recipient replaced their key pair and can no
   // longer read old messages, so they ask the sender to resend them

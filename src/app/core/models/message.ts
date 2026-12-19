@@ -12,7 +12,7 @@ import { PublicUser, UserStatus } from './user';
  * the backend never sees file names, MIME types, media keys or IVs.
  */
 
-export type MediaType = 'image' | 'video' | 'audio';
+export type MediaType = 'image' | 'video' | 'audio' | 'file';
 
 /** Metadata needed to download and decrypt one media attachment. */
 export interface MediaMetadata {
@@ -212,6 +212,9 @@ export function mediaPreviewText(text: string, mediaType?: MediaType): string {
   const trimmed = text.trim();
 
   if (mediaType) {
+    if (mediaType === 'file') {
+      return trimmed ? `📄 ${truncate(trimmed, 34)}` : '📄 File';
+    }
     const icon =
       mediaType === 'image' ? '📷' : mediaType === 'video' ? '🎬' : '🎤';
     const label =
@@ -254,7 +257,12 @@ function parseMediaMetadata(value: unknown): MediaMetadata | null {
 }
 
 function isMediaType(value: unknown): value is MediaType {
-  return value === 'image' || value === 'video' || value === 'audio';
+  return (
+    value === 'image' ||
+    value === 'video' ||
+    value === 'audio' ||
+    value === 'file'
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
