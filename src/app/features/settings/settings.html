@@ -4,35 +4,37 @@
     <span class="badge online">end-to-end encrypted</span>
   </div>
 
-  <section class="card account-entry">
+  <a class="card entry-card account-entry" routerLink="/account">
     <div class="card-header">
       <h2>Account</h2>
-      @if (user(); as currentUser) {
-        <span class="badge online">{{ currentUser.username }}</span>
-      }
+      <span class="entry-badges">
+        @if (user(); as currentUser) {
+          <span class="badge online">{{ currentUser.username }}</span>
+        }
+        <span class="entry-arrow" aria-hidden="true">
+          <i class="pi pi-arrow-right"></i>
+        </span>
+      </span>
     </div>
     <p class="hint">
       Update your username or password, copy or restore encryption keys, and regenerate your
       one-time recovery codes.
     </p>
-    <a class="btn btn-outline" routerLink="/account">
-      <i class="pi pi-user" aria-hidden="true"></i>
-      <span>Open account settings</span>
-    </a>
-  </section>
+  </a>
 
-  <section class="card preferences-entry">
+  <a class="card entry-card preferences-entry" routerLink="/settings/preferences">
     <div class="card-header">
       <h2>Preferences</h2>
-      <span class="badge offline">saved on this device</span>
+      <span class="entry-badges">
+        <span class="badge offline">saved on this device</span>
+        <span class="entry-arrow" aria-hidden="true">
+          <i class="pi pi-arrow-right"></i>
+        </span>
+      </span>
     </div>
     <p class="hint">
       Pick a colour theme, choose one of four animated backgrounds, and turn background motion on or
       off. Appearance choices are stored only in this browser.
     </p>
-    <a class="btn btn-outline" routerLink="/settings/preferences">
-      <i class="pi pi-palette" aria-hidden="true"></i>
-      <span>Open preferences</span>
-    </a>
-  </section>
+  </a>
 </div>
