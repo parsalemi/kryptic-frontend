@@ -146,6 +146,28 @@ client → server `join_conversation`, `send_message` (optional
 > `io('/socket.io')` treats the argument as a *namespace* and fails with
 > "Invalid namespace".
 
+## Crypto tools (`/crypto`)
+
+`/crypto` is a client-side toolbox for encrypting and decrypting messages and
+files for another Kryptic user.
+
+* **Encrypt** takes a message textarea or a **Choose file** picker. Any file
+  format is accepted for local encryption (text, media, archives and binary
+  files included), up to 50 MB, and encrypted as raw bytes. The recipient's
+  RSA-4096 public key wraps a fresh AES-256-GCM session key; the displayable
+  format keeps the standard `kryptic-encrypted-message` JSON envelope for text
+  and uses a `kryptic-encrypted-file` v1 envelope for files (file name, MIME
+  type, byte size, ciphertext, wrapped session key, IV and auth tag). File
+  name/MIME/size are also authenticated as AES-GCM additional data, so metadata
+  tampering fails decryption. File results are downloaded as `<name>.kryptic`
+  JSON blocks; message results can be copied as JSON.
+* **Decrypt** accepts either a pasted encrypted block or a **Choose file**
+  picker for a `.kryptic`/encrypted JSON file. It uses the signed-in account's
+  private key already stored in IndexedDB (never uploaded or exported), checks
+  the envelope and file size, and shows text in the output box or offers a
+  download for decrypted files. Nothing on this page is uploaded to the
+  server, and files are not opened automatically.
+
 ## Themes, backgrounds, and preferences
 
 Settings live under `/settings` (the hub with links and short descriptions for
@@ -322,6 +344,7 @@ src/
       settings/      - settings hub + preferences (themes, backgrounds, motion)
       users/         - user-search
       chat/          - conversation-list, conversation-view
+      crypto/        - stand-alone message/file encrypt and decrypt tools
       admin/         - admin overview, users, messages
     shared/
       components/    - navbar, animated background, avatar
