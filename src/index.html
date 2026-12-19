@@ -22,7 +22,7 @@
     (function () {
       try {
         var stored = localStorage.getItem('kryptic.theme');
-        var themes = ['violet', 'terminal', 'arctic', 'ember'];
+        var themes = ['violet', 'terminal', 'arctic', 'ember', 'ocean', 'sakura', 'moss', 'noir'];
         var theme = stored && themes.indexOf(stored) !== -1 ? stored : 'terminal';
         document.documentElement.setAttribute('data-theme', theme);
       } catch (e) {
