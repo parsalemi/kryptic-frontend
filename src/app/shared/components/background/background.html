@@ -1,0 +1,24 @@
+<div class="background-scene" [attr.data-variant]="variant()" aria-hidden="true">
+  @switch (variant()) {
+    @case ('cipher-rain') {
+      <div class="cipher-layer primary"></div>
+      <div class="cipher-layer accent"></div>
+    }
+    @case ('aurora') {
+      <div class="aurora-layer one"></div>
+      <div class="aurora-layer two"></div>
+      <div class="aurora-layer three"></div>
+    }
+    @case ('grid') {
+      <div class="grid-field"></div>
+      <div class="grid-scan"></div>
+    }
+    @case ('orbits') {
+      <div class="orbit-ring one"></div>
+      <div class="orbit-ring two"></div>
+      <div class="orbit-sweep"></div>
+      <div class="orbit-arm one"></div>
+      <div class="orbit-arm two"></div>
+    }
+  }
+</div>

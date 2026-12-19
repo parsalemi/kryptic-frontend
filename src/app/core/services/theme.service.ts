@@ -1,7 +1,15 @@
 import { Injectable, Signal, signal } from '@angular/core';
 
 /** Theme identifiers are also the `data-theme` attribute values. */
-export type ThemeId = 'violet' | 'terminal' | 'arctic' | 'ember';
+export type ThemeId =
+  | 'violet'
+  | 'terminal'
+  | 'arctic'
+  | 'ember'
+  | 'ocean'
+  | 'sakura'
+  | 'moss'
+  | 'noir';
 
 /** Colours needed to render a faithful miniature preview of a theme. */
 export interface ThemePalette {
@@ -86,6 +94,62 @@ export const THEMES: readonly ThemeOption[] = [
       muted: '#c7b3a3',
       primary: '#f59e0b',
       gradient: 'linear-gradient(90deg, #fbbf24 0%, #fb7185 100%)',
+    },
+  },
+  {
+    id: 'ocean',
+    name: 'Abyssal Tide',
+    description: 'Deep-sea teal with bioluminescent cyan light from below.',
+    palette: {
+      background: '#041217',
+      surface: '#081b21',
+      border: '#163d42',
+      text: '#e6fffb',
+      muted: '#6ad9d1',
+      primary: '#22d3ee',
+      gradient: 'linear-gradient(90deg, #67e8f9 0%, #5eead4 100%)',
+    },
+  },
+  {
+    id: 'sakura',
+    name: 'Sakura Paper',
+    description: 'Soft blush paper with plum ink and rose accents.',
+    palette: {
+      background: '#fff5f8',
+      surface: '#ffffff',
+      border: '#f0cfdb',
+      text: '#3d1226',
+      muted: '#8a4a64',
+      primary: '#be185d',
+      gradient: 'linear-gradient(90deg, #db2777 0%, #7c3aed 100%)',
+    },
+  },
+  {
+    id: 'moss',
+    name: 'Moss & Parchment',
+    description: 'Warm parchment and forest green for a calm, earthy room.',
+    palette: {
+      background: '#f6f1e2',
+      surface: '#fffdf5',
+      border: '#ddd8c2',
+      text: '#1e2a18',
+      muted: '#586b47',
+      primary: '#2f6f3e',
+      gradient: 'linear-gradient(90deg, #2f6f3e 0%, #c2410c 100%)',
+    },
+  },
+  {
+    id: 'noir',
+    name: 'Obsidian Noir',
+    description: 'Gallery-black monochrome with a sharp crimson accent.',
+    palette: {
+      background: '#09090b',
+      surface: '#111113',
+      border: '#27272a',
+      text: '#fafafa',
+      muted: '#a1a1aa',
+      primary: '#fb7185',
+      gradient: 'linear-gradient(90deg, #ffffff 0%, #fb7185 100%)',
     },
   },
 ];

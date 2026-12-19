@@ -4,8 +4,9 @@ import type { AvatarId } from '../models/avatar';
 /**
  * Local list of chat partners.
  *
- * The backend soft-deletes messages 30 minutes after they are read. Once that
- * happens the conversation disappears from `GET /messages/conversations`, so
+ * The backend hard-deletes messages 30 minutes after they are read (and unread
+ * messages 7 days after they are sent). Once that happens the conversation
+ * disappears from `GET /messages/conversations`, so
  * the contact would be lost even though no explicit action was taken. Keeping a
  * small browser-side list of partners lets the conversation list retain the
  * contact and lets the user remove that entry without touching any messages.

@@ -21,88 +21,18 @@
     </a>
   </section>
 
-  <section class="card">
+  <section class="card preferences-entry">
     <div class="card-header">
-      <h2>Appearance</h2>
+      <h2>Preferences</h2>
       <span class="badge offline">saved on this device</span>
     </div>
     <p class="hint">
-      Pick a theme. Each card shows the measured WCAG contrast of its text against its background,
-      so you always know which themes stay readable.
+      Pick a colour theme, choose one of four animated backgrounds, and turn background motion on or
+      off. Appearance choices are stored only in this browser.
     </p>
-
-    <div class="theme-grid max-sm:grid-cols-1" role="group" aria-label="Colour theme">
-      @for (option of themes; track option.id) {
-        @let contrast = report(option);
-        <button
-          type="button"
-          class="theme-card"
-          [attr.aria-pressed]="theme() === option.id"
-          [class.selected]="theme() === option.id"
-          (click)="selectTheme(option.id)"
-        >
-          <span
-            class="theme-preview"
-            [style.background]="option.palette.background"
-            aria-hidden="true"
-          >
-            <span
-              class="preview-window"
-              [style.background]="option.palette.surface"
-              [style.border-color]="option.palette.border"
-            >
-              <span class="preview-row">
-                <span class="preview-dot" [style.background]="option.palette.gradient"></span>
-                <span class="preview-line" [style.background]="option.palette.text"></span>
-              </span>
-              <span class="preview-line short" [style.background]="option.palette.muted"></span>
-              <span class="preview-row end">
-                <span class="preview-bubble" [style.background]="option.palette.gradient"></span>
-              </span>
-            </span>
-          </span>
-
-          <span class="theme-body">
-            <span class="theme-title">
-              <span class="theme-name">{{ option.name }}</span>
-              @if (theme() === option.id) {
-                <span class="theme-current">active</span>
-              }
-            </span>
-            <span class="theme-description">{{ option.description }}</span>
-            <span class="contrast" [class.low]="!contrast.passesAA">
-              <span class="contrast-dot" aria-hidden="true"></span>
-              {{ contrastLabel(contrast) }}
-              <span class="contrast-ratio">{{ formatRatio(contrast.lowest) }}</span>
-            </span>
-          </span>
-        </button>
-      }
-    </div>
-
-    <p class="theme-footnote">
-      Text, muted text, and primary text are all tested. Themes below 4.5:1 are flagged as low
-      contrast.
-    </p>
-
-    <div class="preference">
-      <div class="preference-copy">
-        <span class="preference-title">Animated cipher background</span>
-        <span class="preference-description">
-          Drifting cipher glyphs behind the interface. Turn it off to save battery or calm the
-          screen; page animations stay on.
-        </span>
-      </div>
-      <button
-        type="button"
-        class="switch"
-        role="switch"
-        aria-label="Animated cipher background"
-        [attr.aria-checked]="backgroundEnabled()"
-        (click)="toggleBackground()"
-      >
-        <span class="switch-thumb" aria-hidden="true"></span>
-      </button>
-    </div>
+    <a class="btn btn-outline" routerLink="/settings/preferences">
+      <i class="pi pi-palette" aria-hidden="true"></i>
+      <span>Open preferences</span>
+    </a>
   </section>
 </div>
