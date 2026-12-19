@@ -80,17 +80,23 @@ stores ciphertext and cannot read them.
   required if a registration was abandoned before enrolment finished: signing in
   resumes the QR/key setup instead of granting access.
 
-### Encrypted media (images, audio, video)
+### Encrypted attachments (documents, images, audio, video)
 
-Attachments use the same model, with a second layer for the file bytes:
+Chat attachments use the same model, with a second layer for the file bytes.
+The composer's **Choose file** picker accepts a safe allowlist of formats:
+images, audio, video, text/markdown/CSV/JSON/XML/log files, PDFs, Microsoft
+Office and OpenDocument files, EPUB, and common ZIP/TAR/GZIP/7z/RAR archives.
+Executables, scripts, HTML pages and unknown extensions are rejected and
+listed with a clear validation message. All selected files are queued with
+preview, size and remove controls before sending.
 
 1. The file is encrypted in the browser with a **fresh AES-256-GCM key + IV**.
-2. Only the resulting **ciphertext** is uploaded (`POST /api/media?type=…`); the
-   server stores it as an opaque blob and never sees the file or its key.
-3. The media key, IV, MIME type, file name and size are placed in a versioned
-   JSON envelope (`{ v: 2, text, media }`) which is then encrypted as normal
-   message content. The recipient gets the media key only by decrypting the
-   message.
+2. Only the resulting **ciphertext** is uploaded (`POST /api/media?type=…`);
+   the server stores it as an opaque blob and never sees the file or its key.
+3. The attachment key, IV, MIME type, file name and size are placed in a
+   versioned JSON envelope (`{ v: 2, text, media }`) which is then encrypted as
+   normal message content. The recipient gets the attachment key only by
+   decrypting the message.
 4. On render, the client downloads the ciphertext (`GET /api/media/:id`),
    decrypts it locally and shows a Blob URL. Only the two participants of the
    message can download a file; anyone else gets a 404.
@@ -100,14 +106,15 @@ Attachments use the same model, with a second layer for the file bytes:
    returns to the chat.
 6. Up to 10 files can be queued and sent together. Each file becomes its own
    encrypted message (so ordering and receipts stay per attachment); the
-   caption applies to the first attachment.
+   caption applies to the first attachment. Images, video and audio render
+   inline; generic files show a download card that saves the decrypted bytes.
 
 Attachments are capped at 50 MB. The backend stores them under
 `uploads/media/<uploaderId>/` (not publicly served), links them to the message
 row, and deletes the file together with the message when it expires. Messages
 are permanently removed from the database 30 minutes after they are read, or
 7 days after they are sent if still unread; pending resend requests keep their
-source message until resolved. Resending a media message reuses the sender's
+source message until resolved. Resending an attachment message reuses the sender's
 existing uploaded file (same `mediaId`/`mediaType`) on the new resent message
 row; the file is kept while any active message still references it.
 

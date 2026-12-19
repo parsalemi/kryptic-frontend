@@ -17,9 +17,9 @@ import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import {
+  ATTACHMENT_ACCEPT,
   formatBytes,
   MAX_MEDIA_BYTES,
-  MEDIA_ACCEPT,
   MediaService,
   resolveMediaType,
 } from '../../../core/services/media.service';
@@ -172,7 +172,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   protected readonly dismissingIds = signal<ReadonlySet<string>>(new Set());
   protected readonly resendError = signal<string>('');
 
-  protected readonly mediaAccept = MEDIA_ACCEPT;
+  protected readonly mediaAccept = ATTACHMENT_ACCEPT;
 
   /** Id of the image currently shown in the full-screen viewer, if any. */
   protected readonly viewerMessageId = signal<string | null>(null);
@@ -1144,7 +1144,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
       const type = resolveMediaType(file);
       if (!type) {
-        errors.push(`${file.name}: unsupported file type.`);
+        errors.push(
+          `${file.name}: unsupported file type. Choose a safe document, image, audio or video.`,
+        );
         continue;
       }
       if (file.size === 0) {
@@ -1192,6 +1194,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   /** Emoji shown in the composer for a queued attachment. */
   pendingIcon(type: MediaType): string {
+    if (type === 'file') {
+      return '📄';
+    }
     return type === 'image' ? '📷' : type === 'video' ? '🎬' : '🎤';
   }
 

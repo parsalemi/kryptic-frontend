@@ -300,6 +300,20 @@
                     preload="metadata"
                   ></audio>
                 }
+                @case ('file') {
+                  <a
+                    class="btn media-file"
+                    [href]="attachment.url"
+                    [attr.download]="attachment.name"
+                    [attr.aria-label]="'Download ' + attachment.name"
+                  >
+                    <span class="media-file-icon" aria-hidden="true">
+                      <i class="pi pi-file"></i>
+                    </span>
+                    <span class="media-file-label">Download file</span>
+                    <i class="pi pi-download" aria-hidden="true"></i>
+                  </a>
+                }
               }
             }
 
@@ -428,10 +442,11 @@
           type="button"
           (click)="fileInput.click()"
           [disabled]="sending()"
-          title="Attach images, audio or video files (up to 10)"
-          aria-label="Attach file"
+          title="Choose a safe file to encrypt and send (up to 10)"
+          aria-label="Choose file"
         >
           <i class="pi pi-paperclip" aria-hidden="true"></i>
+          <span>Choose file</span>
         </button>
         <input
           #fileInput

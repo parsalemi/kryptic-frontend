@@ -6,14 +6,8 @@ import { MediaMetadata, MediaType } from '../models/message';
 
 /** Must match the backend's MEDIA.MAX_FILE_SIZE_BYTES. */
 export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
-export const MEDIA_ACCEPT = 'image/*,video/*,audio/*';
 
-interface MediaUploadResponse {
-  id: string;
-  type: MediaType;
-  size: number;
-}
-
+/** MIME map for the user-friendly, safe file types accepted in chat. */
 const EXTENSION_MIME: Readonly<Record<string, string>> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -40,13 +34,59 @@ const EXTENSION_MIME: Readonly<Record<string, string>> = {
   flac: 'audio/flac',
   opus: 'audio/opus',
   weba: 'audio/webm',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  markdown: 'text/markdown',
+  csv: 'text/csv',
+  tsv: 'text/tab-separated-values',
+  json: 'application/json',
+  xml: 'application/xml',
+  yaml: 'application/yaml',
+  yml: 'application/yaml',
+  log: 'text/plain',
+  rtf: 'application/rtf',
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  epub: 'application/epub+zip',
+  zip: 'application/zip',
+  '7z': 'application/x-7z-compressed',
+  rar: 'application/vnd.rar',
+  tar: 'application/x-tar',
+  gz: 'application/gzip',
+  tgz: 'application/gzip',
+  bin: 'application/octet-stream',
 };
 
+const SAFE_MIME_TYPES = new Set(Object.values(EXTENSION_MIME));
+
+/** Extensions offered by the chat composer's file picker. */
+export const SAFE_FILE_ACCEPT = Object.keys(EXTENSION_MIME)
+  .map((extension) => `.${extension}`)
+  .join(',');
+
+/** @deprecated use SAFE_FILE_ACCEPT. Kept for existing imports. */
+export const MEDIA_ACCEPT = SAFE_FILE_ACCEPT;
+export const ATTACHMENT_ACCEPT = SAFE_FILE_ACCEPT;
+
+interface MediaUploadResponse {
+  id: string;
+  type: MediaType;
+  size: number;
+}
+
 /**
- * Client-side media pipeline.
+ * Client-side attachment pipeline.
  *
  * Encrypts the file locally, uploads only ciphertext, and (on the receiving
- * side) downloads + decrypts the bytes for rendering.
+ * side) downloads + decrypts the bytes for rendering or download.
  */
 @Injectable({ providedIn: 'root' })
 export class MediaService {
@@ -55,19 +95,21 @@ export class MediaService {
 
   /**
    * Encrypt a file and upload it. The returned metadata goes inside the
-   * encrypted message envelope; the media key never reaches the server.
+   * encrypted message envelope; the attachment key never reaches the server.
    */
   async encryptAndUpload(file: File): Promise<MediaMetadata> {
     const type = resolveMediaType(file);
     if (!type) {
-      throw new Error('Unsupported file type. Choose an image, audio or video file.');
+      throw new Error(
+        'Unsupported file type. Choose a safe document, image, audio or video file.',
+      );
     }
     if (file.size === 0) {
       throw new Error('The selected file is empty.');
     }
     if (file.size > MAX_MEDIA_BYTES) {
       throw new Error(
-        `Media files must be ${formatBytes(MAX_MEDIA_BYTES)} or smaller.`,
+        `Attachments must be ${formatBytes(MAX_MEDIA_BYTES)} or smaller.`,
       );
     }
 
@@ -81,7 +123,7 @@ export class MediaService {
     );
 
     if (!response?.id) {
-      throw new Error('Media upload failed.');
+      throw new Error('Attachment upload failed.');
     }
 
     return {
@@ -95,7 +137,7 @@ export class MediaService {
     };
   }
 
-  /** Download the ciphertext and decrypt it for a Blob URL. */
+  /** Download the ciphertext and decrypt it for a Blob. */
   async downloadAndDecrypt(metadata: MediaMetadata): Promise<Blob> {
     const encrypted = await firstValueFrom(
       this.api.getBinary(`/media/${encodeURIComponent(metadata.id)}`),
@@ -111,23 +153,35 @@ export class MediaService {
   }
 }
 
-/** Determine whether a file is an accepted image, video or audio attachment. */
+/**
+ * Determine whether a file is an accepted, safe chat attachment. Images,
+ * audio and video keep their dedicated types; documents, text, archives and
+ * other safe binary formats use the generic `file` type.
+ */
 export function resolveMediaType(file: File): MediaType | null {
-  const fromMime = mediaTypeFromMime(file.type);
-  if (fromMime) {
-    return fromMime;
-  }
   const extension = extensionOf(file.name);
-  return extension ? mediaTypeFromMime(EXTENSION_MIME[extension] ?? '') : null;
+  if (extension) {
+    const mapped = EXTENSION_MIME[extension];
+    return mapped ? attachmentTypeForMime(mapped) : null;
+  }
+  return attachmentTypeForMime(normalizeMime(file.type));
 }
 
-/** Best-effort MIME type for a file (used for the decrypted Blob). */
+/** Best-effort MIME type for a file (used for the encrypted metadata / Blob). */
 export function resolveMimeType(file: File, type: MediaType): string {
-  if (file.type.startsWith(`${type}/`)) {
-    return file.type;
-  }
   const extension = extensionOf(file.name);
-  return (extension && EXTENSION_MIME[extension]) || 'application/octet-stream';
+  const mapped = extension ? EXTENSION_MIME[extension] : '';
+  if (mapped) {
+    return mapped;
+  }
+  const raw = normalizeMime(file.type);
+  if (type === 'file' && SAFE_MIME_TYPES.has(raw)) {
+    return raw;
+  }
+  if (raw.startsWith(`${type}/`)) {
+    return raw;
+  }
+  return 'application/octet-stream';
 }
 
 /** Human-readable file size. */
@@ -144,7 +198,7 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
 }
 
-function mediaTypeFromMime(mime: string): MediaType | null {
+function attachmentTypeForMime(mime: string): MediaType | null {
   if (mime.startsWith('image/')) {
     return 'image';
   }
@@ -154,10 +208,19 @@ function mediaTypeFromMime(mime: string): MediaType | null {
   if (mime.startsWith('audio/')) {
     return 'audio';
   }
-  return null;
+  return SAFE_MIME_TYPES.has(mime) ? 'file' : null;
+}
+
+function normalizeMime(mime: string): string {
+  return mime.split(';', 1)[0].trim().toLowerCase();
 }
 
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
 }
+
+/** Allowed extensions exposed for docs/tests. */
+export const ALLOWED_ATTACHMENT_EXTENSIONS = Object.freeze(
+  Object.keys(EXTENSION_MIME),
+);
