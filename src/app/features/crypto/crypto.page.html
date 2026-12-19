@@ -18,8 +18,9 @@
         <h2><i class="pi pi-lock" aria-hidden="true"></i> Encrypt</h2>
       </div>
       <p class="hint">
-        Encrypt a message for someone using their public key. The output block contains
-        everything the recipient needs to decrypt it (except their private key).
+        Encrypt a message or any file for someone using their public key. The output
+        block contains everything the recipient needs to decrypt it (except their
+        private key).
       </p>
 
       <form [formGroup]="encryptForm" (ngSubmit)="encrypt()" novalidate>
@@ -31,13 +32,62 @@
             rows="4"
             placeholder="Type the secret message..."
             autocomplete="off"
-            required
+            [readOnly]="!!encryptFile()"
           ></textarea>
           @if (
             encryptForm.get('message')?.touched &&
             encryptForm.get('message')?.invalid
           ) {
             <span class="field-hint error">Enter a message to encrypt.</span>
+          }
+        </div>
+
+        <div class="field file-field">
+          <div class="file-picker-row">
+            <input
+              #encryptFileInput
+              class="file-input"
+              type="file"
+              (change)="onEncryptFileSelected($event)"
+            />
+            <button
+              type="button"
+              class="btn btn-outline file-picker-button"
+              (click)="encryptFileInput.click()"
+              [disabled]="encryptBusy()"
+              aria-label="Choose file to encrypt"
+            >
+              <i class="pi pi-folder-open" aria-hidden="true"></i>
+              <span>Choose file</span>
+            </button>
+            <span class="file-picker-hint">
+              Any file type up to {{ maxFileSizeLabel }}. Files are encrypted as raw
+              bytes and never leave this browser.
+            </span>
+          </div>
+
+          @if (encryptFile(); as file) {
+            <div class="selected-file">
+              <span class="selected-file-icon" aria-hidden="true">
+                <i class="pi pi-file"></i>
+              </span>
+              <div class="selected-file-info">
+                <span class="selected-file-name">{{ file.name }}</span>
+                <span class="selected-file-meta">
+                  {{ formatFileSize(file.size) }} · the file will be encrypted instead
+                  of the message text
+                </span>
+              </div>
+              <button
+                class="btn-icon file-remove"
+                type="button"
+                (click)="removeEncryptFile()"
+                [disabled]="encryptBusy()"
+                [attr.aria-label]="'Remove ' + file.name"
+              >
+                <i class="pi pi-times" aria-hidden="true"></i>
+              </button>
+            </div>
           }
         </div>
 
@@ -77,40 +127,72 @@
             [class.pi-spin]="encryptBusy()"
             aria-hidden="true"
           ></i>
-          <span>{{ encryptBusy() ? 'Encrypting…' : 'Encrypt message' }}</span>
+          <span>
+            {{
+              encryptBusy()
+                ? 'Encrypting…'
+                : encryptFile()
+                  ? 'Encrypt file'
+                  : 'Encrypt message'
+            }}
+          </span>
         </button>
       </form>
 
       <div class="output-head">
-        <label for="crypto-encrypt-output">Encrypted output</label>
+        <span class="output-label">Encrypted output</span>
       </div>
-      <div class="output-row">
-        <textarea
-          id="crypto-encrypt-output"
-          class="output-text"
-          rows="10"
-          readonly
-          spellcheck="false"
-          placeholder="The encrypted block appears here."
-          aria-label="Encrypted output"
-          [value]="encryptOutput()"
-        ></textarea>
-        <button
-          type="button"
-          class="btn btn-outline btn-sm copy-button"
-          aria-label="Copy encrypted output"
-          [disabled]="!encryptOutput()"
-          (click)="copyOutput('encrypt')"
-        >
-          <i
-            class="pi"
-            [class.pi-check]="copied() === 'encrypt'"
-            [class.pi-copy]="copied() !== 'encrypt'"
-            aria-hidden="true"
-          ></i>
-          <span>{{ copied() === 'encrypt' ? 'Copied' : 'Copy' }}</span>
-        </button>
-      </div>
+
+      @if (encryptedFile(); as result) {
+        <div class="file-result" role="status">
+          <span class="file-result-icon" aria-hidden="true">
+            <i class="pi pi-file"></i>
+          </span>
+          <div class="file-result-info">
+            <span class="file-result-name">{{ result.name }}</span>
+            <span class="file-result-meta">
+              Encrypted {{ formatFileSize(result.size) }} block · download and share it
+              with the recipient
+            </span>
+          </div>
+          <a
+            class="btn btn-primary btn-sm download-button"
+            [href]="result.url"
+            [attr.download]="result.name"
+          >
+            <i class="pi pi-download" aria-hidden="true"></i>
+            <span>Download encrypted file</span>
+          </a>
+        </div>
+      } @else {
+        <div class="output-row">
+          <textarea
+            id="crypto-encrypt-output"
+            class="output-text"
+            rows="10"
+            readonly
+            spellcheck="false"
+            placeholder="The encrypted block appears here."
+            aria-label="Encrypted output"
+            [value]="encryptOutput()"
+          ></textarea>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm copy-button"
+            aria-label="Copy encrypted output"
+            [disabled]="!encryptOutput()"
+            (click)="copyOutput('encrypt')"
+          >
+            <i
+              class="pi"
+              [class.pi-check]="copied() === 'encrypt'"
+              [class.pi-copy]="copied() !== 'encrypt'"
+              aria-hidden="true"
+            ></i>
+            <span>{{ copied() === 'encrypt' ? 'Copied' : 'Copy' }}</span>
+          </button>
+        </div>
+      }
     </section>
 
     <!-- ------------------------------ decrypt ------------------------------ -->
@@ -119,8 +201,9 @@
         <h2><i class="pi pi-lock-open" aria-hidden="true"></i> Decrypt</h2>
       </div>
       <p class="hint">
-        Paste an encrypted block to read it. It is decrypted with the private key saved in
-        this browser for the signed-in account; the key stays on this device.
+        Paste an encrypted block or choose an encrypted file to read it. It is
+        decrypted with the private key saved in this browser for the signed-in
+        account; the key stays on this device.
       </p>
 
       @switch (keyStatus()) {
@@ -169,13 +252,62 @@
             placeholder="Paste the encrypted JSON block here..."
             autocomplete="off"
             spellcheck="false"
-            required
+            [readOnly]="!!decryptFile()"
           ></textarea>
           @if (
             decryptForm.get('encryptedText')?.touched &&
             decryptForm.get('encryptedText')?.invalid
           ) {
             <span class="field-hint error">Paste the encrypted text to decrypt.</span>
+          }
+        </div>
+
+        <div class="field file-field">
+          <div class="file-picker-row">
+            <input
+              #decryptFileInput
+              class="file-input"
+              type="file"
+              [attr.accept]="decryptFileAccept"
+              (change)="onDecryptFileSelected($event)"
+            />
+            <button
+              type="button"
+              class="btn btn-outline file-picker-button"
+              (click)="decryptFileInput.click()"
+              [disabled]="decryptBusy()"
+              aria-label="Choose encrypted file to decrypt"
+            >
+              <i class="pi pi-folder-open" aria-hidden="true"></i>
+              <span>Choose file</span>
+            </button>
+            <span class="file-picker-hint">
+              Choose a downloaded .kryptic file or an encrypted JSON block.
+            </span>
+          </div>
+
+          @if (decryptFile(); as file) {
+            <div class="selected-file">
+              <span class="selected-file-icon" aria-hidden="true">
+                <i class="pi pi-file"></i>
+              </span>
+              <div class="selected-file-info">
+                <span class="selected-file-name">{{ file.name }}</span>
+                <span class="selected-file-meta">
+                  {{ formatFileSize(file.size) }} · the selected file will be decrypted
+                  instead of the pasted text
+                </span>
+              </div>
+              <button
+                class="btn-icon file-remove"
+                type="button"
+                (click)="removeDecryptFile()"
+                [disabled]="decryptBusy()"
+                [attr.aria-label]="'Remove ' + file.name"
+              >
+                <i class="pi pi-times" aria-hidden="true"></i>
+              </button>
+            </div>
           }
         </div>
 
@@ -195,40 +327,73 @@
             [class.pi-spin]="decryptBusy()"
             aria-hidden="true"
           ></i>
-          <span>{{ decryptBusy() ? 'Decrypting…' : 'Decrypt message' }}</span>
+          <span>
+            {{
+              decryptBusy()
+                ? 'Decrypting…'
+                : decryptFile()
+                  ? 'Decrypt file'
+                  : 'Decrypt message'
+            }}
+          </span>
         </button>
       </form>
 
       <div class="output-head">
-        <label for="crypto-decrypt-output">Decrypted text</label>
+        <span class="output-label">{{
+          decryptedFile() ? 'Decrypted file' : 'Decrypted text'
+        }}</span>
       </div>
-      <div class="output-row">
-        <textarea
-          id="crypto-decrypt-output"
-          class="output-text decrypted-output"
-          rows="4"
-          readonly
-          spellcheck="false"
-          placeholder="The decrypted message appears here."
-          aria-label="Decrypted text"
-          [value]="decryptOutput()"
-        ></textarea>
-        <button
-          type="button"
-          class="btn btn-outline btn-sm copy-button"
-          aria-label="Copy decrypted text"
-          [disabled]="!decryptOutput()"
-          (click)="copyOutput('decrypt')"
-        >
-          <i
-            class="pi"
-            [class.pi-check]="copied() === 'decrypt'"
-            [class.pi-copy]="copied() !== 'decrypt'"
-            aria-hidden="true"
-          ></i>
-          <span>{{ copied() === 'decrypt' ? 'Copied' : 'Copy' }}</span>
-        </button>
-      </div>
+
+      @if (decryptedFile(); as result) {
+        <div class="file-result" role="status">
+          <span class="file-result-icon" aria-hidden="true">
+            <i class="pi pi-file"></i>
+          </span>
+          <div class="file-result-info">
+            <span class="file-result-name">{{ result.name }}</span>
+            <span class="file-result-meta">
+              {{ result.mime }} · {{ formatFileSize(result.size) }}
+            </span>
+          </div>
+          <a
+            class="btn btn-primary btn-sm download-button"
+            [href]="result.url"
+            [attr.download]="result.name"
+          >
+            <i class="pi pi-download" aria-hidden="true"></i>
+            <span>Download decrypted file</span>
+          </a>
+        </div>
+      } @else {
+        <div class="output-row">
+          <textarea
+            id="crypto-decrypt-output"
+            class="output-text decrypted-output"
+            rows="4"
+            readonly
+            spellcheck="false"
+            placeholder="The decrypted message appears here."
+            aria-label="Decrypted text"
+            [value]="decryptOutput()"
+          ></textarea>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm copy-button"
+            aria-label="Copy decrypted text"
+            [disabled]="!decryptOutput()"
+            (click)="copyOutput('decrypt')"
+          >
+            <i
+              class="pi"
+              [class.pi-check]="copied() === 'decrypt'"
+              [class.pi-copy]="copied() !== 'decrypt'"
+              aria-hidden="true"
+            ></i>
+            <span>{{ copied() === 'decrypt' ? 'Copied' : 'Copy' }}</span>
+          </button>
+        </div>
+      }
     </section>
   </div>
 </div>

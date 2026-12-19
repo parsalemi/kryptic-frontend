@@ -225,6 +225,45 @@ export class EncryptionService {
     };
   }
 
+  /**
+   * Encrypt arbitrary bytes for a recipient with a fresh AES-256-GCM session
+   * key wrapped by their RSA public key. Optional authenticated metadata (AAD)
+   * is bound to the ciphertext so outer file details cannot be tampered with.
+   */
+  async encryptBytes(
+    data: ArrayBuffer,
+    recipientPublicKeyPem: string,
+    additionalData?: Uint8Array,
+  ): Promise<{
+    content: string;
+    sessionKey: string;
+    iv: string;
+    authTag: string;
+  }> {
+    const sessionKey = await this.generateSessionKey();
+    const { iv, cipherText, authTag } = await this.encryptAesGcm(data, sessionKey, additionalData);
+    const sessionKeyWrapped = await this.wrapSessionKey(sessionKey, recipientPublicKeyPem);
+    return {
+      content: cipherText,
+      sessionKey: sessionKeyWrapped,
+      iv,
+      authTag,
+    };
+  }
+
+  /** Reverse `encryptBytes`, authenticating the same optional metadata. */
+  async decryptBytes(
+    cipherText: string,
+    iv: string,
+    authTag: string,
+    wrappedSessionKey: string,
+    privateKeyPem: string,
+    additionalData?: Uint8Array,
+  ): Promise<ArrayBuffer> {
+    const sessionKey = await this.unwrapSessionKey(wrappedSessionKey, privateKeyPem);
+    return this.decryptAesGcm(cipherText, iv, authTag, sessionKey, additionalData);
+  }
+
   /** Decrypt a downloaded media file with the key/IV from its envelope. */
   async decryptMedia(
     cipherText: ArrayBuffer,
@@ -248,9 +287,10 @@ export class EncryptionService {
     );
   }
 
-  private async encryptContent(
-    plaintext: string,
+  private async encryptAesGcm(
+    data: BufferSource,
     sessionKey: Uint8Array,
+    additionalData?: Uint8Array,
   ): Promise<{ iv: string; cipherText: string; authTag: string }> {
     const iv = crypto.getRandomValues(new Uint8Array(16));
     const aesKey = await crypto.subtle.importKey(
@@ -260,11 +300,16 @@ export class EncryptionService {
       false,
       ['encrypt'],
     );
-    const encoded = new TextEncoder().encode(plaintext);
     const encrypted = await crypto.subtle.encrypt(
-      { name: this.AES_ALG, iv },
+      {
+        name: this.AES_ALG,
+        iv,
+        ...(additionalData
+          ? { additionalData: additionalData as unknown as BufferSource }
+          : {}),
+      },
       aesKey,
-      encoded,
+      data,
     );
     const combined = new Uint8Array(encrypted);
     const cipherText = combined.slice(0, combined.byteLength - 16);
@@ -276,12 +321,13 @@ export class EncryptionService {
     };
   }
 
-  private async decryptContent(
+  private async decryptAesGcm(
     cipherText: string,
     iv: string,
     authTag: string,
     sessionKey: Uint8Array,
-  ): Promise<string> {
+    additionalData?: Uint8Array,
+  ): Promise<ArrayBuffer> {
     const aesKey = await crypto.subtle.importKey(
       'raw',
       sessionKey as unknown as BufferSource,
@@ -289,15 +335,39 @@ export class EncryptionService {
       false,
       ['decrypt'],
     );
-    const combined = new Uint8Array([
-      ...this.base64ToUint8Array(cipherText),
-      ...this.base64ToUint8Array(authTag),
-    ]);
-    const decrypted = await crypto.subtle.decrypt(
-      { name: this.AES_ALG, iv: this.base64ToUint8Array(iv) as BufferSource },
+    const cipherBytes = this.base64ToUint8Array(cipherText);
+    const tagBytes = this.base64ToUint8Array(authTag);
+    const combined = new Uint8Array(cipherBytes.byteLength + tagBytes.byteLength);
+    combined.set(cipherBytes, 0);
+    combined.set(tagBytes, cipherBytes.byteLength);
+    return crypto.subtle.decrypt(
+      {
+        name: this.AES_ALG,
+        iv: this.base64ToUint8Array(iv) as BufferSource,
+        ...(additionalData
+          ? { additionalData: additionalData as unknown as BufferSource }
+          : {}),
+      },
       aesKey,
       combined,
     );
+  }
+
+  private async encryptContent(
+    plaintext: string,
+    sessionKey: Uint8Array,
+  ): Promise<{ iv: string; cipherText: string; authTag: string }> {
+    const encoded = new TextEncoder().encode(plaintext);
+    return this.encryptAesGcm(encoded, sessionKey);
+  }
+
+  private async decryptContent(
+    cipherText: string,
+    iv: string,
+    authTag: string,
+    sessionKey: Uint8Array,
+  ): Promise<string> {
+    const decrypted = await this.decryptAesGcm(cipherText, iv, authTag, sessionKey);
     return new TextDecoder().decode(decrypted);
   }
 
@@ -345,11 +415,14 @@ export class EncryptionService {
 
   private arrayBufferToBase64(data: Uint8Array | ArrayBuffer): string {
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-    let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    const chunkSize = 0x8000;
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+      chunks.push(
+        String.fromCharCode(...bytes.subarray(i, Math.min(i + chunkSize, bytes.byteLength))),
+      );
     }
-    return btoa(binary);
+    return btoa(chunks.join(''));
   }
 
   private base64ToArrayBuffer(base64: string): ArrayBuffer {

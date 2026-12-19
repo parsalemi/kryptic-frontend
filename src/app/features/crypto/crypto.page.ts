@@ -13,71 +13,54 @@ import {
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { EncryptionService } from '../../core/services/encryption.service';
+import { formatBytes } from '../../core/services/media.service';
 import { loadKeyPair } from '../../core/storage/indexed-db';
 import { copyText } from '../../core/utils/clipboard';
+import {
+  encryptedFileAad,
+  normalizeMimeType,
+  parseEncryptedPayload,
+  sanitizeFileName,
+} from '../../core/utils/crypto-file';
 
-/** Encrypted block the decrypt form understands, in either app or wire keys. */
-interface EncryptedPayload {
-  content: string;
-  sessionKey: string;
-  iv: string;
-  authTag: string;
+/** Files larger than this are rejected before reading them into memory. */
+export const MAX_CRYPTO_FILE_BYTES = 50 * 1024 * 1024;
+/** Encrypted blocks are base64 JSON, so allow the encoding overhead. */
+export const MAX_ENCRYPTED_FILE_BYTES = 72 * 1024 * 1024;
+
+const ENCRYPTED_FILE_MIME = 'application/json';
+
+interface EncryptedFileResult {
+  /** Suggested download name, e.g. report.pdf.kryptic. */
+  name: string;
+  originalName: string;
+  size: number;
+  url: string;
+}
+
+interface SelectedDecryptFile {
+  name: string;
+  size: number;
+  text: string;
+}
+
+interface DecryptedFileResult {
+  name: string;
+  mime: string;
+  size: number;
+  url: string;
 }
 
 type CopyTarget = 'encrypt' | 'decrypt' | '';
 
-function readString(
-  source: Record<string, unknown>,
-  ...keys: string[]
-): string {
-  for (const key of keys) {
-    const value = source[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-  return '';
-}
-
-/**
- * Parse the JSON block produced by the encrypt form. Also accepts the raw
- * envelope shape returned by the admin messages endpoint (`session_key`,
- * `auth_tag`) so a ciphertext copied from there can be decrypted too.
- */
-function parseEncryptedPayload(raw: string): EncryptedPayload | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return null;
-  }
-  const record = parsed as Record<string, unknown>;
-  const payload: EncryptedPayload = {
-    content: readString(record, 'content', 'ciphertext', 'cipher_text'),
-    sessionKey: readString(record, 'sessionKey', 'session_key'),
-    iv: readString(record, 'iv'),
-    authTag: readString(record, 'authTag', 'auth_tag', 'tag'),
-  };
-  if (
-    !payload.content ||
-    !payload.sessionKey ||
-    !payload.iv ||
-    !payload.authTag
-  ) {
-    return null;
-  }
-  return payload;
-}
-
 /**
  * `/crypto` - stand-alone encryption and decryption helpers.
  *
- * Encrypt turns a message + recipient public key into a copyable JSON block.
- * Decrypt reverses it using the private key this browser already holds in
- * IndexedDB for the signed-in account; the key is never asked for or exported.
+ * Encrypt turns a message or any file the user selects into a copyable or
+ * downloadable JSON block. Decrypt reverses either form using the private key
+ * this browser already holds in IndexedDB for the signed-in account; the key
+ * is never asked for or exported. Files are processed as raw bytes locally and
+ * are never uploaded or opened automatically.
  */
 @Component({
   selector: 'app-crypto-page',
@@ -92,19 +75,26 @@ export class CryptoPage implements OnInit, OnDestroy {
   private readonly encryption = inject(EncryptionService);
 
   protected readonly encryptForm = this.fb.nonNullable.group({
-    message: ['', [Validators.required]],
+    message: [''],
     publicKey: ['', [Validators.required]],
   });
   protected readonly encryptBusy = signal(false);
   protected readonly encryptError = signal('');
   protected readonly encryptOutput = signal('');
+  protected readonly encryptFile = signal<File | null>(null);
+  protected readonly encryptedFile = signal<EncryptedFileResult | null>(null);
 
   protected readonly decryptForm = this.fb.nonNullable.group({
-    encryptedText: ['', [Validators.required]],
+    encryptedText: [''],
   });
   protected readonly decryptBusy = signal(false);
   protected readonly decryptError = signal('');
   protected readonly decryptOutput = signal('');
+  protected readonly decryptFile = signal<SelectedDecryptFile | null>(null);
+  protected readonly decryptedFile = signal<DecryptedFileResult | null>(null);
+  protected readonly decryptFileAccept =
+    '.kryptic,.json,.txt,application/json,text/plain,application/octet-stream';
+  protected readonly maxFileSizeLabel = formatBytes(MAX_CRYPTO_FILE_BYTES);
 
   protected readonly copied = signal<CopyTarget>('');
   protected readonly copyNotice = signal('');
@@ -116,6 +106,8 @@ export class CryptoPage implements OnInit, OnDestroy {
   protected readonly keyOwner = signal('');
 
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
+  private decryptReadToken = 0;
+  private readonly objectUrls = new Set<string>();
 
   ngOnInit(): void {
     void this.refreshKeyStatus();
@@ -123,6 +115,8 @@ export class CryptoPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clearCopyTimer();
+    this.decryptReadToken++;
+    this.revokeAllObjectUrls();
   }
 
   // ------------------------------- keys -----------------------------------
@@ -157,6 +151,93 @@ export class CryptoPage implements OnInit, OnDestroy {
     }
   }
 
+  // ------------------------------ file pickers ----------------------------
+
+  protected onEncryptFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    // Allow selecting the same file again after removing it.
+    input.value = '';
+    this.clearCopyFeedback();
+    this.encryptError.set('');
+    if (!file) {
+      return;
+    }
+    this.encryptFile.set(null);
+    this.encryptOutput.set('');
+    this.setEncryptedFile(null);
+    this.copied.set('');
+    if (file.size === 0) {
+      this.encryptError.set(`${file.name}: the file is empty.`);
+      return;
+    }
+    if (file.size > MAX_CRYPTO_FILE_BYTES) {
+      this.encryptError.set(
+        `${file.name}: files must be ${formatBytes(MAX_CRYPTO_FILE_BYTES)} or smaller.`,
+      );
+      return;
+    }
+    this.encryptFile.set(file);
+  }
+
+  protected removeEncryptFile(): void {
+    this.encryptFile.set(null);
+    this.encryptError.set('');
+  }
+
+  protected async onDecryptFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    const token = ++this.decryptReadToken;
+    this.clearCopyFeedback();
+    this.decryptError.set('');
+    if (!file) {
+      return;
+    }
+    this.decryptFile.set(null);
+    this.decryptOutput.set('');
+    this.setDecryptedFile(null);
+    this.copied.set('');
+    if (file.size === 0) {
+      this.decryptError.set(`${file.name}: the file is empty.`);
+      return;
+    }
+    if (file.size > MAX_ENCRYPTED_FILE_BYTES) {
+      this.decryptError.set(
+        `${file.name}: encrypted files must be ${formatBytes(MAX_ENCRYPTED_FILE_BYTES)} or smaller.`,
+      );
+      return;
+    }
+
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      if (token === this.decryptReadToken) {
+        this.decryptError.set(`Could not read ${file.name}.`);
+      }
+      return;
+    }
+    if (token !== this.decryptReadToken) {
+      return;
+    }
+    if (!parseEncryptedPayload(text)) {
+      this.decryptError.set(
+        `${file.name} is not a valid Kryptic encrypted block. Choose a .kryptic or JSON file produced by the encrypt form.`,
+      );
+      return;
+    }
+
+    this.decryptFile.set({ name: file.name, size: file.size, text });
+  }
+
+  protected removeDecryptFile(): void {
+    this.decryptReadToken++;
+    this.decryptFile.set(null);
+    this.decryptError.set('');
+  }
+
   // ------------------------------ encrypt ---------------------------------
 
   protected async encrypt(): Promise<void> {
@@ -168,15 +249,54 @@ export class CryptoPage implements OnInit, OnDestroy {
     }
 
     const { message, publicKey } = this.encryptForm.getRawValue();
-    if (!message.trim()) {
-      this.encryptError.set('Enter a message to encrypt.');
+    const file = this.encryptFile();
+    if (!file && !message.trim()) {
+      this.encryptError.set('Enter a message or choose a file to encrypt.');
       return;
     }
 
     this.encryptBusy.set(true);
     this.encryptOutput.set('');
+    this.setEncryptedFile(null);
     this.copied.set('');
     try {
+      if (file) {
+        const bytes = await file.arrayBuffer();
+        const metadata = {
+          name: sanitizeFileName(file.name),
+          mime: normalizeMimeType(file.type),
+          size: bytes.byteLength,
+        };
+        const payload = await this.encryption.encryptBytes(
+          bytes,
+          publicKey.trim(),
+          encryptedFileAad(metadata),
+        );
+        const envelope = {
+          type: 'kryptic-encrypted-file',
+          version: 1,
+          algorithm: 'RSA-OAEP-4096/SHA-256 + AES-256-GCM',
+          fileName: metadata.name,
+          mimeType: metadata.mime,
+          fileSize: metadata.size,
+          content: payload.content,
+          sessionKey: payload.sessionKey,
+          iv: payload.iv,
+          authTag: payload.authTag,
+        };
+        const blob = new Blob([JSON.stringify(envelope)], {
+          type: ENCRYPTED_FILE_MIME,
+        });
+        const url = this.createObjectUrl(blob);
+        this.encryptedFile.set({
+          name: `${metadata.name}.kryptic`,
+          originalName: metadata.name,
+          size: blob.size,
+          url,
+        });
+        return;
+      }
+
       const payload = await this.encryption.encryptMessage(
         message,
         publicKey.trim(),
@@ -192,10 +312,13 @@ export class CryptoPage implements OnInit, OnDestroy {
       };
       this.encryptOutput.set(JSON.stringify(envelope, null, 2));
     } catch (error: unknown) {
+      const keyProblem = error instanceof Error && /RSA|key|PEM/i.test(error.message);
       this.encryptError.set(
-        error instanceof Error && /RSA|key|PEM/i.test(error.message)
+        keyProblem
           ? 'Could not encrypt with that public key. Paste an RSA public key in PEM format (BEGIN PUBLIC KEY).'
-          : 'Could not encrypt the message with that public key. Check the key and try again.',
+          : file
+            ? 'Could not encrypt the selected file. Check the key and try again.'
+            : 'Could not encrypt the message with that public key. Check the key and try again.',
       );
     } finally {
       this.encryptBusy.set(false);
@@ -207,26 +330,28 @@ export class CryptoPage implements OnInit, OnDestroy {
   protected async decrypt(): Promise<void> {
     this.decryptError.set('');
     this.clearCopyFeedback();
-    if (this.decryptForm.invalid) {
-      this.decryptForm.markAllAsTouched();
-      return;
-    }
 
-    const raw = this.decryptForm.getRawValue().encryptedText;
+    const selectedFile = this.decryptFile();
+    const raw = selectedFile?.text ?? this.decryptForm.getRawValue().encryptedText;
     if (!raw.trim()) {
-      this.decryptError.set('Paste the encrypted text to decrypt.');
+      this.decryptError.set(
+        selectedFile
+          ? 'The selected encrypted file is empty.'
+          : 'Paste the encrypted text or choose an encrypted file to decrypt.',
+      );
       return;
     }
     const payload = parseEncryptedPayload(raw);
     if (!payload) {
       this.decryptError.set(
-        'The encrypted text is not a valid Kryptic block. Paste the full JSON output produced by the encrypt form (content, sessionKey, iv and authTag).',
+        'The encrypted block is not valid. Paste the full JSON output produced by the encrypt form or choose the downloaded .kryptic file.',
       );
       return;
     }
 
     this.decryptBusy.set(true);
     this.decryptOutput.set('');
+    this.setDecryptedFile(null);
     this.copied.set('');
     try {
       let key: { username: string; privateKeyPem: string } | null;
@@ -250,17 +375,42 @@ export class CryptoPage implements OnInit, OnDestroy {
       }
 
       try {
-        const plaintext = await this.encryption.decryptMessage(
-          payload.content,
-          payload.iv,
-          payload.authTag,
-          payload.sessionKey,
-          key.privateKeyPem,
-        );
-        this.decryptOutput.set(plaintext);
+        const fileMeta = payload.file;
+        if (payload.kind === 'file' && fileMeta) {
+          const bytes = await this.encryption.decryptBytes(
+            payload.content,
+            payload.iv,
+            payload.authTag,
+            payload.sessionKey,
+            key.privateKeyPem,
+            encryptedFileAad(fileMeta),
+          );
+          if (bytes.byteLength !== fileMeta.size) {
+            throw new Error('Decrypted file size does not match its envelope.');
+          }
+          const blob = new Blob([bytes], { type: fileMeta.mime });
+          const url = this.createObjectUrl(blob);
+          this.decryptedFile.set({
+            name: fileMeta.name,
+            mime: fileMeta.mime,
+            size: bytes.byteLength,
+            url,
+          });
+        } else {
+          const plaintext = await this.encryption.decryptMessage(
+            payload.content,
+            payload.iv,
+            payload.authTag,
+            payload.sessionKey,
+            key.privateKeyPem,
+          );
+          this.decryptOutput.set(plaintext);
+        }
       } catch {
         this.decryptError.set(
-          'Could not decrypt this block. Make sure the ciphertext is complete and was encrypted for this account’s public key.',
+          payload.kind === 'file'
+            ? 'Could not decrypt this file. Make sure it is complete and was encrypted for this account’s public key.'
+            : 'Could not decrypt this block. Make sure the ciphertext is complete and was encrypted for this account’s public key.',
         );
       }
     } finally {
@@ -296,6 +446,47 @@ export class CryptoPage implements OnInit, OnDestroy {
       this.copied.set('');
       this.copyNotice.set('');
     }, 2500);
+  }
+
+  protected formatFileSize(bytes: number): string {
+    return formatBytes(bytes);
+  }
+
+  // ------------------------------ object URLs -----------------------------
+
+  private setEncryptedFile(result: EncryptedFileResult | null): void {
+    const previous = this.encryptedFile();
+    if (previous) {
+      this.revokeObjectUrl(previous.url);
+    }
+    this.encryptedFile.set(result);
+  }
+
+  private setDecryptedFile(result: DecryptedFileResult | null): void {
+    const previous = this.decryptedFile();
+    if (previous) {
+      this.revokeObjectUrl(previous.url);
+    }
+    this.decryptedFile.set(result);
+  }
+
+  private createObjectUrl(blob: Blob): string {
+    const url = URL.createObjectURL(blob);
+    this.objectUrls.add(url);
+    return url;
+  }
+
+  private revokeObjectUrl(url: string): void {
+    if (this.objectUrls.delete(url)) {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  private revokeAllObjectUrls(): void {
+    for (const url of this.objectUrls) {
+      URL.revokeObjectURL(url);
+    }
+    this.objectUrls.clear();
   }
 
   private clearCopyTimer(): void {
