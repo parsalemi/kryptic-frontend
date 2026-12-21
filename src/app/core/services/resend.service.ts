@@ -3,6 +3,7 @@ import { AuthService } from './auth.service';
 import { EncryptionService } from './encryption.service';
 import { SocketService } from './socket.service';
 import { UserService } from './user.service';
+import { ApiRequestError } from '../i18n/error-translator';
 import {
   decodeMessage,
   DecodedMessage,
@@ -138,7 +139,12 @@ export class ResendService {
         if (result.ok) {
           resolve(result.messageId ?? `local-${Date.now()}`);
         } else {
-          reject(new Error(result.error || 'Failed to resend the message.'));
+          reject(
+            new ApiRequestError('Failed to resend the message.', {
+              ...(result.code !== undefined && { code: result.code }),
+              ...(result.error !== undefined && { serverMessage: result.error }),
+            }),
+          );
         }
       };
 

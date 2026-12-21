@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import en from '../../../../public/i18n/en.json';
 import fa from '../../../../public/i18n/fa.json';
-import { ERROR_MESSAGE_KEYS } from './error-translator';
+import { ERROR_MESSAGE_KEYS, BACKEND_ERROR_CODE_KEYS } from './error-translator';
 import { LANGUAGE_IDS } from './languages';
 
 type Dict = Record<string, unknown>;
@@ -63,6 +63,7 @@ describe('locale files', () => {
   it('contain every key referenced by the error translator', () => {
     const keys = [
       ...Object.values(ERROR_MESSAGE_KEYS),
+      ...Object.values(BACKEND_ERROR_CODE_KEYS),
       'errors.backend.mediaTooLarge',
       'errors.backend.missingFields',
       'errors.backend.invalidField',

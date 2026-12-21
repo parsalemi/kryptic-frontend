@@ -6,6 +6,7 @@ import { SocketService } from './socket.service';
 import { UserService } from './user.service';
 import { AuthTokens, TokenStorage } from '../storage/token-storage';
 import { loadKeyPair, saveKeyPair } from '../storage/indexed-db';
+import { toApiRequestError } from '../i18n/error-translator';
 import {
   LoginDto,
   mapUserDto,
@@ -25,37 +26,27 @@ interface LoginWireResponse {
   requires_2fa_setup?: boolean;
   challengeToken?: string;
   two_factor?: TwoFactorSetup;
-  message?: string;
 }
 
 interface RegisterWireResponse {
   user?: UserDtoData;
   challengeToken?: string;
   two_factor?: TwoFactorSetup;
-  message?: string;
 }
 
 interface TokensWireResponse {
   user?: UserDtoData;
   tokens?: AuthTokens;
   recovery_codes?: string[];
-  message?: string;
 }
 
 interface RecoveryCodesWireResponse {
   recovery_codes?: string[];
   remaining?: number;
-  message?: string;
 }
 
 interface ResetChallengeWireResponse {
   resetToken?: string;
-  message?: string;
-}
-
-interface ErrorResponse {
-  message?: string;
-  error?: string;
 }
 
 export interface RegisterResult {
@@ -74,32 +65,6 @@ export type LoginOutcome =
   | { kind: 'tokens'; user: User; tokens: AuthTokens }
   | { kind: '2fa'; challengeToken: string }
   | { kind: 'setup'; challengeToken: string; twoFactor: TwoFactorSetup; user: User };
-
-function errorMessage(response: ErrorResponse | null | undefined, fallback: string): string {
-  return response?.message || response?.error || fallback;
-}
-
-function httpErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback;
-  }
-  const body = (error as { error?: unknown }).error;
-  if (body && typeof body === 'object') {
-    const message = (body as { message?: unknown; error?: unknown }).message;
-    if (typeof message === 'string' && message.trim()) {
-      return message;
-    }
-    const nested = (body as { error?: unknown }).error;
-    if (typeof nested === 'string' && nested.trim()) {
-      return nested;
-    }
-  }
-  if (typeof body === 'string' && body.trim()) {
-    return body;
-  }
-  const message = (error as { message?: unknown }).message;
-  return typeof message === 'string' && message.trim() ? message : fallback;
-}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -123,7 +88,7 @@ export class AuthService {
     try {
       return await firstValueFrom(this.api.post<T>(path, body));
     } catch (error: unknown) {
-      throw new Error(httpErrorMessage(error, fallback));
+      throw toApiRequestError(error, fallback);
     }
   }
 
@@ -134,7 +99,7 @@ export class AuthService {
       'Registration failed',
     );
     if (!response?.user || !response.challengeToken || !response.two_factor) {
-      throw new Error(errorMessage(response, 'Registration failed'));
+      throw new Error('Registration failed');
     }
     return {
       user: mapUserDto({ user: response.user }),
@@ -152,7 +117,7 @@ export class AuthService {
 
     if (response?.requires_2fa_setup) {
       if (!response.challengeToken || !response.two_factor || !response.user) {
-        throw new Error(errorMessage(response, 'Login failed: invalid response'));
+        throw new Error('Login failed: invalid response');
       }
       return {
         kind: 'setup',
@@ -164,7 +129,7 @@ export class AuthService {
 
     if (response?.requires_2fa) {
       if (!response.challengeToken) {
-        throw new Error(errorMessage(response, 'Login failed: invalid response'));
+        throw new Error('Login failed: invalid response');
       }
       return { kind: '2fa', challengeToken: response.challengeToken };
     }
@@ -208,7 +173,7 @@ export class AuthService {
       );
       return { remaining: response?.remaining ?? 0 };
     } catch (error: unknown) {
-      throw new Error(httpErrorMessage(error, 'Could not load recovery codes'));
+      throw toApiRequestError(error, 'Could not load recovery codes');
     }
   }
 
@@ -219,7 +184,7 @@ export class AuthService {
       'Could not generate recovery codes',
     );
     if (!Array.isArray(response?.recovery_codes) || response.recovery_codes.length === 0) {
-      throw new Error(errorMessage(response, 'Could not generate recovery codes'));
+      throw new Error('Could not generate recovery codes');
     }
     return { recovery_codes: response.recovery_codes };
   }
@@ -231,7 +196,7 @@ export class AuthService {
       'Invalid username or recovery code',
     );
     if (!response?.resetToken) {
-      throw new Error(errorMessage(response, 'Invalid username or recovery code'));
+      throw new Error('Invalid username or recovery code');
     }
     return response.resetToken;
   }
@@ -242,7 +207,7 @@ export class AuthService {
         this.api.post('/auth/recover/reset', { resetToken, newPassword }),
       );
     } catch (error: unknown) {
-      throw new Error(httpErrorMessage(error, 'Could not reset your password'));
+      throw toApiRequestError(error, 'Could not reset your password');
     }
   }
 
@@ -251,7 +216,7 @@ export class AuthService {
     tokens: AuthTokens;
   } {
     if (!response?.user || !response.tokens?.accessToken) {
-      throw new Error(errorMessage(response, 'Login failed: invalid response'));
+      throw new Error('Login failed: invalid response');
     }
     const user = mapUserDto({ user: response.user });
     this.tokenStorage.set(response.tokens, response.tokens.expiresIn * 1000);

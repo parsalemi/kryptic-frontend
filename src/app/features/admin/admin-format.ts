@@ -57,7 +57,3 @@ export function formatDate(value: string | null | undefined): string {
     minute: '2-digit',
   }).format(date);
 }
-
-export function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.trim() ? error.message : fallback;
-}

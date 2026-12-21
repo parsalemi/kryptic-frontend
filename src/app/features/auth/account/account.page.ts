@@ -21,7 +21,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { UserService } from '../../../core/services/user.service';
-import { LocalizedError } from '../../../core/i18n/error-translator';
+import { LocalizedError, errorStatus } from '../../../core/i18n/error-translator';
 import { User } from '../../../core/models/user';
 import {
   AVATAR_OPTIONS,
@@ -142,7 +142,7 @@ export class AccountPage implements OnInit, OnDestroy {
       await this.loadRecoveryStatus();
     } catch (err: unknown) {
       this.error.set(this.language.errorMessage(err, 'errors.client.accountLoadFailed'));
-      if (err instanceof Error && err.message.includes('401')) {
+      if (errorStatus(err) === 401) {
         await this.auth.logout().catch(() => {
         });
         await this.router.navigateByUrl('/login');

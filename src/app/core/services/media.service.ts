@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { EncryptionService } from './encryption.service';
+import { toApiRequestError } from '../i18n/error-translator';
 import { MediaMetadata, MediaType } from '../models/message';
 
 export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
@@ -101,12 +102,17 @@ export class MediaService {
 
     const mime = resolveMimeType(file, type);
     const encrypted = await this.encryption.encryptMedia(await file.arrayBuffer());
-    const response = await firstValueFrom(
-      this.api.postBinary<MediaUploadResponse>('/media', encrypted.cipherText, {
-        headers: { 'Content-Type': 'application/octet-stream' },
-        params: { type },
-      }),
-    );
+    let response: MediaUploadResponse;
+    try {
+      response = await firstValueFrom(
+        this.api.postBinary<MediaUploadResponse>('/media', encrypted.cipherText, {
+          headers: { 'Content-Type': 'application/octet-stream' },
+          params: { type },
+        }),
+      );
+    } catch (error: unknown) {
+      throw toApiRequestError(error, 'Attachment upload failed.');
+    }
 
     if (!response?.id) {
       throw new Error('Attachment upload failed.');

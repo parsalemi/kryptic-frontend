@@ -226,12 +226,15 @@
     "backend": {
       "routeNotFound": "منبع درخواستی پیدا نشد.",
       "internalServerError": "خطای داخلی سرور. لطفاً دوباره تلاش کنید.",
+      "invalidRequest": "داده‌های درخواست نامعتبر است.",
+      "payloadTooLarge": "حجم درخواست بیش از حد مجاز است.",
       "unauthorized": "شما مجاز نیستید. لطفاً دوباره وارد شوید.",
       "tokenRequired": "برای ادامه لطفاً وارد شوید.",
       "invalidAuthorizationFormat": "نشست نامعتبر است. لطفاً دوباره وارد شوید.",
       "invalidAccessToken": "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.",
       "invalidRefreshToken": "نشست شما دیگر معتبر نیست. لطفاً دوباره وارد شوید.",
       "refreshTokenExpired": "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.",
+      "refreshTokenRequired": "توکن تازه‌سازی لازم است. لطفاً دوباره وارد شوید.",
       "invalidVerificationSession": "نشست تأیید منقضی شده است. دوباره شروع کنید.",
       "invalidResetSession": "نشست بازیابی رمز عبور منقضی شده است. دوباره شروع کنید.",
       "adminAccessRequired": "دسترسی مدیر لازم است.",
@@ -310,7 +313,9 @@
       "mediaIdRequired": "شناسه رسانه الزامی است.",
       "mediaNotFound": "رسانه پیدا نشد.",
       "mediaTooLarge": "حجم فایل‌ها باید {{max}} مگابایت یا کمتر باشد.",
+      "mediaIdInvalid": "شناسه رسانه نامعتبر است.",
       "missingFields": "فیلدهای الزامی وارد نشده‌اند: {{fields}}",
+      "missingRequiredFields": "فیلدهای الزامی وارد نشده‌اند.",
       "invalidField": "مقدار {{field}} نامعتبر است."
     },
     "client": {

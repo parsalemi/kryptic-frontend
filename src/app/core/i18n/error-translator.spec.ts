@@ -4,11 +4,15 @@ import { Translation, TranslocoService, provideTransloco } from '@jsverse/transl
 import en from '../../../../public/i18n/en.json';
 import fa from '../../../../public/i18n/fa.json';
 import {
+  ApiRequestError,
   LocalizedError,
   displayError,
+  errorCode,
+  errorStatus,
   isLocalizedError,
   localizeClientError,
   localizeHttpError,
+  toApiRequestError,
   translateRawErrorMessage,
 } from './error-translator';
 
@@ -102,15 +106,92 @@ describe('error translator', () => {
     );
   });
 
-  it('never leaks unknown English server messages into Farsi', () => {
+  it('never displays unknown raw server messages in any language', () => {
     expect(
       translateRawErrorMessage(i18n, 'Some brand new backend error', 'errors.client.loginFailed'),
-    ).toBe('Some brand new backend error');
+    ).toBe('Login failed. Please try again.');
+
+    expect(
+      translateRawErrorMessage(i18n, 'Some brand new backend error', 'errors.client.loginFailed'),
+    ).not.toContain('brand new');
 
     i18n.setActiveLang('fa');
     expect(
       translateRawErrorMessage(i18n, 'Some brand new backend error', 'errors.client.loginFailed'),
     ).toBe('ورود انجام نشد. لطفاً دوباره تلاش کنید.');
+  });
+
+  it('never echoes unlocalized error keys or message-shaped validation text', () => {
+    expect(
+      translateRawErrorMessage(i18n, 'errors.unknown.serverDetail', 'errors.client.loginFailed'),
+    ).toBe('Login failed. Please try again.');
+    expect(
+      translateRawErrorMessage(i18n, 'Invalid token internal-detail', 'errors.client.loginFailed'),
+    ).toBe('Login failed. Please try again.');
+    expect(
+      translateRawErrorMessage(
+        i18n,
+        'Missing required fields: password=internal-detail',
+        'errors.client.loginFailed',
+      ),
+    ).toBe('Login failed. Please try again.');
+  });
+
+  it('localizes sanitized backend error codes regardless of message text', () => {
+    const error = {
+      status: 409,
+      error: { code: 'USERNAME_TAKEN', message: 'unexpected internal detail' },
+    };
+    const localized = localizeHttpError(i18n, error, 'errors.client.loginFailed');
+    expect(localized.message).toBe('That username is already taken.');
+    expect(displayError(i18n, error, 'errors.client.loginFailed')).toBe(
+      'That username is already taken.',
+    );
+
+    i18n.setActiveLang('fa');
+    expect(localizeHttpError(i18n, error, 'errors.client.loginFailed').message).toBe(
+      'این نام کاربری قبلاً استفاده شده است.',
+    );
+  });
+
+  it('keeps backend status and code when services wrap HTTP failures', () => {
+    const httpError = {
+      status: 404,
+      error: { code: 'USER_NOT_FOUND', message: 'User not found' },
+    };
+    const wrapped = toApiRequestError(httpError, 'Could not load this profile.');
+    expect(wrapped).toBeInstanceOf(ApiRequestError);
+    expect(errorStatus(wrapped)).toBe(404);
+    expect(errorCode(wrapped)).toBe('USER_NOT_FOUND');
+    expect(displayError(i18n, wrapped, 'errors.client.profileLoadFailed')).toBe(
+      'User not found.',
+    );
+  });
+
+  it('localizes media size errors from backend codes and digits', () => {
+    const error = {
+      status: 413,
+      error: { code: 'MEDIA_TOO_LARGE', message: 'Media files must be 5 MB or smaller' },
+    };
+    expect(displayError(i18n, error, 'errors.client.mediaUploadFailed')).toBe(
+      'Files must be 5 MB or smaller.',
+    );
+    i18n.setActiveLang('fa');
+    expect(displayError(i18n, error, 'errors.client.mediaUploadFailed')).toBe(
+      'حجم فایل‌ها باید ۵ مگابایت یا کمتر باشد.',
+    );
+  });
+
+  it('falls back to localized text for unknown structured backend errors', () => {
+    const error = { status: 500, error: { code: 'SOME_NEW_CODE', message: 'stack trace' } };
+    expect(displayError(i18n, error, 'errors.client.loginFailed')).toBe(
+      'Login failed. Please try again.',
+    );
+    expect(displayError(i18n, error, 'errors.client.loginFailed')).not.toContain('stack');
+    i18n.setActiveLang('fa');
+    expect(displayError(i18n, error, 'errors.client.loginFailed')).toBe(
+      'ورود انجام نشد. لطفاً دوباره تلاش کنید.',
+    );
   });
 
   it('localizes HTTP error responses', () => {
