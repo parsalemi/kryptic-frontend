@@ -1,14 +1,39 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { provideTransloco } from '@jsverse/transloco';
+import en from '../../public/i18n/en.json';
+import fa from '../../public/i18n/fa.json';
+import { MemoryTranslocoLoader } from './core/i18n/memory-transloco.loader';
 import { App } from './app';
+
+/** Test loader that serves the real locale files synchronously. */
+class AppSpecTranslocoLoader extends MemoryTranslocoLoader {
+  constructor() {
+    super({ en, fa });
+  }
+}
 
 describe('App', () => {
   beforeEach(async () => {
     localStorage.clear();
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideTransloco({
+          config: {
+            availableLangs: ['en', 'fa'],
+            defaultLang: 'en',
+            fallbackLang: 'en',
+            reRenderOnLangChange: true,
+          },
+          loader: AppSpecTranslocoLoader,
+        }),
+      ],
     }).compileComponents();
   });
 
