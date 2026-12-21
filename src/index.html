@@ -29,6 +29,18 @@
         /* storage unavailable */
       }
     })();
+    // Apply the saved language before Angular boots so RTL layouts do not
+    // flash in LTR. Keep the ids in sync with LanguageService.
+    (function () {
+      try {
+        var stored = localStorage.getItem('kryptic.language');
+        var lang = stored === 'fa' ? 'fa' : 'en';
+        document.documentElement.setAttribute('lang', lang);
+        document.documentElement.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
+      } catch (e) {
+        /* storage unavailable */
+      }
+    })();
   </script>
 </head>
 <body>

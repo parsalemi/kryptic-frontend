@@ -1,9 +1,113 @@
 /* Kryptic - global styles and shared UI primitives. */
 @use './scss/variables';
 
+/* ------------------------------- fonts ---------------------------------- */
+
+/* Vazirmatn (Arabic/Persian subset, SIL OFL) is bundled under public/fonts
+   for Farsi. Latin text keeps falling back to the active theme font. */
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/vazirmatn/Vazirmatn-Regular.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/vazirmatn/Vazirmatn-SemiBold.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/vazirmatn/Vazirmatn-Bold.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/vazirmatn/Vazirmatn-ExtraBold.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+html[lang='fa'] body {
+  font-family: 'Vazirmatn', var(--font-body);
+}
+
+[data-theme='terminal'][lang='fa'] body {
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+
+/* Letter-spacing breaks the joined shaping of the Arabic/Persian script, so
+   clear any component-level tracking while Farsi is active. */
+html[lang='fa'] *,
+html[lang='fa'] *::before,
+html[lang='fa'] *::after {
+  letter-spacing: 0 !important;
+  word-spacing: 0 !important;
+}
+
+/* Technical data must stay in logical LTR order even when the UI is RTL.
+   `postcss-rtlcss` is told not to touch these declarations. */
+/*rtl:begin:ignore*/
+.technical,
+code,
+pre {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: isolate !important;
+}
+
+.ltr-inline {
+  direction: ltr !important;
+  unicode-bidi: isolate !important;
+}
+
+/* Editable technical fields (keys, PEM blocks, fingerprints, IDs). */
+.ltr-field {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: plaintext !important;
+}
+
+/* Directional icons mirror under RTL. */
+html[dir='rtl'] .pi-arrow-left,
+html[dir='rtl'] .pi-arrow-right,
+html[dir='rtl'] .pi-angle-left,
+html[dir='rtl'] .pi-angle-right,
+html[dir='rtl'] .pi-chevron-left,
+html[dir='rtl'] .pi-chevron-right,
+html[dir='rtl'] .pi-caret-left,
+html[dir='rtl'] .pi-caret-right,
+html[dir='rtl'] .pi-sign-in,
+html[dir='rtl'] .pi-sign-out {
+  transform: scaleX(-1);
+}
+/*rtl:end:ignore*/
 
 * {
   box-sizing: border-box;
