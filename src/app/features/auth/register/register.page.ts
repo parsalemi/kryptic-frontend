@@ -10,6 +10,7 @@ import { saveKeyPair } from '../../../core/storage/indexed-db';
 import { TwoFactorSetup } from '../../../core/models/user';
 import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
 import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
+import { LanguageSwitcherComponent } from '../../../shared/components/language-switcher/language-switcher.component';
 
 type RegisterStep = 'details' | 'setup' | 'recovery';
 
@@ -21,6 +22,7 @@ type RegisterStep = 'details' | 'setup' | 'recovery';
     RouterLink,
     TwoFactorSetupComponent,
     RecoveryCodesComponent,
+    LanguageSwitcherComponent,
     TranslocoPipe,
   ],
   templateUrl: './register.html',

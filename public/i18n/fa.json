@@ -43,7 +43,8 @@
     "sending": "در حال ارسال...",
     "working": "در حال انجام...",
     "never": "هرگز",
-    "dash": "—"
+    "dash": "—",
+    "switchLanguageTo": "تغییر زبان به {{language}}"
   },
   "nav": {
     "brandLabel": "صفحه اصلی کریپتیک",
