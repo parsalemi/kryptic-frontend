@@ -3,13 +3,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../../core/services/language.service';
 import { copyText } from '../../../core/utils/clipboard';
 
-/**
- * One-time display of password-recovery codes.
- *
- * The plaintext exists only in this response, so the user is asked to save it
- * before continuing. Used both after enrolment and when regenerating codes from
- * the account page.
- */
 @Component({
   selector: 'app-recovery-codes',
   standalone: true,
@@ -24,7 +17,6 @@ export class RecoveryCodesComponent implements OnDestroy {
   readonly username = input('');
   readonly title = input('');
   readonly intro = input('');
-  /** Emitted when the user confirms the codes are saved. */
   readonly finished = output<void>();
 
   protected readonly copied = signal<boolean>(false);
@@ -73,7 +65,6 @@ export class RecoveryCodesComponent implements OnDestroy {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    // Revoking immediately can cancel the download in some browsers.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 

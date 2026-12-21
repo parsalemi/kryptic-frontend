@@ -1,6 +1,5 @@
 import { Injectable, Signal, signal } from '@angular/core';
 
-/** Theme identifiers are also the `data-theme` attribute values. */
 export type ThemeId =
   | 'violet'
   | 'terminal'
@@ -11,7 +10,6 @@ export type ThemeId =
   | 'moss'
   | 'noir';
 
-/** Colours needed to render a faithful miniature preview of a theme. */
 export interface ThemePalette {
   background: string;
   surface: string;
@@ -32,13 +30,6 @@ export interface ThemeOption {
 export const THEME_STORAGE_KEY = 'kryptic.theme';
 export const DEFAULT_THEME: ThemeId = 'terminal';
 
-/**
- * Metadata for the theme picker.
- *
- * The palettes themselves live in `src/scss/variables.scss`. This list only
- * duplicates the few colours needed for the static preview swatches (which
- * must show inactive themes as well) plus names and descriptions.
- */
 export const THEMES: readonly ThemeOption[] = [
   {
     id: 'violet',
@@ -170,28 +161,18 @@ function readStoredTheme(): ThemeId {
   }
 }
 
-/**
- * Applies the selected colour theme to `<html data-theme="...">`.
- *
- * The preference is persisted per browser. `index.html` contains a tiny inline
- * script that applies the stored theme before Angular boots, so there is no
- * flash of the default palette on reload.
- */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly _theme = signal<ThemeId>(readStoredTheme());
 
-  /** Currently active theme. */
   readonly theme: Signal<ThemeId> = this._theme.asReadonly();
 
-  /** Available themes, in picker order. */
   readonly themes: readonly ThemeOption[] = THEMES;
 
   constructor() {
     this.apply(this._theme());
   }
 
-  /** Switch theme and remember the choice in this browser. */
   setTheme(id: ThemeId): void {
     if (this._theme() === id) {
       return;
@@ -200,7 +181,6 @@ export class ThemeService {
     try {
       localStorage.setItem(THEME_STORAGE_KEY, id);
     } catch {
-      /* private browsing / storage disabled — the theme still applies */
     }
     this.apply(id);
   }

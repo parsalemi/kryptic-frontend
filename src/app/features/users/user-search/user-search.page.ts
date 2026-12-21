@@ -6,12 +6,6 @@ import { UserService } from '../../../core/services/user.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { PublicUser } from '../../../core/models/user';
 
-/**
- * User search page.
- * Find another user by exact username and open a conversation with them.
- *
- * All state is exposed as Angular Signals for reactive rendering.
- */
 @Component({
   selector: 'app-user-search',
   standalone: true,
@@ -29,13 +23,9 @@ export class UserSearchPage {
     username: ['', [Validators.required, Validators.minLength(3)]],
   });
 
-  /** Reactive search results. */
   protected readonly results: WritableSignal<PublicUser[]> = signal<PublicUser[]>([]);
-  /** Reactive loading state. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(false);
-  /** Reactive error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
-  /** Whether a search has been performed (to distinguish empty state). */
   protected readonly searched = signal<boolean>(false);
 
   async search(): Promise<void> {

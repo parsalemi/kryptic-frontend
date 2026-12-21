@@ -1,17 +1,3 @@
-/**
- * Protocol-level end-to-end check for the Kryptic stack.
- *
- * Runs against a live backend (dev server or the Docker stack) and exercises
- * the real wire protocol: registration, login, key exchange, socket handshake,
- * encrypted send/receive, sender history decryption, read receipts and profile
- * updates.
- *
- * Usage:
- *   npm run test:e2e                            # http://localhost:3000 (dev backend)
- *   E2E_BASE=http://localhost npm run test:e2e  # Docker stack via nginx
- *
- * Each run creates two throwaway users; it never touches existing accounts.
- */
 import { createRequire } from 'node:module';
 import { createHmac, webcrypto } from 'node:crypto';
 
@@ -27,10 +13,6 @@ const toB64 = (data) =>
   Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data)).toString('base64');
 const fromB64 = (s) => new Uint8Array(Buffer.from(s, 'base64'));
 
-// ---------------------------------------------------------------------------
-// Minimal RFC 6238 TOTP generator so the script can act like the authenticator
-// app. The backend uses `speakeasy`; both must agree on Base32 + SHA-1 + 30s.
-// ---------------------------------------------------------------------------
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 function base32Decode(input) {
@@ -184,10 +166,6 @@ async function importPrivate(pem) {
   ]);
 }
 
-/**
- * Encrypt like the browser does: AES-256-GCM content, session key wrapped for
- * the recipient and (optionally) for the sender.
- */
 async function encryptFor(recipientPem, plaintext, senderPem) {
   const sessionKey = webcrypto.getRandomValues(new Uint8Array(32));
   const iv = webcrypto.getRandomValues(new Uint8Array(16));
@@ -302,12 +280,6 @@ async function main() {
   const bobUsername = `bob_${suffix}`;
   const carolUsername = `carol_${suffix}`;
 
-  /**
-   * Register + finish mandatory authenticator enrolment. Returns the enrolled
-   * user, the session tokens from enrolment and the Base32 secret so the script
-   * can later generate valid codes for `loginAccount` (a real user would read
-   * them from Google Authenticator).
-   */
   async function registerAccount(username, publicKeyValue) {
     const registration = await api('/api/auth/register', {
       method: 'POST',
@@ -329,7 +301,6 @@ async function main() {
     return { user: registration.user, secret: registration.two_factor.secret, session };
   }
 
-  /** Password step must not issue tokens; the TOTP step completes the login. */
   async function loginAccount(username, secret) {
     const challenge = await api('/api/auth/login', {
       method: 'POST',
@@ -375,7 +346,6 @@ async function main() {
   );
   check('duplicate username is rejected', duplicateRejected);
 
-  // Passwords alone must never be enough.
   const passwordOnly = await api('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username: aliceUsername, password }),
@@ -386,7 +356,6 @@ async function main() {
     JSON.stringify(passwordOnly),
   );
 
-  // A guard against the old "code accepted but never checked" bug.
   const wrongCodeRejected = await api('/api/auth/2fa/verify', {
     method: 'POST',
     body: JSON.stringify({
@@ -406,7 +375,6 @@ async function main() {
   check('login resolves the username to the same user', loginA.user?.id === userA.user.id);
   check('username-only accounts have no email field', !('email' in (loginA.user ?? {})));
 
-  // Registration without finishing enrolment should resume setup at login.
   const daveUsername = `dave_${suffix}`;
   const keysD = await generateKeys();
   const abandoned = await api('/api/auth/register', {
@@ -440,10 +408,6 @@ async function main() {
   });
   check('resumed setup can be completed', !!daveSession.tokens?.accessToken);
 
-  // ---------------------------------------------------------------
-  // Password recovery with one-time backup codes (dedicated user so the
-  // reset does not disturb the sessions used by the message checks).
-  // ---------------------------------------------------------------
   const erinUsername = `erin_${suffix}`;
   const keysE = await generateKeys();
   const userE = await registerAccount(erinUsername, await publicKeyPem(keysE.publicKey));
@@ -708,10 +672,6 @@ async function main() {
     JSON.stringify(readReceipt),
   );
 
-  // ---------------------------------------------------------------
-  // Encrypted media: encrypt locally, upload ciphertext, attach to a
-  // message, then download and decrypt as the recipient.
-  // ---------------------------------------------------------------
   const senderPem = await publicKeyPem(keysA.publicKey);
   const recipientPem = await publicKeyPem(keysB.publicKey);
 
@@ -789,7 +749,6 @@ async function main() {
   const publicStatus = await statusOf(`/uploads/${mediaMessage.media_path}`, null);
   check('encrypted media is not publicly served', publicStatus === 404, `status=${publicStatus}`);
 
-  // Generic safe files use the same encrypted upload flow with type=file.
   const genericUpload = await uploadMedia(
     loginA.tokens.accessToken,
     cipherMedia,
@@ -836,11 +795,6 @@ async function main() {
     genericDownload.length === cipherMedia.length,
   );
 
-  // ---------------------------------------------------------------
-  // Resend requests: the recipient replaced their key pair and can no
-  // longer read old messages, so they ask the sender to resend them
-  // encrypted for the recipient's current public key.
-  // ---------------------------------------------------------------
   const keysBNew = await generateKeys();
   const bobNewPublicPem = await publicKeyPem(keysBNew.publicKey);
   const bobKeyUpdate = await api(
@@ -1010,8 +964,6 @@ async function main() {
     requestedAfter.requests?.find((r) => r.message_id === ack.messageId)?.status === 'sent',
   );
 
-  // Dismiss a media resend request, ask again, then resend reusing the
-  // existing uploaded file by its mediaId/mediaType.
   const mediaRequestOnA = once(socketA, 'resend_requested');
   const mediaRequest = (
     await api(

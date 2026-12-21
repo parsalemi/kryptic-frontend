@@ -40,22 +40,6 @@ interface ClientToServerEvents {
 
 type KrypticSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-/**
- * Socket.io client wrapper for real-time encrypted chat.
- *
- * Connection notes — important:
- *   `io(path)` treats its first argument as a NAMESPACE. Passing '/socket.io'
- *   therefore asks the server for namespace "/socket.io" and fails with
- *   "Invalid namespace". The Engine.IO endpoint must be passed as the `path`
- *   option instead, so we connect to the default namespace:
- *
- *       io({ path: '/socket.io', auth: { token } })
- *
- * This keeps the same-origin proxy working (proxy.conf.json in dev, nginx in
- * Docker) without CORS.
- *
- * All reactive state is exposed as Angular Signals.
- */
 @Injectable({ providedIn: 'root' })
 export class SocketService {
   private readonly env = inject(ENVIRONMENT);
@@ -72,19 +56,13 @@ export class SocketService {
   private readonly resendRequested$ = new Subject<ResendRequestDto>();
   private readonly resendRequestResolved$ = new Subject<ResendRequestDto>();
 
-  /** Reactive socket connection state. */
   private readonly _connected: WritableSignal<boolean> = signal<boolean>(false);
   readonly connected = this._connected.asReadonly();
 
-  /** Last connection error, if any. Cleared on a successful connection. */
   private readonly _connectionError: WritableSignal<string> = signal<string>('');
   readonly connectionError = this._connectionError.asReadonly();
 
-  /**
-   * Connect (or reuse an existing connection) and resolve once the handshake
-   * completes. Never rejects: a failed connection is reported through the
-   * `connectionError` signal so the UI can still render history and retry.
-   */
+  // The Engine.IO path must be passed as an option; io()'s first argument is a namespace.
   connect(accessToken: string): Promise<void> {
     if (this.socket?.connected && this.currentToken === accessToken) {
       this._connected.set(true);
@@ -99,7 +77,6 @@ export class SocketService {
     this._connectionError.set('');
 
     this.connectPromise = new Promise<void>((resolve) => {
-      // Tear down any stale socket before creating a new one.
       this.socket?.removeAllListeners();
       this.socket?.disconnect();
 
@@ -129,7 +106,6 @@ export class SocketService {
       socket.on('connect_error', (error: Error) => {
         this._connected.set(false);
         this._connectionError.set(error?.message || 'Unable to connect to chat');
-        // Resolve so pages can still load; sends will surface a clear error.
         settle();
       });
 
@@ -152,7 +128,6 @@ export class SocketService {
     return this.connectPromise;
   }
 
-  /** True when the transport is connected. */
   isConnected(): boolean {
     return this.socket?.connected === true;
   }
@@ -190,26 +165,18 @@ export class SocketService {
     return this.messageRead$.asObservable();
   }
 
-  /** A recipient asked this user to resend one of their messages. */
   get resendRequested(): Observable<ResendRequestDto> {
     return this.resendRequested$.asObservable();
   }
 
-  /** A resend request was fulfilled or dismissed. */
   get resendRequestResolved(): Observable<ResendRequestDto> {
     return this.resendRequestResolved$.asObservable();
   }
 
-  /** Join the conversation room with another user. */
   joinConversation(otherUserId: string): void {
     this.socket?.emit('join_conversation', otherUserId);
   }
 
-  /**
-   * Send an already-encrypted message through Socket.io.
-   * The callback always fires (immediately with an error if disconnected),
-   * so callers can never hang on a missing acknowledgement.
-   */
   sendMessage(
     payload: SendMessagePayload,
     callback: (result: SendMessageAck) => void,

@@ -7,12 +7,6 @@ export interface AuthTokens {
   expiresIn: number;
 }
 
-/**
- * Persistent token storage (localStorage + memory mirror).
- *
- * Key names come from the environment config so there are no plain-string
- * constructor parameters that Angular's DI cannot resolve.
- */
 @Injectable({ providedIn: 'root' })
 export class TokenStorage {
   private readonly env = inject(ENVIRONMENT);
@@ -36,7 +30,6 @@ export class TokenStorage {
       if (refresh) this.refreshToken = refresh;
       if (at) this.expiresAt = parseInt(at, 10) || 0;
     } catch {
-      /* ignore storage errors */
     }
   }
 
@@ -52,7 +45,6 @@ export class TokenStorage {
         String(this.expiresAt),
       );
     } catch {
-      /* ignore */
     }
   }
 
@@ -91,7 +83,6 @@ export class TokenStorage {
       localStorage.removeItem(this.env.refreshTokenKey);
       localStorage.removeItem(`${this.env.accessTokenKey}_expires_at`);
     } catch {
-      /* ignore */
     }
   }
 }

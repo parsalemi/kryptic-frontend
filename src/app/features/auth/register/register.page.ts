@@ -13,17 +13,6 @@ import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.compone
 
 type RegisterStep = 'details' | 'setup' | 'recovery';
 
-/**
- * Registration page.
- *
- * Generates the RSA key pair client-side. Only the public key is sent to the
- * backend; the private key is persisted in IndexedDB keyed by the new user id
- * so it survives refreshes and never collides with another local account.
- *
- * After the username and password are accepted, the user must scan the
- * authenticator QR code (or enter the shown key manually) and confirm a code
- * before the account can be used.
- */
 @Component({
   selector: 'app-register',
   standalone: true,
@@ -59,10 +48,8 @@ export class RegisterPage {
   protected readonly loading = signal<boolean>(false);
   protected readonly verifying = signal<boolean>(false);
 
-  /** Enrolment material returned by the backend after the details step. */
   protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
   protected readonly registeredUsername = signal<string>('');
-  /** One-time backup codes handed back when enrolment completes. */
   protected readonly recoveryCodes = signal<string[]>([]);
   private challengeToken = '';
 
@@ -96,7 +83,6 @@ export class RegisterPage {
         public_key: publicKeyPem,
       });
 
-      // IndexedDB by user id: two accounts in the same browser keep their keys.
       await saveKeyPair(result.user.id, publicKeyPem, privateKeyPem);
 
       this.challengeToken = result.challengeToken;
@@ -130,7 +116,6 @@ export class RegisterPage {
     }
   }
 
-  /** Called once the user confirms the backup codes are saved. */
   async finishRegistration(): Promise<void> {
     this.recoveryCodes.set([]);
     await this.router.navigate(['/conversations']);

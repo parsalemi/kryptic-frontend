@@ -5,12 +5,6 @@ import { ENVIRONMENT, Environment } from '../config/env.token';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 
-/**
- * Typed wrapper around HttpClient.
- * Returns the raw response body. The kryptic backend does NOT wrap responses
- * in a { success, data } envelope for most endpoints, so we do not assume
- * an ApiResponse shape here. Each service extracts the fields it needs.
- */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly base: string;
@@ -37,7 +31,6 @@ export class ApiService {
     return this.request<T>('GET', path, undefined, options);
   }
 
-  /** GET a raw binary response (encrypted media downloads). */
   getBinary(path: string, options?: Record<string, unknown>): Observable<ArrayBuffer> {
     return this.http.get(`${this.base}${path}`, {
       ...options,
@@ -50,7 +43,6 @@ export class ApiService {
     return this.request<T>('POST', path, body, options);
   }
 
-  /** POST a raw binary body and parse a JSON response (encrypted media uploads). */
   postBinary<T>(
     path: string,
     body: ArrayBuffer,

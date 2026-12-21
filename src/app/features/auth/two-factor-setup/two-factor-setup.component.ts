@@ -13,13 +13,6 @@ import { LanguageService } from '../../../core/services/language.service';
 import { TwoFactorSetup } from '../../../core/models/user';
 import { copyText } from '../../../core/utils/clipboard';
 
-/**
- * Authenticator enrolment panel.
- *
- * Shows a QR code for scanning plus the Base32 secret for manual entry, so a
- * user whose authenticator app is on the same device can type it in instead of
- * scanning. Emits the 6-digit code the parent should verify.
- */
 @Component({
   selector: 'app-two-factor-setup',
   standalone: true,
@@ -35,7 +28,6 @@ export class TwoFactorSetupComponent implements OnDestroy {
   readonly busy = input(false);
   readonly error = input('');
 
-  /** Emits a complete 6-digit code. */
   readonly confirmed = output<string>();
 
   protected readonly code = signal('');

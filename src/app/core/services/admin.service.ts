@@ -4,7 +4,6 @@ import { ApiService } from './api.service';
 import { normaliseAvatarId } from '../models/avatar';
 import { UserRole, UserStatus } from '../models/user';
 
-/** A user row as shown in the admin panel (never includes secrets). */
 export interface AdminUser {
   id: string;
   username: string;
@@ -45,7 +44,6 @@ export interface AdminSystemStatus {
   } | null;
 }
 
-/** Encrypted message row: the server only stores ciphertext and wrapped keys. */
 export interface AdminEncryptedMessage {
   id: string;
   senderId: string;
@@ -84,7 +82,6 @@ export interface AdminMessagePage {
 export interface CreateAdminUserInput {
   username: string;
   password: string;
-  /** New accounts can only be regular users or simple admins. */
   role: 'user' | 'admin';
   publicKey?: string;
 }
@@ -208,7 +205,6 @@ function mapAdminMessage(data: WireAdminMessage): AdminEncryptedMessage {
   };
 }
 
-/** Pull the backend's message out of an HttpErrorResponse-like object. */
 function httpErrorMessage(error: unknown, fallback: string): string {
   if (error && typeof error === 'object') {
     const body = (error as { error?: unknown }).error;
@@ -235,10 +231,6 @@ function httpErrorMessage(error: unknown, fallback: string): string {
 
 type AdminMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/**
- * Admin-only API client (`/api/admin`). The backend requires an `admin` or
- * `super_admin` role; role changes are restricted to the super admin.
- */
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private readonly api = inject(ApiService);
@@ -283,10 +275,6 @@ export class AdminService {
     return response.system;
   }
 
-  /**
-   * One page of users. `search` is applied by the backend to the whole table,
-   * so results are not limited to the accounts already loaded in the browser.
-   */
   async listUsers(limit = 10, offset = 0, search = ''): Promise<AdminUserPage> {
     const params = new URLSearchParams({
       limit: String(limit),

@@ -10,11 +10,6 @@ import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.compone
 
 type LoginStep = 'credentials' | 'code' | 'setup' | 'recovery';
 
-/**
- * Login page: username + password, then a mandatory authenticator code.
- *
- * State is exposed as Angular Signals so templates update reactively.
- */
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -48,7 +43,6 @@ export class LoginPage {
   protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
   protected readonly setupUsername = signal('');
   protected readonly code = signal('');
-  /** First backup codes, shown after completing an unfinished enrolment. */
   protected readonly recoveryCodes = signal<string[]>([]);
 
   private challengeToken = '';
@@ -112,7 +106,6 @@ export class LoginPage {
     }
   }
 
-  /** Called once the user confirms the backup codes are saved. */
   async finishSetup(): Promise<void> {
     this.recoveryCodes.set([]);
     await this.router.navigate(['/conversations']);

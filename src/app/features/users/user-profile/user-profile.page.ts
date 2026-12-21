@@ -10,13 +10,6 @@ import { PublicUser, UserStatus } from '../../../core/models/user';
 import { copyText } from '../../../core/utils/clipboard';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 
-/**
- * Read-only public profile for another account.
- *
- * The backend exposes only safe fields (username, avatar, presence, public key
- * and joined date); email addresses, private keys, TOTP secrets and session
- * metadata never reach this page.
- */
 @Component({
   selector: 'app-user-profile',
   standalone: true,
@@ -31,25 +24,18 @@ export class UserProfilePage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly language = inject(LanguageService);
 
-  /** The profile being viewed, or null while loading / after an error. */
   protected readonly profile: WritableSignal<PublicUser | null> = signal<PublicUser | null>(null);
-  /** Whether the profile request is in flight. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
-  /** Load error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
-  /** Whether the public key was copied successfully. */
   protected readonly copied: WritableSignal<boolean> = signal<boolean>(false);
-  /** Copy error message. */
   protected readonly copyError: WritableSignal<string> = signal<string>('');
 
-  /** True when this profile belongs to the signed-in account. */
   protected readonly isSelf = computed(() => {
     const me = this.auth.user();
     const profile = this.profile();
     return !!me && !!profile && me.id === profile.id;
   });
 
-  /** Human-readable account creation date. */
   protected readonly joinedLabel = computed(() => {
     const joinedAt = this.profile()?.joinedAt;
     if (!joinedAt) {

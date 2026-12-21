@@ -1,10 +1,6 @@
 import { TranslocoService } from '@jsverse/transloco';
 import { localizeNumericText } from './digits';
 
-/**
- * Error thrown with an already localized message. Callers can simply display
- * `error.message` without translating it a second time.
- */
 export class LocalizedError extends Error {
   readonly localized = true;
 
@@ -23,14 +19,8 @@ export function isLocalizedError(error: unknown): error is LocalizedError {
   );
 }
 
-/**
- * Map backend / client English messages to locale keys.
- *
- * The backend is intentionally unchanged and keeps returning English messages.
- * The frontend recognizes them here and renders the translated equivalent.
- */
+// Backend and client errors stay English and are mapped to locale keys when displayed.
 export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
-  // ---------- generic / auth middleware ----------
   'Route not found': 'errors.backend.routeNotFound',
   'Internal server error': 'errors.backend.internalServerError',
   Unauthorized: 'errors.backend.unauthorized',
@@ -45,7 +35,6 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   'Admin access required': 'errors.backend.adminAccessRequired',
   'Super admin access required': 'errors.backend.superAdminAccessRequired',
 
-  // ---------- auth ----------
   'Username already taken': 'errors.backend.usernameTaken',
   'Username must be 3-50 characters': 'errors.backend.usernameLength',
   'Username is required': 'errors.backend.usernameRequired',
@@ -75,7 +64,6 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   'Unknown avatar': 'errors.backend.unknownAvatar',
   'Avatar must be one of the supported ids, or null': 'errors.backend.avatarInvalid',
 
-  // ---------- validation / messages ----------
   'receiverId is required': 'errors.backend.receiverIdRequired',
   'content is required': 'errors.backend.contentRequired',
   'sessionKey is required': 'errors.backend.sessionKeyRequired',
@@ -112,7 +100,6 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
     'errors.backend.notAuthorizedUpdateResend',
   'Failed to update the resend request': 'errors.backend.resendUpdateFailed',
 
-  // ---------- admin ----------
   'Role must be user or admin': 'errors.backend.roleInvalid',
   'Only the super admin can add admins': 'errors.backend.onlySuperAdminAddAdmins',
   'Only the super admin can change roles': 'errors.backend.onlySuperAdminChangeRoles',
@@ -127,7 +114,6 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   'Public key must be a PEM string': 'errors.backend.publicKeyInvalidPem',
   'Public key is required': 'errors.backend.publicKeyFieldRequired',
 
-  // ---------- media ----------
   'Query parameter "type" must be image, video, audio or file.':
     'errors.backend.mediaTypeQueryInvalid',
   'Send the encrypted file as an application/octet-stream body.':
@@ -135,7 +121,6 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   'Media ID required': 'errors.backend.mediaIdRequired',
   'Media not found': 'errors.backend.mediaNotFound',
 
-  // ---------- frontend services / pages ----------
   'Registration failed': 'errors.client.registrationFailed',
   'Registration failed. Please try again.': 'errors.client.registrationFailed',
   'Login failed': 'errors.client.loginFailed',
@@ -257,7 +242,6 @@ function keyForMessage(message: string, activeLang: string): ErrorMatch | null {
   return matchDynamicError(normalised, activeLang);
 }
 
-/** Pull a raw API body message out of an HttpErrorResponse-like object. */
 export function extractHttpErrorMessage(error: unknown): string | null {
   if (!error || typeof error !== 'object') {
     return null;
@@ -320,11 +304,9 @@ export function translateRawErrorMessage(
   if (match) {
     return i18n.translate(match.key, { ...params, ...match.params });
   }
-  // Never leak an unknown English server message into the Farsi UI.
   return activeLang === 'en' ? raw : i18n.translate(fallbackKey, params);
 }
 
-/** Translate an HttpErrorResponse into a ready-to-display LocalizedError. */
 export function localizeHttpError(
   i18n: TranslocoService,
   error: unknown,
@@ -345,7 +327,6 @@ export function localizeHttpError(
   return new LocalizedError(i18n.translate(fallbackKey, params));
 }
 
-/** Create an error whose message is translated from a locale key. */
 export function localizeClientError(
   i18n: TranslocoService,
   key: string,
@@ -354,7 +335,6 @@ export function localizeClientError(
   return new LocalizedError(i18n.translate(key, params));
 }
 
-/** Best-effort display text for any caught error. */
 export function displayError(
   i18n: TranslocoService,
   error: unknown,

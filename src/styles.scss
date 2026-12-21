@@ -1,10 +1,5 @@
-/* Kryptic - global styles and shared UI primitives. */
 @use './scss/variables';
 
-/* ------------------------------- fonts ---------------------------------- */
-
-/* Vazirmatn (Arabic/Persian subset, SIL OFL) is bundled under public/fonts
-   for Farsi. Latin text keeps falling back to the active theme font. */
 @font-face {
   font-family: 'Vazirmatn';
   font-style: normal;
@@ -62,8 +57,6 @@ html[lang='fa'] body {
   word-spacing: 0;
 }
 
-/* Letter-spacing breaks the joined shaping of the Arabic/Persian script, so
-   clear any component-level tracking while Farsi is active. */
 html[lang='fa'] *,
 html[lang='fa'] *::before,
 html[lang='fa'] *::after {
@@ -71,8 +64,7 @@ html[lang='fa'] *::after {
   word-spacing: 0 !important;
 }
 
-/* Technical data must stay in logical LTR order even when the UI is RTL.
-   `postcss-rtlcss` is told not to touch these declarations. */
+/* Keep keys, code and technical fields LTR when the UI is RTL. */
 /*rtl:begin:ignore*/
 .technical,
 code,
@@ -87,14 +79,12 @@ pre {
   unicode-bidi: isolate !important;
 }
 
-/* Editable technical fields (keys, PEM blocks, fingerprints, IDs). */
 .ltr-field {
   direction: ltr !important;
   text-align: left !important;
   unicode-bidi: plaintext !important;
 }
 
-/* Directional icons mirror under RTL. */
 html[dir='rtl'] .pi-arrow-left,
 html[dir='rtl'] .pi-arrow-right,
 html[dir='rtl'] .pi-angle-left,
@@ -121,10 +111,6 @@ body {
   margin: 0;
 }
 
-/* Pages differ in height, so the scrollbar appears and disappears as you move
-   between them. Reserving its lane keeps the shell (navbar included) from
-   shifting sideways by the scrollbar width on every route change. The gutter
-   only reserves space while overflow is not `visible`, hence `auto` here. */
 html {
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -181,8 +167,6 @@ pre {
   outline-offset: 2px;
 }
 
-/* ------------------------------- layout --------------------------------- */
-
 .page {
   max-width: 700px;
   margin: 0 auto;
@@ -203,8 +187,6 @@ pre {
   }
 }
 
-/* Route changes animate the routed page; the navbar and animated background
-   stay in place so only the content appears to change. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -231,8 +213,6 @@ pre {
   }
 }
 
-/* Modern browsers animate route changes natively, so the page-level CSS
-   fallback would otherwise run twice. */
 @supports (view-transition-name: none) {
   .page,
   .auth-page {
@@ -286,8 +266,6 @@ pre {
   color: var(--text-strong);
 }
 
-/* -------------------------------- cards --------------------------------- */
-
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -314,8 +292,6 @@ pre {
   font-size: 1.125rem;
 }
 
-/* ------------------------------- avatars -------------------------------- */
-
 .avatar-img,
 .avatar-fallback {
   display: inline-block;
@@ -337,8 +313,6 @@ pre {
   line-height: 1;
   text-transform: uppercase;
 }
-
-/* ------------------------------- buttons -------------------------------- */
 
 .btn {
   display: inline-flex;
@@ -398,7 +372,6 @@ pre {
   filter: brightness(1.12);
 }
 
-/* Secondary (outline) danger action: red text/border on the normal surface. */
 .btn-danger-outline {
   background: transparent;
   border-color: color-mix(in srgb, var(--error-500) 55%, transparent);
@@ -433,8 +406,6 @@ pre {
   font-size: 0.875rem;
 }
 
-/* -------------------------------- alerts -------------------------------- */
-
 .alert {
   padding: 0.625rem 0.75rem;
   border: 1px solid transparent;
@@ -466,12 +437,9 @@ pre {
   font-weight: 700;
 }
 
-/* Keep consecutive notices from touching each other. */
 .alert + .alert {
   margin-top: 0.625rem;
 }
-
-/* -------------------------------- badges -------------------------------- */
 
 .badge {
   display: inline-block;
@@ -507,8 +475,6 @@ pre {
   border-color: var(--badge-busy-border);
   color: var(--text-error);
 }
-
-/* -------------------------------- fields -------------------------------- */
 
 .field {
   display: flex;
@@ -565,8 +531,6 @@ pre {
   margin: 0;
   font-size: 0.75rem;
 }
-
-/* ------------------------------ auth pages ------------------------------- */
 
 .auth-page {
   display: flex;

@@ -56,36 +56,17 @@ import {
   saveKeyPair,
 } from '../../../core/storage/indexed-db';
 
-/** A file queued in the composer, waiting to be encrypted and sent. */
 interface PendingAttachment {
-  /** Unique local key used to track the item in the UI. */
   key: string;
   file: File;
   type: MediaType;
-  /** Blob URL for image previews; empty for audio and video. */
   previewUrl: string;
 }
 
-/** Telegram-like limit on how many files can be queued for one send. */
 const MAX_PENDING_FILES = 10;
 
-/**
- * Conversation view page.
- * End-to-end encrypted real-time chat with one other user.
- *
- * Flow:
- *   1. Connect the socket (awaited, so sends never race the handshake).
- *   2. Load our profile + RSA private key from IndexedDB (keyed by user id).
- *   3. Load the recipient's profile and public key.
- *   4. Load and decrypt history.
- *   5. Subscribe to incoming messages + typing + presence.
- *
- * Media attachments are encrypted with a fresh AES key in the browser. The key
- * and IV travel inside the encrypted message envelope; the server only sees
- * opaque ciphertext file bytes.
- *
- * All state is exposed as Angular Signals for reactive rendering.
- */
+// Loads keys and history, then subscribes to live messages, typing and presence.
+// Attachment keys travel inside the encrypted message envelope.
 @Component({
   selector: 'app-conversation-view',
   standalone: true,
@@ -106,69 +87,44 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly conversationStorage = inject(ConversationStorageService);
   private readonly language = inject(LanguageService);
 
-  /** The composer textarea, grown to fit its content as the draft changes. */
   private readonly draftInput = viewChild<ElementRef<HTMLTextAreaElement>>('draftInput');
 
   private conversationId = '';
   private initToken = 0;
   private currentUser: User | null = null;
   private ownPublicKeyPem = '';
-  /** Shared in-flight reload of the local key pair, if any. */
   private ownKeyRefresh: Promise<boolean> | null = null;
-  /** Guards async preview refreshes for pending resend requests. */
   private previewToken = 0;
-  /** Message ids currently being decrypted, preventing duplicate appends. */
   private readonly incomingInFlight = new Set<string>();
-  /** Message ids whose attachment is currently downloading/decrypting. */
   private readonly attachmentInFlight = new Set<string>();
-  /** Object URLs created for previews and decrypted attachments. */
   private readonly objectUrls = new Set<string>();
   private readonly subscriptions = new Subscription();
   private socketSubscriptions = new Subscription();
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
   private typingCooldown: ReturnType<typeof setTimeout> | null = null;
 
-  /** The other user's id (from the route). */
   protected readonly otherUserId = signal<string>('');
-  /** The current user's id. */
   protected readonly currentUserId = signal<string>('');
-  /** The other user's public profile. */
   protected readonly otherUser: WritableSignal<PublicUser | null> = signal<PublicUser | null>(null);
-  /** The other user's RSA public key PEM. */
   protected readonly recipientPublicKeyPem = signal<string>('');
-  /** Our RSA private key PEM (from IndexedDB). */
   protected readonly privateKeyPem = signal<string>('');
-  /** Messages rendered in the thread. */
   protected readonly messages: WritableSignal<ChatMessage[]> = signal<ChatMessage[]>([]);
-  /** Whether the initial load is in flight. */
   protected readonly loading: WritableSignal<boolean> = signal<boolean>(true);
-  /** The draft message text. */
   protected readonly draft = signal<string>('');
-  /** Files queued for the next send, in selection order. */
   protected readonly pendingFiles = signal<PendingAttachment[]>([]);
-  /** Validation error for the most recent file selection. */
   protected readonly pendingFileError = signal<string>('');
-  /** Whether a message is being sent. */
   protected readonly sending: WritableSignal<boolean> = signal<boolean>(false);
-  /** Whether the other user is typing. */
   protected readonly remoteTyping: WritableSignal<boolean> = signal<boolean>(false);
-  /** Last error message. */
   protected readonly error: WritableSignal<string> = signal<string>('');
-  /** Live socket connection state. */
   protected readonly connected = this.socket.connected;
-  /** Last socket connection error. */
   protected readonly connectionError = this.socket.connectionError;
 
-  /** Inline key recovery state shown when this browser has no private key. */
   protected readonly confirmGenerateKey = signal<boolean>(false);
   protected readonly generatingKey = signal<boolean>(false);
   protected readonly keyRecoveryError = signal<string>('');
   protected readonly keyRecoveryNotice = signal<string>('');
-  /** Requests I created for unreadable incoming messages, keyed by message id. */
   protected readonly requestedResend = signal<Record<string, ResendRequestDto>>({});
-  /** Pending resend requests waiting for me (the sender) to act on. */
   protected readonly pendingOutgoingResend = signal<ResendRequestDto[]>([]);
-  /** Preview + recoverability of pending requests in this conversation. */
   protected readonly outgoingPreviews = signal<
     Record<string, { text: string; recoverable: boolean }>
   >({});
@@ -179,53 +135,44 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
   protected readonly mediaAccept = ATTACHMENT_ACCEPT;
 
-  /** Id of the image currently shown in the full-screen viewer, if any. */
   protected readonly viewerMessageId = signal<string | null>(null);
-  /** Every renderable image in the thread, in conversation order. */
   protected readonly viewerImages = computed(() =>
     this.messages().filter(
       (message): message is ChatMessage & { attachment: ChatAttachment } =>
         message.attachment?.type === 'image' && !!message.attachment.url,
     ),
   );
-  /** Position of the open image in `viewerImages`, or -1 when closed. */
   protected readonly viewerIndex = computed(() => {
     const messageId = this.viewerMessageId();
     return messageId === null
       ? -1
       : this.viewerImages().findIndex((message) => message.id === messageId);
   });
-  /** The image displayed by the viewer. */
   protected readonly viewerImage = computed<ChatAttachment | null>(() => {
     const index = this.viewerIndex();
     return index === -1 ? null : this.viewerImages()[index].attachment;
   });
 
-  /** Incoming messages that could not be decrypted with the current key. */
   protected readonly unreadableIncoming = computed(() =>
     this.messages().filter((message) => !message.isMine && message.decryptionFailed),
   );
-  /** Unreadable incoming messages still needing a resend request. */
   protected readonly needsResendIncoming = computed(() =>
     this.unreadableIncoming().filter((message) => {
       const request = this.requestedResend()[message.id];
       return !request || request.status === 'dismissed';
     }),
   );
-  /** Unreadable incoming messages the sender has already been asked about. */
   protected readonly pendingIncomingResendCount = computed(
     () =>
       this.unreadableIncoming().filter(
         (message) => this.requestedResend()[message.id]?.status === 'pending',
       ).length,
   );
-  /** Pending requests for this conversation's other user to receive a resend. */
   protected readonly pendingOutgoingForConversation = computed(() =>
     this.pendingOutgoingResend().filter(
       (request) => request.requester_id === this.otherUserId(),
     ),
   );
-  /** Pending resend requests by message id for the other user in this thread. */
   protected readonly pendingOutgoingByMessage = computed<Record<string, ResendRequestDto>>(() => {
     const map: Record<string, ResendRequestDto> = {};
     for (const request of this.pendingOutgoingForConversation()) {
@@ -233,13 +180,11 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
     return map;
   });
-  /** Pending requests from other users (shown as a shortcut to the inbox). */
   protected readonly pendingOutgoingOther = computed(() =>
     this.pendingOutgoingResend().filter(
       (request) => request.requester_id !== this.otherUserId(),
     ),
   );
-  /** Display name for the other participant. */
   protected readonly otherUsername = computed(
     () => this.otherUser()?.username || this.otherUserId(),
   );
@@ -303,24 +248,19 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     return this.language.errorMessage(new Error(error), 'errors.client.socketUnknownError');
   });
 
-  /** True when this browser has a usable private key for the account. */
   protected hasPrivateKey(): boolean {
     return !!this.privateKeyPem();
   }
 
-  /** Resend status of the incoming message, if a request exists. */
   protected resendStatusOf(messageId: string): ResendRequestDto['status'] | null {
     return this.requestedResend()[messageId]?.status ?? null;
   }
 
   constructor() {
-    // The field renders at two rows; re-measure once it has been laid out.
     afterNextRender(() => this.resizeDraft());
   }
 
   async ngOnInit(): Promise<void> {
-    // Refresh whenever this route is (re)activated. Angular may reuse the
-    // component instance when only the `:userId` param changes.
     this.subscriptions.add(
       this.router.events
         .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
@@ -363,7 +303,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.previewToken++;
     this.outgoingPreviews.set({});
 
-    // Start the socket handshake immediately; it is awaited below.
     const connectPromise = this.socket.connect(this.auth.accessToken);
 
     try {
@@ -412,7 +351,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
       this.loading.set(false);
       if (this.route.snapshot.queryParamMap.get('compose') === '1') {
-        // Opened from "Type it again" on a resend request: focus the composer.
         setTimeout(() => {
           this.resizeDraft();
           this.draftInput()?.nativeElement.focus();
@@ -427,7 +365,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Keep this partner in the conversation list even after messages expire. */
   private rememberConversation(
     userId: string,
     otherUserId: string,
@@ -450,7 +387,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   private setupSocketListeners(): void {
-    // Route reuse can call initConversation again; replace old listeners.
     this.socketSubscriptions.unsubscribe();
     this.socketSubscriptions = new Subscription();
 
@@ -555,8 +491,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     allowKeyRefresh = false,
   ): Promise<DecodedMessage> {
     const isMine = dto.sender_id === this.currentUserId();
-    // Our own messages carry a copy of the session key wrapped with our public
-    // key; incoming messages use the copy wrapped for the recipient (us).
     const wrappedSessionKey = isMine ? dto.sender_key : dto.session_key;
     if (!wrappedSessionKey) {
       return { text: UNDECRYPTABLE_TEXT, decryptionFailed: true };
@@ -567,9 +501,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       return decodeMessage(decrypted);
     }
 
-    // A live message may have been encrypted for a key pair that replaced ours
-    // in another tab. History loads skip this: old messages are expected to be
-    // unreadable after a key change.
     if (allowKeyRefresh && (await this.refreshOwnKeyPair())) {
       const retried = await this.tryDecrypt(dto, wrappedSessionKey);
       if (retried !== null) {
@@ -600,14 +531,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Reload our key pair from IndexedDB after a decrypt failure.
-   *
-   * Concurrent failures share one request so a burst of messages cannot cause
-   * duplicate profile calls.
-   *
-   * @returns true when a usable private key is now loaded.
-   */
   private async refreshOwnKeyPair(): Promise<boolean> {
     if (!this.ownKeyRefresh) {
       this.ownKeyRefresh = this.loadOwnKeyPair().finally(() => {
@@ -635,11 +558,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Generate a new key pair inline, save it locally, and publish its public
-   * half. If the upload fails the previous local pair is restored so this
-   * browser never holds a key the backend does not know about.
-   */
   protected async generateNewKeyPair(): Promise<void> {
     if (this.generatingKey() || !this.currentUser) {
       return;
@@ -649,7 +567,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.keyRecoveryError.set('');
     this.keyRecoveryNotice.set('');
 
-    // Mismatch-tolerant read keeps a stale pair around for rollback.
     const previous = await loadKeyPair(me.id).catch(() => null);
     try {
       const { publicKeyPem, privateKeyPem } = await this.encryption.generateKeyPair();
@@ -675,7 +592,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           await removeKeyPair(me.id);
         }
       } catch {
-        /* best-effort rollback */
       }
       this.privateKeyPem.set(previous?.privateKeyPem ?? '');
       this.keyRecoveryError.set(
@@ -686,9 +602,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /* --------------------------- Resend requests --------------------------- */
-
-  /** Load pending sender requests and this recipient's request states. */
   private async loadResendRequests(): Promise<void> {
     try {
       const [pending, requested] = await Promise.all([
@@ -704,11 +617,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       );
       void this.refreshOutgoingPreviews();
     } catch {
-      /* The thread still works; requests are retried when reopening. */
     }
   }
 
-  /** Decrypt previews of pending requests so the sender can review them. */
   private async refreshOutgoingPreviews(): Promise<void> {
     const token = ++this.previewToken;
     const requests = this.pendingOutgoingForConversation();
@@ -767,7 +678,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     void this.refreshOutgoingPreviews();
   }
 
-  /** Recipient action: ask the sender to resend one unreadable message. */
   protected async askResend(messageId: string): Promise<void> {
     if (!this.privateKeyPem() || this.requestingResend()) {
       return;
@@ -784,7 +694,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Recipient action: ask for every unreadable message in this thread. */
   protected async askResendAll(): Promise<void> {
     if (!this.privateKeyPem() || this.requestingResend()) {
       return;
@@ -821,7 +730,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Sender action: re-encrypt the original message for the recipient's new key. */
   protected async resendRequest(request: ResendRequestDto): Promise<void> {
     if (this.resendingIds().has(request.id)) {
       return;
@@ -868,7 +776,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Sender action: decline a request without resending. */
   protected async dismissRequest(request: ResendRequestDto): Promise<void> {
     if (this.dismissingIds().has(request.id)) {
       return;
@@ -885,7 +792,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Focus the composer so the sender can retype an unrecoverable message. */
   protected typeItAgain(): void {
     this.scrollToBottom();
     setTimeout(() => this.draftInput()?.nativeElement.focus(), 0);
@@ -917,7 +823,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           messages.map((m) => (m.id === message.id ? { ...m, isRead: true } : m)),
         );
       } catch {
-        /* best-effort */
       }
     }
   }
@@ -939,16 +844,11 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     let captionSent = false;
 
     try {
-      // The recipient may have generated a new key pair since this
-      // conversation was opened. Always encrypt with the key the backend
-      // currently holds, otherwise the recipient cannot decrypt the message.
       const publicKey = await this.resolveRecipientPublicKey();
       if (!publicKey) {
         throw new LocalizedError(this.language.translate('chat.view.noPublicKeyToSend'));
       }
 
-      // Retry the connection once if the socket dropped or never came up.
-      // Checked before uploading so files are not stored needlessly.
       if (!this.socket.isConnected()) {
         await this.socket.connect(this.auth.accessToken);
       }
@@ -974,9 +874,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       }
 
       for (const item of files) {
-        // The caption belongs to the first attachment, matching how grouped
-        // media reads in other messengers. Each file becomes its own
-        // encrypted message so the existing message/media model is unchanged.
         const caption = sentCount === 0 ? text : '';
         const metadata = await this.media.encryptAndUpload(item.file);
         const plaintext = encodeMediaMessage(caption, metadata);
@@ -1000,12 +897,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         captionSent = captionSent || caption.length > 0;
       }
 
-      // Every file was sent; the preview URLs now belong to the rendered
-      // messages, so drop the queue without revoking them.
       this.pendingFiles.set([]);
       this.touchConversation();
     } catch (err: unknown) {
-      // Keep unsent files queued so the user can retry without reselecting.
       if (sentCount > 0) {
         this.pendingFiles.set(files.slice(sentCount));
       }
@@ -1024,7 +918,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Encrypt and send one message, optionally pointing at uploaded media. */
   private async sendEncrypted(
     plaintext: string,
     publicKey: string,
@@ -1050,12 +943,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Fetch the recipient's current public key right before encrypting.
-   *
-   * Falls back to the key loaded with the conversation when the request fails
-   * (the socket send will then surface any real connectivity problem).
-   */
   private async resolveRecipientPublicKey(): Promise<string> {
     const otherUserId = this.otherUserId();
     if (otherUserId) {
@@ -1066,7 +953,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           return fresh;
         }
       } catch {
-        /* fall back to the cached key */
       }
     }
     return this.recipientPublicKeyPem();
@@ -1097,9 +983,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   }
 
   private async addIncoming(dto: MessageDto): Promise<void> {
-    // The backend can deliver the same message through both socket events.
-    // Guard against processing it twice: two concurrent decrypts race, and the
-    // failed result could be appended before the successful retry.
     if (this.messages().some((message) => message.id === dto.id)) {
       return;
     }
@@ -1124,7 +1007,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           messages.map((m) => (m.id === dto.id ? { ...m, isRead: true } : m)),
         );
       } catch {
-        /* best-effort */
       }
     } finally {
       this.incomingInFlight.delete(dto.id);
@@ -1139,10 +1021,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Download and decrypt one attachment, then swap its placeholder for a Blob
-   * URL. Failures stay visible in the bubble instead of breaking the thread.
-   */
   private async hydrateAttachment(messageId: string): Promise<void> {
     if (this.attachmentInFlight.has(messageId)) {
       return;
@@ -1185,7 +1063,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
-    // Allow selecting the same files again after removing them.
     input.value = '';
 
     if (files.length === 0) {
@@ -1259,7 +1136,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.pendingFileError.set('');
   }
 
-  /** Emoji shown in the composer for a queued attachment. */
   pendingIcon(type: MediaType): string {
     if (type === 'file') {
       return '📄';
@@ -1285,22 +1161,16 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     return result;
   }
 
-  /** Keep the composer height in sync while the draft changes. */
   onDraftInput(): void {
     this.resizeDraft();
     this.onTyping();
   }
 
-  /** Re-measure the composer after a viewport change re-wraps its text. */
   @HostListener('window:resize')
   onViewportResize(): void {
     this.resizeDraft();
   }
 
-  /**
-   * Fit the composer to its content, between its two-line minimum and the CSS
-   * max-height. A scrollbar only appears once the content passes the cap.
-   */
   private resizeDraft(): void {
     const field = this.draftInput()?.nativeElement;
     if (!field) {
@@ -1311,7 +1181,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     field.style.overflowY = 'hidden';
 
     const style = getComputedStyle(field);
-    // `scrollHeight` leaves out the top and bottom borders, so add them back.
     const borders =
       Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
     const height = field.scrollHeight + borders;
@@ -1322,7 +1191,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     field.style.overflowY = height > maxHeight ? 'auto' : 'hidden';
   }
 
-  /** Re-measure once Angular has written a programmatic draft change to the field. */
   private resizeDraftSoon(): void {
     setTimeout(() => this.resizeDraft());
   }
@@ -1423,14 +1291,12 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Replace the core undecryptable placeholder with a localized label. */
   displayMessageText(message: ChatMessage): string {
     return message.text === UNDECRYPTABLE_TEXT
       ? this.language.translate('chat.view.unableToDecrypt')
       : message.text;
   }
 
-  /** Translate core fallback preview labels while leaving real plaintext as-is. */
   previewText(text: string): string {
     switch (text) {
       case 'Encrypted message':
@@ -1450,7 +1316,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Open the full-screen image viewer on the clicked message. */
   openImageViewer(messageId: string): void {
     if (
       this.viewerImages().some((message) => message.id === messageId)
@@ -1471,7 +1336,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     this.stepImageViewer(1);
   }
 
-  /** Move through images without wrapping past either end. */
   private stepImageViewer(delta: number): void {
     const images = this.viewerImages();
     const index = this.viewerIndex();

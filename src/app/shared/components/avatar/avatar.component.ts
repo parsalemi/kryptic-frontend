@@ -2,13 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { AvatarId, avatarSrc } from '../../../core/models/avatar';
 import { LanguageService } from '../../../core/services/language.service';
 
-/**
- * Renders a user's chosen avatar, falling back to a coloured initial when the
- * account has no avatar id (or stored data predates the avatar feature).
- *
- * Decorative by default: it sits next to a visible name, so screen readers skip
- * it. Pass `[decorative]="false"` when the avatar is the only label.
- */
 @Component({
   selector: 'app-avatar',
   standalone: true,
@@ -20,7 +13,6 @@ export class AvatarComponent {
   private readonly language = inject(LanguageService);
   readonly username = input<string>('');
   readonly avatarId = input<AvatarId | undefined>(undefined);
-  /** Rendered width and height in pixels. */
   readonly size = input<number>(40);
   readonly decorative = input<boolean>(true);
 

@@ -7,7 +7,6 @@ import fa from '../../public/i18n/fa.json';
 import { MemoryTranslocoLoader } from './core/i18n/memory-transloco.loader';
 import { App } from './app';
 
-/** Test loader that serves the real locale files synchronously. */
 class AppSpecTranslocoLoader extends MemoryTranslocoLoader {
   constructor() {
     super({ en, fa });
@@ -48,7 +47,6 @@ describe('App', () => {
     await fixture.whenStable();
 
     const element = fixture.nativeElement as HTMLElement;
-    // The wordmark is a masked SVG, so the brand's name comes from aria-label.
     expect(element.querySelector('.brand')?.getAttribute('aria-label')).toBe('Kryptic home');
     expect(element.textContent).toContain('Log in');
     expect(element.textContent).toContain('Sign up');

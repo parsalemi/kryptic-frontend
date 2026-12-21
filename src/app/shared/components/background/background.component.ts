@@ -15,7 +15,6 @@ const ASCII_CHARS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 const GLYPH_CHARS = '0123456789ABCDEFabcdef{}[]<>/\\|=+-*&^%$#@!?;:';
 const BIG_GLYPH_CHARS = '0123456789ABCDEF';
 
-/** The tile repeats, so a fixed size keeps density consistent on every screen. */
 interface TileOptions {
   width: number;
   height: number;
@@ -33,15 +32,10 @@ interface CipherTile {
 
 type CipherCharset = 'hex' | 'binary' | 'ascii';
 
-/** `deviceMemory` is Chromium-only, so it is read through this narrow type. */
 interface NavigatorWithMemory extends Navigator {
   readonly deviceMemory?: number;
 }
 
-/**
- * Masked full-screen layers cost GPU memory, so secondary layers are skipped
- * on devices that are likely to struggle with them.
- */
 function isLowPowerDevice(): boolean {
   if (typeof navigator === 'undefined') {
     return false;
@@ -85,12 +79,6 @@ function charsetFor(charset: CipherCharset): string {
   }
 }
 
-/**
- * Build one repeating SVG tile and return it as a CSS mask.
- *
- * A single mask is far cheaper than animating hundreds of text nodes: the
- * browser rasterises the tile once, then only moves one composited layer.
- */
 function buildTile(options: TileOptions): CipherTile {
   const { width, height, columns, lineHeight, fontSize, glyphCount } = options;
   const columnWidth = width / columns;
@@ -143,17 +131,6 @@ function buildTile(options: TileOptions): CipherTile {
   };
 }
 
-/**
- * Decorative animated background layer.
- *
- * Four styles share one shell: the default `cipher-rain` drifting glyphs plus
- * `aurora`, `grid`, and `orbits`. All are compositor-friendly (transform and
- * opacity animations on a handful of layers, no per-frame DOM or canvas work),
- * pause while the tab is hidden, reduce their layer count on low-power
- * devices, and stop animating under `prefers-reduced-motion`. The colours
- * come from the active theme tokens. Purely decorative: hidden from assistive
- * technology, ignores pointer input, and never reads or displays message data.
- */
 @Component({
   selector: 'app-background',
   standalone: true,
@@ -165,7 +142,6 @@ export class BackgroundComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Which animated background style to render. */
   readonly variant = input.required<BackgroundId>();
 
   private tilesReady = false;
@@ -183,7 +159,6 @@ export class BackgroundComponent {
       element.classList.add('background-low-power');
     }
 
-    // The compositor may keep animating a hidden tab on some platforms.
     const syncVisibility = (): void => {
       element.classList.toggle('background-paused', document.hidden);
     };
@@ -194,7 +169,6 @@ export class BackgroundComponent {
     });
   }
 
-  /** Build the two SVG masks lazily so other styles never pay for them. */
   private ensureCipherTiles(): void {
     if (this.tilesReady) {
       return;

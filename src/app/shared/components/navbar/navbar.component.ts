@@ -25,13 +25,11 @@ export class NavbarComponent {
   private readonly socket = inject(SocketService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Pending resend requests waiting for this user as the sender. */
   private readonly pendingResend = signal<ResendRequestDto[]>([]);
   readonly pendingResendCount = computed(() => this.pendingResend().length);
   private syncToken = 0;
   private eventEpoch = 0;
 
-  /** Accessible name for the avatar link, which hides its text on phones. */
   readonly accountLabel = computed(() => {
     const username = this.auth.user()?.username;
     return username
@@ -39,7 +37,6 @@ export class NavbarComponent {
       : this.language.translate('nav.accountLabel');
   });
 
-  /** Accessible name for Conversations, including any waiting requests. */
   readonly conversationsLabel = computed(() => {
     const count = this.pendingResendCount();
     if (count === 0) {
@@ -51,11 +48,8 @@ export class NavbarComponent {
   });
 
   constructor() {
-    // The navbar shows the account avatar on every page. Login already fills
-    // the signal, but after a reload it is empty until a page asks for it.
     if (this.auth.isAuthenticated() && !this.auth.user()) {
       void this.auth.me().catch(() => {
-        /* keep the generic account icon when the profile cannot be loaded */
       });
     }
 
@@ -66,8 +60,6 @@ export class NavbarComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((request) => this.handleResendResolved(request));
 
-    // Fetch pending requests whenever a user session appears (login or reload)
-    // and clear them on logout.
     effect(() => {
       const user = this.auth.user();
       if (!this.auth.isAuthenticated() || !user) {
@@ -115,8 +107,6 @@ export class NavbarComponent {
         return;
       }
       if (epoch !== this.eventEpoch) {
-        // A live event landed while loading; fetch once more so the badge is
-        // not overwritten by a stale list.
         void this.syncPendingResendRequests();
         return;
       }
@@ -126,13 +116,11 @@ export class NavbarComponent {
         ),
       );
     } catch {
-      /* Non-fatal: the inbox pages load pending requests themselves. */
     }
   }
 
   async logout(): Promise<void> {
     await this.auth.logout().catch(() => {
-      /* best-effort */
     });
     await this.router.navigateByUrl('/login');
   }

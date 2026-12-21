@@ -1,17 +1,6 @@
-// Kryptic design tokens.
-//
-// Naming follows the portfolio palette convention:
-//   basic-100 (strongest text) .. basic-1100 (page background)
-//   primary-100 .. primary-900
-//   success / error / warning scales
-//   semantic aliases (--bg, --surface, --text, --gradient-primary, ...)
-//
-// A theme is a plain data map. Adding a theme means adding one map below; all
-// CSS custom properties and semantic aliases are emitted automatically.
 @use 'sass:map';
 
 $themes: (
-  // Violet Cipher — the original Kryptic look.
   violet: (
       'basic-100': #f8fafc,
       'basic-200': #e2e8f0,
@@ -63,7 +52,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Cipher Terminal — black glass, phosphor green, monospace, faint grid.
   terminal: (
       'basic-100': #e8fff1,
       'basic-200': #c6ffdc,
@@ -115,7 +103,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Arctic Ledger — a bright, high-contrast daylight theme.
   arctic: (
       'basic-100': #0d1f2f,
       'basic-200': #1c3346,
@@ -167,7 +154,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Ember Vault — warm charcoal with copper and rose highlights.
   ember: (
       'basic-100': #fdf6ec,
       'basic-200': #f5e7d4,
@@ -219,7 +205,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Abyssal Tide - deep sea teal with bioluminescent cyan light.
   ocean: (
       'basic-100': #e6fffb,
       'basic-200': #c7fff7,
@@ -271,7 +256,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Sakura Paper - soft blush paper with plum ink and rose accents.
   sakura: (
       'basic-100': #3d1226,
       'basic-200': #551e35,
@@ -322,7 +306,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Moss & Parchment - warm parchment, forest green, and earth tones.
   moss: (
       'basic-100': #1e2a18,
       'basic-200': #314025,
@@ -373,7 +356,6 @@ $themes: (
       'font-mono':
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     ),
-  // Obsidian Noir - gallery-black monochrome with a crimson accent.
   noir: (
       'basic-100': #fafafa,
       'basic-200': #f4f4f5,
@@ -432,7 +414,6 @@ $themes: (
   }
 }
 
-// Aliases consumed by component styles. Palette tokens stay the source of truth.
 @mixin semantic-tokens {
   --bg: var(--basic-1100);
   --surface: var(--basic-1000);
@@ -471,7 +452,6 @@ $themes: (
   --shadow-strong: 0 24px 60px var(--shadow-color);
   --overlay: rgba(2, 6, 23, 0.94);
   --overlay-soft: color-mix(in srgb, var(--basic-1100) 85%, transparent);
-  // The full-screen media viewer always uses a dark stage, even in light themes.
   --viewer-control-bg: rgba(30, 41, 59, 0.88);
   --viewer-text: #e2e8f0;
   --viewer-text-strong: #f8fafc;
@@ -484,13 +464,10 @@ $themes: (
 }
 
 :root {
-  // Cipher Terminal is the default theme; the inline script in index.html
-  // applies it before the app boots.
   @include theme-tokens(map.get($themes, terminal));
   @include semantic-tokens;
   color-scheme: dark;
 
-  // Typographic scale exposed to Tailwind's `text-*` utilities.
   --h1-fontSize: 2rem;
   --h1-lineHeight: 1.15;
   --h2-fontSize: 1.5rem;
@@ -524,9 +501,6 @@ $themes: (
   color-scheme: light;
 }
 
-// Terminal carries its identity through type as well as colour. Its monospace
-// face renders wider than the sans themes, so trim the word gaps slightly while
-// keeping the same root type scale as every other theme.
 [data-theme='terminal'] body {
   letter-spacing: -0.005em;
   word-spacing: -0.08em;

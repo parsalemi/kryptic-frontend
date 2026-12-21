@@ -22,12 +22,6 @@ import { LanguageService } from '../../../core/services/language.service';
 import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { formatDate } from '../admin-format';
 
-/**
- * `/admin/users` - account management with server-side search and pagination.
- *
- * Search is sent to the backend, so it matches every account in the database
- * rather than only the page that happens to be loaded.
- */
 @Component({
   selector: 'app-admin-users',
   standalone: true,
@@ -92,7 +86,6 @@ export class AdminUsersPage implements OnInit {
 
   protected readonly formatDate = formatDate;
 
-  /** Ignore responses from older requests when the search term changes fast. */
   private usersRequest = 0;
 
   ngOnInit(): void {
@@ -110,8 +103,6 @@ export class AdminUsersPage implements OnInit {
 
     void this.loadUsers(0);
   }
-
-  // ------------------------------ users ----------------------------------
 
   private async loadUsers(offset: number): Promise<void> {
     const requestId = ++this.usersRequest;
@@ -221,7 +212,6 @@ export class AdminUsersPage implements OnInit {
     }
   }
 
-  /** Only the bootstrap super admin can promote or demote other accounts. */
   protected canChangeRole(user: AdminUser): boolean {
     return (
       this.auth.isSuperAdmin() &&
@@ -287,7 +277,6 @@ export class AdminUsersPage implements OnInit {
         }),
       );
 
-      // Deleting the only row on a later page would leave it empty.
       const nextOffset =
         this.users().length === 1 && this.userOffset() > 0
           ? Math.max(0, this.userOffset() - this.userLimit)
@@ -305,8 +294,6 @@ export class AdminUsersPage implements OnInit {
       list.map((user) => (user.id === updated.id ? updated : user)),
     );
   }
-
-  // --------------------------- public keys -------------------------------
 
   protected openKeyModal(user: AdminUser): void {
     this.keyError.set('');

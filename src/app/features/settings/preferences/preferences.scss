@@ -52,8 +52,6 @@
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-/* ------------------------------ theme cards ------------------------------ */
-
 .theme-preview {
   display: block;
   height: 92px;
@@ -184,8 +182,6 @@
   line-height: 1.45;
 }
 
-/* --------------------------- background cards ---------------------------- */
-
 .background-preview {
   position: relative;
   display: block;
@@ -292,8 +288,6 @@
   background: var(--primary-400);
   box-shadow: 0 0 10px 2px color-mix(in srgb, var(--primary-400) 55%, transparent);
 }
-
-/* ---------------------------- motion preference -------------------------- */
 
 .preference {
   display: flex;

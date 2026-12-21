@@ -12,12 +12,6 @@ import { THEMES, ThemeId, ThemeOption, ThemeService } from '../../../core/servic
 import { buildContrastReport, ContrastReport, formatRatio } from '../../../core/utils/contrast';
 import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 
-/**
- * Appearance preferences: colour theme, animated background style, and the
- * shared motion switch for every background. All choices persist locally in
- * this browser. Display names and descriptions come from the active locale,
- * while the theme/background ids stay the same across languages.
- */
 @Component({
   selector: 'app-preferences',
   standalone: true,
@@ -44,7 +38,6 @@ export class PreferencesPage {
     this.language.translate('backgrounds.' + this.activeBackground().id + '.name'),
   );
 
-  /** Contrast ratios are computed once from the preview palettes. */
   private readonly reports = new Map<ThemeId, ContrastReport>(
     THEMES.map((theme) => [
       theme.id,

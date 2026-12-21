@@ -127,7 +127,6 @@ describe('EncryptionService file bytes', () => {
 
     expect(new Uint8Array(decrypted)).toEqual(original);
 
-    // Larger files must not overflow argument limits when the tag is appended.
     const large = new Uint8Array(300_000);
     for (let i = 0; i < large.byteLength; i++) {
       large[i] = (i * 31 + 7) & 0xff;

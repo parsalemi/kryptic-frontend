@@ -1,10 +1,3 @@
-/**
- * Profile avatars.
- *
- * The database stores a stable id (see the backend's `configs/avatars.ts`); the
- * artwork is bundled under `public/avatars/` so no remote URL is ever loaded.
- * `isAvatarId` guards every value that comes from storage or the network.
- */
 export const AVATAR_IDS = [
   'cipher',
   'ghost',
@@ -30,7 +23,6 @@ export const DEFAULT_AVATAR_ID: AvatarId = 'cipher';
 export interface AvatarOption {
   id: AvatarId;
   label: string;
-  /** Short description used as the option's accessible hint. */
   hint: string;
 }
 
@@ -56,12 +48,10 @@ export function isAvatarId(value: unknown): value is AvatarId {
   return typeof value === 'string' && (AVATAR_IDS as readonly string[]).includes(value);
 }
 
-/** Keep validated ids, otherwise fall back to the initials avatar. */
 export function normaliseAvatarId(value: unknown): AvatarId | undefined {
   return isAvatarId(value) ? value : undefined;
 }
 
-/** Bundled artwork URL for a validated id, or an empty string. */
 export function avatarSrc(value: unknown): string {
   return isAvatarId(value) ? `avatars/${value}.svg` : '';
 }

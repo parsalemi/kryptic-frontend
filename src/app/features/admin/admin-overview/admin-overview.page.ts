@@ -14,12 +14,6 @@ import {
   formatUptime,
 } from '../admin-format';
 
-/**
- * `/admin/overview` - account/message counts plus live backend health.
- *
- * Only this view polls: it refreshes the counters and system status every 10
- * seconds, so the users and messages pages never fetch in the background.
- */
 @Component({
   selector: 'app-admin-overview',
   standalone: true,

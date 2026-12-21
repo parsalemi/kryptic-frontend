@@ -75,8 +75,6 @@ describe('locale files', () => {
   });
 
   it('never leaves Farsi ASCII digits outside technical identifiers', () => {
-    // Algorithm names and PEM/PKCS labels (AES-256-GCM, RSA-4096-OAEP,
-    // SHA-256, PKCS#8) are technical identifiers and keep ASCII digits.
     const withoutTechnicalTokens = (value: string) =>
       value.replace(/\b[A-Za-z][A-Za-z0-9#-]*\b/g, '');
     const offenders = Object.entries(faFlat).filter(
