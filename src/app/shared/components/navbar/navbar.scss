@@ -83,7 +83,7 @@
 
 .crypto-icon-key {
   position: absolute;
-  right: -0.125em;
+  inset-inline-end: -0.125em;
   bottom: -0.0625em;
   font-size: 0.55em !important;
 }
@@ -106,8 +106,7 @@
 .nav-link.active::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   top: 0.5rem;
   bottom: -1px;
   z-index: -1;

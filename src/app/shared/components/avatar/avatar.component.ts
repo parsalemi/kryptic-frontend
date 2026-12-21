@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { AvatarId, avatarSrc } from '../../../core/models/avatar';
+import { LanguageService } from '../../../core/services/language.service';
 
 /**
  * Renders a user's chosen avatar, falling back to a coloured initial when the
@@ -16,6 +17,7 @@ import { AvatarId, avatarSrc } from '../../../core/models/avatar';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AvatarComponent {
+  private readonly language = inject(LanguageService);
   readonly username = input<string>('');
   readonly avatarId = input<AvatarId | undefined>(undefined);
   /** Rendered width and height in pixels. */
@@ -32,7 +34,9 @@ export class AvatarComponent {
       return '';
     }
     const name = this.username().trim();
-    return name ? `${name} avatar` : 'User avatar';
+    return name
+      ? this.language.translate('avatars.altNamed', { name })
+      : this.language.translate('avatars.altDefault');
   });
   protected readonly fallbackBackground = computed(() => {
     const name = this.username() || '?';
