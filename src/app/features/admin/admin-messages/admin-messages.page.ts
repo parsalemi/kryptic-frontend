@@ -6,12 +6,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   AdminEncryptedMessage,
   AdminService,
 } from '../../../core/services/admin.service';
+import { LanguageService } from '../../../core/services/language.service';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { copyText } from '../../../core/utils/clipboard';
-import { formatDate, messageOf } from '../admin-format';
+import { formatDate } from '../admin-format';
 
 /**
  * `/admin/messages` - paginated view of stored ciphertext and wrapped keys.
@@ -22,11 +25,13 @@ import { formatDate, messageOf } from '../admin-format';
 @Component({
   selector: 'app-admin-messages',
   standalone: true,
+  imports: [TranslocoPipe, LocalNumberPipe],
   templateUrl: './admin-messages.page.html',
   styleUrl: './admin-messages.page.scss',
 })
 export class AdminMessagesPage implements OnInit, OnDestroy {
   private readonly admin = inject(AdminService);
+  private readonly language = inject(LanguageService);
 
   protected readonly messages = signal<AdminEncryptedMessage[]>([]);
   protected readonly messageTotal = signal(0);
@@ -79,7 +84,7 @@ export class AdminMessagesPage implements OnInit, OnDestroy {
     } catch (error: unknown) {
       if (requestId === this.messagesRequest) {
         this.messagesError.set(
-          messageOf(error, 'Could not load encrypted messages'),
+          this.language.errorMessage(error, 'errors.client.messagesLoadFailed'),
         );
       }
     } finally {
@@ -118,7 +123,7 @@ export class AdminMessagesPage implements OnInit, OnDestroy {
     await this.copyValue(
       `content-${message.id}`,
       message.content,
-      'Ciphertext copied to clipboard.',
+      'admin.messages.copiedCiphertext',
     );
   }
 
@@ -145,22 +150,20 @@ export class AdminMessagesPage implements OnInit, OnDestroy {
     await this.copyValue(
       `envelope-${message.id}`,
       JSON.stringify(payload, null, 2),
-      'Encrypted envelope copied as JSON.',
+      'admin.messages.copiedEnvelope',
     );
   }
 
-  private async copyValue(key: string, value: string, notice: string): Promise<void> {
+  private async copyValue(key: string, value: string, noticeKey: string): Promise<void> {
     this.copyNotice.set('');
     this.copyError.set('');
     const ok = await copyText(value);
     if (!ok) {
-      this.copyError.set(
-        'Could not access the clipboard. Select the text and copy it manually.',
-      );
+      this.copyError.set(this.language.translate('common.copyFailed'));
       return;
     }
     this.copiedKey.set(key);
-    this.copyNotice.set(notice);
+    this.copyNotice.set(this.language.translate(noticeKey));
     if (this.copyTimer) {
       clearTimeout(this.copyTimer);
     }

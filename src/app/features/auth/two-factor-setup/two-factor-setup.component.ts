@@ -1,12 +1,15 @@
 import {
   Component,
   computed,
+  inject,
   input,
   OnDestroy,
   output,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LanguageService } from '../../../core/services/language.service';
 import { TwoFactorSetup } from '../../../core/models/user';
 import { copyText } from '../../../core/utils/clipboard';
 
@@ -20,11 +23,13 @@ import { copyText } from '../../../core/utils/clipboard';
 @Component({
   selector: 'app-two-factor-setup',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TranslocoPipe],
   templateUrl: './two-factor-setup.component.html',
   styleUrl: './two-factor-setup.component.scss',
 })
 export class TwoFactorSetupComponent implements OnDestroy {
+  private readonly language = inject(LanguageService);
+
   readonly setup = input.required<TwoFactorSetup>();
   readonly username = input.required<string>();
   readonly busy = input(false);
@@ -55,7 +60,7 @@ export class TwoFactorSetupComponent implements OnDestroy {
     this.copyError.set('');
     const ok = await copyText(this.setup().secret);
     if (!ok) {
-      this.copyError.set('Could not copy automatically. Select the key and copy it manually.');
+      this.copyError.set(this.language.translate('auth.twoFactor.copyFailed'));
       return;
     }
     this.copied.set(true);

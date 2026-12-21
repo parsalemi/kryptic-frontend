@@ -4,78 +4,70 @@
       <h2>Kryptic</h2>
       <p>
         @if (step() === 'details') {
-          Hybrid encrypted chat app
+          {{ 'auth.register.taglineDetails' | transloco }}
         } @else if (step() === 'setup') {
-          Protect your account with two-factor authentication
+          {{ 'auth.register.taglineSetup' | transloco }}
         } @else {
-          Save your one-time recovery codes
+          {{ 'auth.register.taglineRecovery' | transloco }}
         }
       </p>
     </div>
 
     @if (step() === 'details') {
       <details class="crypto-brief">
-        <summary class="max-sm:text-[0.875rem]">How Kryptic protects your messages</summary>
+        <summary class="max-sm:text-[0.875rem]">{{ 'auth.register.briefSummary' | transloco }}</summary>
         <div class="brief-body max-sm:px-[0.875rem] max-sm:pt-[0.75rem] max-sm:pb-4">
           <p>
-            Kryptic is a username-only, end-to-end encrypted chat. Messages and files are encrypted
-            in your browser before they leave this device; the server only ever stores ciphertext.
+            {{ 'auth.register.briefIntro' | transloco }}
           </p>
 
           <ul>
             <li>
-              <strong>Messages and files:</strong> AES-256-GCM with a fresh random key and IV for
-              every message. GCM also detects tampering.
+              <strong>{{ 'auth.register.briefMessagesLabel' | transloco }}</strong>
+              {{ 'auth.register.briefMessagesText' | transloco }}
             </li>
             <li>
-              <strong>Key exchange:</strong> RSA-4096-OAEP with SHA-256 wraps the AES key for the
-              recipient — and for you, so you can read your own history.
+              <strong>{{ 'auth.register.briefKeyExchangeLabel' | transloco }}</strong>
+              {{ 'auth.register.briefKeyExchangeText' | transloco }}
             </li>
             <li>
-              <strong>Your keys:</strong> the RSA private key is generated in your browser, stored
-              in IndexedDB, and never sent to the server. Only the public key is published so others
-              can encrypt messages to you.
+              <strong>{{ 'auth.register.briefYourKeysLabel' | transloco }}</strong>
+              {{ 'auth.register.briefYourKeysText' | transloco }}
             </li>
             <li>
-              <strong>Your account:</strong> your password is hashed with bcrypt. Sign-in also
-              requires a code from Google Authenticator.
+              <strong>{{ 'auth.register.briefYourAccountLabel' | transloco }}</strong>
+              {{ 'auth.register.briefYourAccountText' | transloco }}
             </li>
             <li>
-              <strong>The server can see:</strong> your username, password hash, public key,
-              encrypted message and file bytes, timestamps, and read/status metadata. It cannot read
-              message contents.
+              <strong>{{ 'auth.register.briefServerSeesLabel' | transloco }}</strong>
+              {{ 'auth.register.briefServerSeesText' | transloco }}
             </li>
           </ul>
 
-          <p class="brief-heading">What you should do</p>
+          <p class="brief-heading">{{ 'auth.register.briefShouldDoHeading' | transloco }}</p>
           <ul>
-            <li>Use a strong, unique password and keep your authenticator safe.</li>
-            <li>Save your one-time recovery codes offline after signing up.</li>
+            <li>{{ 'auth.register.briefShouldPassword' | transloco }}</li>
+            <li>{{ 'auth.register.briefShouldSaveCodes' | transloco }}</li>
             <li>
-              Before clearing browser data or moving devices, copy your private key from Account and
-              store it offline. You can paste it into Account on the new device.
+              {{ 'auth.register.briefShouldBackupKey' | transloco }}
             </li>
             <li>
-              Rotate your encryption key pair every few days for extra safety. Rotation is safe, but
-              messages encrypted with the old key become unreadable once it is replaced.
+              {{ 'auth.register.briefShouldRotate' | transloco }}
             </li>
-            <li>Log out on shared or public computers.</li>
+            <li>{{ 'auth.register.briefShouldLogout' | transloco }}</li>
           </ul>
 
-          <p class="brief-heading danger">What you must never do</p>
+          <p class="brief-heading danger">{{ 'auth.register.briefNeverHeading' | transloco }}</p>
           <ul>
             <li>
-              Never share your private key or recovery codes — anyone with them can read your
-              history or take over your account.
+              {{ 'auth.register.briefNeverShare' | transloco }}
             </li>
-            <li>Never paste your private key into a site or app you do not trust.</li>
+            <li>{{ 'auth.register.briefNeverPaste' | transloco }}</li>
             <li>
-              Do not clear this browser's data without a key backup: the private key cannot be
-              recovered from the server.
+              {{ 'auth.register.briefNeverClear' | transloco }}
             </li>
             <li>
-              Losing the private key makes old messages permanently unreadable. Losing both the
-              authenticator and recovery codes can lock you out.
+              {{ 'auth.register.briefNeverLose' | transloco }}
             </li>
           </ul>
         </div>
@@ -87,12 +79,13 @@
         }
 
         <div class="field">
-          <label for="username">Username</label>
+          <label for="username">{{ 'auth.register.usernameLabel' | transloco }}</label>
           <input
             id="username"
+            class="ltr-field"
             formControlName="username"
             type="text"
-            placeholder="alice"
+            [placeholder]="'auth.register.usernamePlaceholder' | transloco"
             autocomplete="username"
             required
             minlength="3"
@@ -101,7 +94,7 @@
         </div>
 
         <div class="field">
-          <label for="password">Password</label>
+          <label for="password">{{ 'auth.register.passwordLabel' | transloco }}</label>
           <input
             id="password"
             formControlName="password"
@@ -114,7 +107,7 @@
         </div>
 
         <div class="field">
-          <label for="confirmPassword">Confirm password</label>
+          <label for="confirmPassword">{{ 'auth.register.confirmPasswordLabel' | transloco }}</label>
           <input
             id="confirmPassword"
             formControlName="confirmPassword"
@@ -124,17 +117,20 @@
             required
           />
           @if (passwordMismatch) {
-            <div class="field-hint">Passwords do not match</div>
+            <div class="field-hint">{{ 'auth.register.passwordMismatch' | transloco }}</div>
           }
         </div>
 
         <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
           <i class="pi pi-user-plus" aria-hidden="true"></i>
-          <span>{{ loading() ? 'Creating account...' : 'Create account' }}</span>
+          <span>{{ (loading() ? 'auth.register.creatingAccount' : 'auth.register.createAccount') | transloco }}</span>
         </button>
       </form>
 
-      <div class="auth-footer">Already have an account? <a [routerLink]="'/login'">Sign in</a></div>
+      <div class="auth-footer">
+        {{ 'auth.register.haveAccount' | transloco }}
+        <a [routerLink]="'/login'">{{ 'auth.register.signIn' | transloco }}</a>
+      </div>
     } @else if (twoFactor(); as setup) {
       <app-two-factor-setup
         [setup]="setup"
@@ -145,7 +141,7 @@
       />
 
       <div class="auth-footer">
-        Already created the account? Sign in with your username and password to finish setup later.
+        {{ 'auth.register.setupFooter' | transloco }}
       </div>
     } @else if (step() === 'recovery') {
       <app-recovery-codes

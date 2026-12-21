@@ -1,15 +1,15 @@
 <div class="page settings-page">
   <div class="page-header">
-    <h1>Settings</h1>
-    <span class="badge online">end-to-end encrypted</span>
+    <h1>{{ 'settings.title' | transloco }}</h1>
+    <span class="badge online">{{ 'settings.badge' | transloco }}</span>
   </div>
 
   <a class="card entry-card account-entry" routerLink="/account">
     <div class="card-header">
-      <h2>Account</h2>
+      <h2>{{ 'settings.account.title' | transloco }}</h2>
       <span class="entry-badges">
         @if (user(); as currentUser) {
-          <span class="badge online">{{ currentUser.username }}</span>
+          <span class="badge online ltr-inline">{{ currentUser.username }}</span>
         }
         <span class="entry-arrow" aria-hidden="true">
           <i class="pi pi-arrow-right"></i>
@@ -17,24 +17,55 @@
       </span>
     </div>
     <p class="hint">
-      Update your username or password, copy or restore encryption keys, and regenerate your
-      one-time recovery codes.
+      {{ 'settings.account.description' | transloco }}
     </p>
   </a>
 
   <a class="card entry-card preferences-entry" routerLink="/settings/preferences">
     <div class="card-header">
-      <h2>Preferences</h2>
+      <h2>{{ 'settings.preferences.title' | transloco }}</h2>
       <span class="entry-badges">
-        <span class="badge offline">saved on this device</span>
+        <span class="badge offline">{{ 'common.savedOnDevice' | transloco }}</span>
         <span class="entry-arrow" aria-hidden="true">
           <i class="pi pi-arrow-right"></i>
         </span>
       </span>
     </div>
     <p class="hint">
-      Pick a colour theme, choose one of four animated backgrounds, and turn background motion on or
-      off. Appearance choices are stored only in this browser.
+      {{ 'settings.preferences.description' | transloco }}
     </p>
   </a>
+
+  <section class="card language-card" aria-labelledby="language-heading">
+    <div class="card-header">
+      <h2 id="language-heading">{{ 'settings.language.title' | transloco }}</h2>
+      <span class="badge offline">{{ 'common.savedOnDevice' | transloco }}</span>
+    </div>
+    <p class="hint">
+      {{ 'settings.language.description' | transloco }}
+    </p>
+    <div class="field language-field">
+      <label for="language-select">{{ 'settings.language.label' | transloco }}</label>
+      <select
+        id="language-select"
+        class="language-select"
+        aria-describedby="language-hint"
+        (change)="changeLanguage($event)"
+      >
+        @for (option of languages; track option.id) {
+          <option
+            [value]="option.id"
+            [selected]="option.id === language()"
+            [attr.lang]="option.id"
+            [attr.dir]="option.dir"
+          >
+            {{ option.label }}
+          </option>
+        }
+      </select>
+      <span id="language-hint" class="field-hint">
+        {{ 'settings.language.hint' | transloco }}
+      </span>
+    </div>
+  </section>
 </div>

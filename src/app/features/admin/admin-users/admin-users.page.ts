@@ -14,10 +14,13 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { AdminService, AdminUser } from '../../../core/services/admin.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { formatDate, messageOf } from '../admin-format';
+import { LanguageService } from '../../../core/services/language.service';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
+import { formatDate } from '../admin-format';
 
 /**
  * `/admin/users` - account management with server-side search and pagination.
@@ -28,7 +31,7 @@ import { formatDate, messageOf } from '../admin-format';
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslocoPipe, LocalNumberPipe],
   templateUrl: './admin-users.page.html',
   styleUrl: './admin-users.page.scss',
 })
@@ -37,6 +40,7 @@ export class AdminUsersPage implements OnInit {
   private readonly admin = inject(AdminService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly language = inject(LanguageService);
 
   protected readonly users = signal<AdminUser[]>([]);
   protected readonly userTotal = signal(0);
@@ -51,6 +55,15 @@ export class AdminUsersPage implements OnInit {
   );
   protected readonly userPages = computed(() =>
     Math.max(1, Math.ceil(this.userTotal() / this.userLimit)),
+  );
+  protected readonly userTotalLabel = computed(() =>
+    this.language.formatNumber(this.userTotal()),
+  );
+  protected readonly userPageLabel = computed(() =>
+    this.language.formatNumber(this.userPage()),
+  );
+  protected readonly userPagesLabel = computed(() =>
+    this.language.formatNumber(this.userPages()),
   );
 
   protected readonly searchControl = new FormControl('', { nonNullable: true });
@@ -118,7 +131,7 @@ export class AdminUsersPage implements OnInit {
       this.userOffset.set(page.offset);
     } catch (error: unknown) {
       if (requestId === this.usersRequest) {
-        this.usersError.set(messageOf(error, 'Could not load users'));
+        this.usersError.set(this.language.errorMessage(error, 'errors.client.usersLoadFailed'));
       }
     } finally {
       if (requestId === this.usersRequest) {
@@ -169,10 +182,14 @@ export class AdminUsersPage implements OnInit {
         role,
       });
       this.addUserForm.reset({ username: '', password: '', role: 'user' });
-      this.addUserNotice.set(`User "${user.username}" created.`);
+      this.addUserNotice.set(
+        this.language.translate('admin.users.userCreatedNotice', {
+          username: user.username,
+        }),
+      );
       await this.loadUsers(0);
     } catch (error: unknown) {
-      this.addUserError.set(messageOf(error, 'Could not create user'));
+      this.addUserError.set(this.language.errorMessage(error, 'errors.client.userCreateFailed'));
     } finally {
       this.addUserBusy.set(false);
     }
@@ -188,11 +205,17 @@ export class AdminUsersPage implements OnInit {
     try {
       const updated = await this.admin.updateRole(user.id, nextRole);
       this.replaceUser(updated);
+      const roleLabel = this.language.translate(
+        updated.role === 'admin' ? 'admin.users.noticeRoleAdmin' : 'admin.users.noticeRoleUser',
+      );
       this.notice.set(
-        `${updated.username} is now ${updated.role === 'admin' ? 'an admin' : 'a user'}.`,
+        this.language.translate('admin.users.roleChangedNotice', {
+          username: updated.username,
+          role: roleLabel,
+        }),
       );
     } catch (error: unknown) {
-      this.usersError.set(messageOf(error, 'Could not update role'));
+      this.usersError.set(this.language.errorMessage(error, 'errors.client.roleUpdateFailed'));
     } finally {
       this.roleBusyId.set(null);
     }
@@ -209,13 +232,13 @@ export class AdminUsersPage implements OnInit {
 
   protected changeRoleTitle(user: AdminUser): string | null {
     if (user.role === 'super_admin') {
-      return 'The super admin role is managed through ADMIN_USERNAME';
+      return this.language.translate('errors.backend.superAdminManaged');
     }
     if (user.id === this.auth.user()?.id) {
-      return 'You cannot change your own role';
+      return this.language.translate('errors.backend.cannotChangeOwnRole');
     }
     if (!this.auth.isSuperAdmin()) {
-      return 'Only the super admin can change roles';
+      return this.language.translate('errors.backend.onlySuperAdminChangeRoles');
     }
     return null;
   }
@@ -229,13 +252,13 @@ export class AdminUsersPage implements OnInit {
 
   protected deleteTitle(user: AdminUser): string | null {
     if (user.role === 'super_admin') {
-      return 'The super admin cannot be deleted';
+      return this.language.translate('errors.backend.superAdminCannotBeDeleted');
     }
     if (user.id === this.auth.user()?.id) {
-      return 'You cannot delete your own account';
+      return this.language.translate('errors.backend.cannotDeleteOwnAccount');
     }
     if (!this.auth.isSuperAdmin() && user.role === 'admin') {
-      return 'Only the super admin can remove admins';
+      return this.language.translate('errors.backend.onlySuperAdminRemoveAdmins');
     }
     return null;
   }
@@ -258,7 +281,11 @@ export class AdminUsersPage implements OnInit {
     try {
       await this.admin.deleteUser(user.id);
       this.confirmDeleteId.set(null);
-      this.notice.set(`User "${user.username}" deleted.`);
+      this.notice.set(
+        this.language.translate('admin.users.userDeletedNotice', {
+          username: user.username,
+        }),
+      );
 
       // Deleting the only row on a later page would leave it empty.
       const nextOffset =
@@ -267,7 +294,7 @@ export class AdminUsersPage implements OnInit {
           : this.userOffset();
       await this.loadUsers(nextOffset);
     } catch (error: unknown) {
-      this.usersError.set(messageOf(error, 'Could not delete user'));
+      this.usersError.set(this.language.errorMessage(error, 'errors.client.userDeleteFailed'));
     } finally {
       this.deletingId.set(null);
     }
@@ -315,7 +342,7 @@ export class AdminUsersPage implements OnInit {
     try {
       this.keyDraft.set(await file.text());
     } catch {
-      this.keyError.set('Could not read that file.');
+      this.keyError.set(this.language.translate('admin.users.keyReadFailed'));
     } finally {
       input.value = '';
     }
@@ -329,7 +356,7 @@ export class AdminUsersPage implements OnInit {
       return;
     }
     if (!pem) {
-      this.keyError.set('Paste or load a public key first.');
+      this.keyError.set(this.language.translate('admin.users.keyPasteFirst'));
       return;
     }
 
@@ -339,9 +366,15 @@ export class AdminUsersPage implements OnInit {
       this.replaceUser(updated);
       this.keyModalUser.set(null);
       this.keyDraft.set('');
-      this.notice.set(`Public key imported for "${updated.username}".`);
+      this.notice.set(
+        this.language.translate('admin.users.publicKeyImportedNotice', {
+          username: updated.username,
+        }),
+      );
     } catch (error: unknown) {
-      this.keyError.set(messageOf(error, 'Could not import public key'));
+      this.keyError.set(
+        this.language.errorMessage(error, 'errors.client.publicKeyImportFailed'),
+      );
     } finally {
       this.keySaving.set(false);
     }

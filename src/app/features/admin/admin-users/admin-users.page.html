@@ -1,21 +1,26 @@
 <section class="card">
   <div class="card-header">
-    <h2><i class="pi pi-users" aria-hidden="true"></i> Users ({{ userTotal() }})</h2>
+    <h2>
+      <i class="pi pi-users" aria-hidden="true"></i>
+      {{ 'admin.users.heading' | transloco: { count: userTotalLabel() } }}
+    </h2>
     <div class="pager">
       <button
         type="button"
         class="btn btn-outline btn-sm"
-        aria-label="Previous page of users"
+        [attr.aria-label]="'admin.users.previousPageLabel' | transloco"
         [disabled]="usersLoading() || userOffset() === 0"
         (click)="previousUsers()"
       >
         <i class="pi pi-chevron-left" aria-hidden="true"></i>
       </button>
-      <span class="pager-label">Page {{ userPage() }} / {{ userPages() }}</span>
+      <span class="pager-label">{{
+        'admin.users.pageOf' | transloco: { page: userPageLabel(), pages: userPagesLabel() }
+      }}</span>
       <button
         type="button"
         class="btn btn-outline btn-sm"
-        aria-label="Next page of users"
+        [attr.aria-label]="'admin.users.nextPageLabel' | transloco"
         [disabled]="usersLoading() || userOffset() + userLimit >= userTotal()"
         (click)="nextUsers()"
       >
@@ -28,7 +33,7 @@
         [disabled]="usersLoading()"
       >
         <i class="pi pi-refresh" [class.pi-spin]="usersLoading()" aria-hidden="true"></i>
-        <span>Reload</span>
+        <span>{{ 'admin.users.reload' | transloco }}</span>
       </button>
     </div>
   </div>
@@ -38,8 +43,8 @@
     <input
       type="text"
       [formControl]="searchControl"
-      placeholder="Search all users by username"
-      aria-label="Search all users by username"
+      [placeholder]="'admin.users.searchPlaceholder' | transloco"
+      [attr.aria-label]="'admin.users.searchPlaceholder' | transloco"
       autocomplete="off"
       spellcheck="false"
     />
@@ -47,7 +52,7 @@
       <button
         type="button"
         class="search-clear"
-        aria-label="Clear search"
+        [attr.aria-label]="'admin.users.clearSearch' | transloco"
         (click)="clearSearch()"
       >
         <i class="pi pi-times" aria-hidden="true"></i>
@@ -56,52 +61,53 @@
   </div>
   @if (search()) {
     <p class="search-hint">
-      Matching {{ userTotal() }} account(s) for “{{ search() }}” across all users.
+      {{ 'admin.users.searchHint' | transloco: { count: userTotalLabel(), term: search() } }}
     </p>
   }
 
   <form class="add-user-form" [formGroup]="addUserForm" (ngSubmit)="addUser()">
-    <h3><i class="pi pi-user-plus" aria-hidden="true"></i> Add user</h3>
+    <h3><i class="pi pi-user-plus" aria-hidden="true"></i> {{ 'admin.users.addUserHeading' | transloco }}</h3>
     <div class="add-user-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div class="field">
-        <label for="admin-new-username">Username</label>
+        <label for="admin-new-username">{{ 'admin.users.usernameLabel' | transloco }}</label>
         <input
           id="admin-new-username"
+          class="ltr-field"
           type="text"
           formControlName="username"
           autocomplete="off"
-          placeholder="new-user"
+          [placeholder]="'admin.users.usernamePlaceholder' | transloco"
           maxlength="50"
           required
         />
         @if (
           addUserForm.get('username')?.touched && addUserForm.get('username')?.invalid
         ) {
-          <span class="field-hint error">Use 3-50 characters.</span>
+          <span class="field-hint error">{{ 'admin.users.usernameHint' | transloco }}</span>
         }
       </div>
       <div class="field">
-        <label for="admin-new-password">Password</label>
+        <label for="admin-new-password">{{ 'admin.users.passwordLabel' | transloco }}</label>
         <input
           id="admin-new-password"
           type="password"
           formControlName="password"
           autocomplete="new-password"
-          placeholder="At least 8 characters"
+          [placeholder]="'admin.users.passwordPlaceholder' | transloco"
           required
         />
         @if (
           addUserForm.get('password')?.touched && addUserForm.get('password')?.invalid
         ) {
-          <span class="field-hint error">Use at least 8 characters.</span>
+          <span class="field-hint error">{{ 'admin.users.passwordHint' | transloco }}</span>
         }
       </div>
       <div class="field">
-        <label for="admin-new-role">Role</label>
+        <label for="admin-new-role">{{ 'admin.users.roleLabel' | transloco }}</label>
         <select id="admin-new-role" formControlName="role" required>
-          <option value="user">User</option>
+          <option value="user">{{ 'admin.users.roleUser' | transloco }}</option>
           @if (auth.isSuperAdmin()) {
-            <option value="admin">Admin</option>
+            <option value="admin">{{ 'admin.users.roleAdmin' | transloco }}</option>
           }
         </select>
       </div>
@@ -111,16 +117,15 @@
         [disabled]="addUserBusy() || addUserForm.invalid"
       >
         <i class="pi pi-plus" aria-hidden="true"></i>
-        <span>{{ addUserBusy() ? 'Creating...' : 'Add user' }}</span>
+        <span>{{ (addUserBusy() ? 'admin.users.creating' : 'admin.users.addUserHeading') | transloco }}</span>
       </button>
     </div>
     <p class="field-hint">
-      The new account starts without a public key; users can generate one at first sign-in, or
-      you can import one from the list below.
+      {{ 'admin.users.addUserHint' | transloco }}
     </p>
     @if (!auth.isSuperAdmin()) {
       <p class="field-hint">
-        Only the super admin can create admin accounts, change roles or remove admins.
+        {{ 'admin.users.superAdminHint' | transloco }}
       </p>
     }
   </form>
@@ -143,16 +148,22 @@
       <article class="user-row">
         <div class="user-main">
           <div class="user-identity">
-            <span class="user-name">{{ user.username }}</span>
+            <span class="user-name ltr-inline">{{ user.username }}</span>
             @if (user.id === auth.user()?.id) {
-              <span class="badge offline">you</span>
+              <span class="badge offline">{{ 'admin.users.you' | transloco }}</span>
             }
             <span
               class="badge"
               [class.online]="user.role !== 'user'"
               [class.offline]="user.role === 'user'"
             >
-              {{ user.role === 'super_admin' ? 'super admin' : user.role }}
+              {{
+                (user.role === 'super_admin'
+                  ? 'admin.users.roleSuperAdmin'
+                  : user.role === 'admin'
+                    ? 'admin.users.roleAdmin'
+                    : 'admin.users.roleUser') | transloco
+              }}
             </span>
             <span
               class="badge"
@@ -161,21 +172,22 @@
               [class.busy]="user.status === 'busy'"
               [class.offline]="user.status === 'offline'"
             >
-              {{ user.status }}
+              {{ ('admin.users.status.' + user.status) | transloco }}
             </span>
           </div>
           <div class="user-meta">
             <span>
               <i class="pi pi-key" aria-hidden="true"></i>
-              {{ user.publicKey ? 'Public key on file' : 'No public key' }}
+              {{ (user.publicKey ? 'admin.users.publicKeyOnFile' : 'admin.users.noPublicKey') | transloco }}
             </span>
             <span>
               <i class="pi pi-shield" aria-hidden="true"></i>
-              {{ user.twoFactorEnabled ? '2FA enabled' : '2FA not set up' }}
+              {{ (user.twoFactorEnabled ? 'admin.users.twoFactorEnabled' : 'admin.users.twoFactorNotSetUp') | transloco }}
             </span>
             <span>
               <i class="pi pi-calendar" aria-hidden="true"></i>
-              Joined {{ formatDate(user.createdAt) }}
+              {{ 'admin.users.joined' | transloco }}
+              <span class="ltr-inline">{{ formatDate(user.createdAt) | localNumber }}</span>
             </span>
           </div>
         </div>
@@ -187,7 +199,7 @@
             (click)="openKeyModal(user)"
           >
             <i class="pi pi-upload" aria-hidden="true"></i>
-            <span>Import key</span>
+            <span>{{ 'admin.users.importKey' | transloco }}</span>
           </button>
           @if (auth.isSuperAdmin() && user.role !== 'super_admin') {
             <button
@@ -198,7 +210,7 @@
               (click)="toggleRole(user)"
             >
               <i class="pi pi-shield" aria-hidden="true"></i>
-              <span>{{ user.role === 'admin' ? 'Make user' : 'Make admin' }}</span>
+              <span>{{ (user.role === 'admin' ? 'admin.users.makeUser' : 'admin.users.makeAdmin') | transloco }}</span>
             </button>
           }
 
@@ -210,7 +222,7 @@
               (click)="deleteUser(user)"
             >
               <i class="pi pi-trash" aria-hidden="true"></i>
-              <span>{{ deletingId() === user.id ? 'Deleting...' : 'Confirm delete' }}</span>
+              <span>{{ (deletingId() === user.id ? 'common.deleting' : 'admin.users.confirmDelete') | transloco }}</span>
             </button>
             <button
               type="button"
@@ -218,7 +230,7 @@
               [disabled]="deletingId() === user.id"
               (click)="cancelDelete()"
             >
-              Cancel
+              {{ 'common.cancel' | transloco }}
             </button>
           } @else {
             <button
@@ -229,14 +241,20 @@
               (click)="askDelete(user)"
             >
               <i class="pi pi-trash" aria-hidden="true"></i>
-              <span>Delete</span>
+              <span>{{ 'common.delete' | transloco }}</span>
             </button>
           }
         </div>
       </article>
     } @empty {
       <p class="empty">
-        {{ usersLoading() ? 'Loading users...' : search() ? 'No users match that search.' : 'No users found.' }}
+        @if (usersLoading()) {
+          {{ 'admin.users.loadingUsers' | transloco }}
+        } @else if (search()) {
+          {{ 'admin.users.noUsersMatch' | transloco }}
+        } @else {
+          {{ 'admin.users.noUsersFound' | transloco }}
+        }
       </p>
     }
   </div>
@@ -253,7 +271,7 @@
       (click)="$event.stopPropagation()"
     >
       <div class="card-header">
-        <h2 id="key-modal-title">Import public key</h2>
+        <h2 id="key-modal-title">{{ 'admin.users.importPublicKeyTitle' | transloco }}</h2>
         <button
           type="button"
           class="btn btn-outline btn-sm"
@@ -261,12 +279,13 @@
           [disabled]="keySaving()"
         >
           <i class="pi pi-times" aria-hidden="true"></i>
-          <span>Close</span>
+          <span>{{ 'common.close' | transloco }}</span>
         </button>
       </div>
       <p class="hint">
-        Paste or load the PEM public key for <strong>{{ target.username }}</strong
-        >. New messages sent to this user will be encrypted with this key.
+        {{ 'admin.users.keyHintPrefix' | transloco }}
+        <strong class="ltr-inline">{{ target.username }}</strong>
+        {{ 'admin.users.keyHintSuffix' | transloco }}
       </p>
 
       @if (keyError()) {
@@ -275,7 +294,7 @@
 
       <label class="btn btn-outline btn-sm file-button">
         <i class="pi pi-file-import" aria-hidden="true"></i>
-        <span>Load from .pem file</span>
+        <span>{{ 'admin.users.loadFromPem' | transloco }}</span>
         <input
           type="file"
           class="sr-only"
@@ -285,11 +304,11 @@
       </label>
 
       <textarea
-        class="key-textarea"
+        class="key-textarea ltr-field"
         rows="8"
         spellcheck="false"
         autocomplete="off"
-        aria-label="Public key PEM"
+        [attr.aria-label]="'admin.users.keyTextareaLabel' | transloco"
         placeholder="-----BEGIN PUBLIC KEY-----"
         [value]="keyDraft()"
         (input)="onKeyDraftInput($event)"
@@ -303,7 +322,7 @@
           [disabled]="keySaving() || !keyDraft().trim()"
         >
           <i class="pi pi-save" aria-hidden="true"></i>
-          <span>{{ keySaving() ? 'Saving...' : 'Save public key' }}</span>
+          <span>{{ (keySaving() ? 'common.saving' : 'admin.users.savePublicKey') | transloco }}</span>
         </button>
         <button
           type="button"
@@ -311,7 +330,7 @@
           (click)="closeKeyModal()"
           [disabled]="keySaving()"
         >
-          Cancel
+          {{ 'common.cancel' | transloco }}
         </button>
       </div>
     </div>

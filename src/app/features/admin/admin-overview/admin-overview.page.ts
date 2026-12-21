@@ -1,15 +1,17 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   AdminService,
   AdminStats,
   AdminSystemStatus,
 } from '../../../core/services/admin.service';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
+import { LanguageService } from '../../../core/services/language.service';
 import {
   formatBytes,
   formatDate,
   formatPercent,
   formatUptime,
-  messageOf,
 } from '../admin-format';
 
 /**
@@ -21,11 +23,13 @@ import {
 @Component({
   selector: 'app-admin-overview',
   standalone: true,
+  imports: [TranslocoPipe, LocalNumberPipe],
   templateUrl: './admin-overview.page.html',
   styleUrl: './admin-overview.page.scss',
 })
 export class AdminOverviewPage implements OnInit, OnDestroy {
   private readonly admin = inject(AdminService);
+  private readonly language = inject(LanguageService);
 
   protected readonly stats = signal<AdminStats | null>(null);
   protected readonly statsError = signal('');
@@ -78,7 +82,7 @@ export class AdminOverviewPage implements OnInit, OnDestroy {
       this.stats.set(await this.admin.getStats());
       this.statsError.set('');
     } catch (error: unknown) {
-      this.statsError.set(messageOf(error, 'Could not load overview'));
+      this.statsError.set(this.language.errorMessage(error, 'errors.client.statsLoadFailed'));
     }
   }
 
@@ -87,7 +91,9 @@ export class AdminOverviewPage implements OnInit, OnDestroy {
       this.system.set(await this.admin.getSystemStatus());
       this.systemError.set('');
     } catch (error: unknown) {
-      this.systemError.set(messageOf(error, 'Could not load backend status'));
+      this.systemError.set(
+        this.language.errorMessage(error, 'errors.client.systemStatusLoadFailed'),
+      );
     }
   }
 }

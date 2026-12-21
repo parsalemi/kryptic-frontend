@@ -16,6 +16,7 @@
           "/favicon.ico",
           "/icons/*.png",
           "/icons/*.svg",
+          "/i18n/*.json",
           "/*.css",
           "/*.js"
         ]

@@ -1,22 +1,26 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ResendRequestDto } from '../../../core/models/message';
 import { AuthService } from '../../../core/services/auth.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { MessageService } from '../../../core/services/message.service';
 import { SocketService } from '../../../core/services/socket.service';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { AvatarComponent } from '../avatar/avatar.component';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, AvatarComponent],
+  imports: [RouterLink, RouterLinkActive, AvatarComponent, TranslocoPipe, LocalNumberPipe],
   templateUrl: './navbar.html',
   styleUrl: './navbar.scss',
 })
 export class NavbarComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly language = inject(LanguageService);
   private readonly messageService = inject(MessageService);
   private readonly socket = inject(SocketService);
   private readonly destroyRef = inject(DestroyRef);
@@ -30,16 +34,20 @@ export class NavbarComponent {
   /** Accessible name for the avatar link, which hides its text on phones. */
   readonly accountLabel = computed(() => {
     const username = this.auth.user()?.username;
-    return username ? `Account: ${username}` : 'Account';
+    return username
+      ? this.language.translate('nav.accountLabelNamed', { username })
+      : this.language.translate('nav.accountLabel');
   });
 
   /** Accessible name for Conversations, including any waiting requests. */
   readonly conversationsLabel = computed(() => {
     const count = this.pendingResendCount();
     if (count === 0) {
-      return 'Conversations';
+      return this.language.translate('nav.conversationsLabel');
     }
-    return `Conversations, ${count} resend request${count === 1 ? '' : 's'} waiting`;
+    return this.language.translate('nav.conversationsWithRequests', {
+      count: this.language.formatNumber(count),
+    });
   });
 
   constructor() {

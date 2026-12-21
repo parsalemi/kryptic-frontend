@@ -1,10 +1,10 @@
 <div class="page">
   <div class="page-header">
-    <h1>Conversations</h1>
+    <h1>{{ 'nav.conversations' | transloco }}</h1>
     <div class="header-actions">
       <a routerLink="/users/search" class="btn btn-outline">
         <i class="pi pi-user-plus" aria-hidden="true"></i>
-        <span>Find users</span>
+        <span>{{ 'chat.list.findUsers' | transloco }}</span>
       </a>
     </div>
   </div>
@@ -17,20 +17,27 @@
   }
 
   @if (pendingResendRequests().length > 0) {
-    <section class="alert alert-warning resend-inbox" aria-label="Resend requests">
+    <section
+      class="alert alert-warning resend-inbox"
+      [attr.aria-label]="'chat.list.resendRequestsLabel' | transloco"
+    >
       <div class="resend-inbox-title">
         <i class="pi pi-bell" aria-hidden="true"></i>
         <div>
           <strong>
-            {{ pendingResendRequests().length }} resend request{{
-              pendingResendRequests().length === 1 ? '' : 's'
-            }}
-            waiting
+            @if (pendingResendRequests().length === 1) {
+              {{
+                'chat.list.resendWaitingOne'
+                  | transloco: { count: formatNumber(pendingResendRequests().length) }
+              }}
+            } @else {
+              {{
+                'chat.list.resendRequestsWaitingMany'
+                  | transloco: { count: formatNumber(pendingResendRequests().length) }
+              }}
+            }
           </strong>
-          <p>
-            Someone can't read an old message and asked you to resend it encrypted for their
-            current key.
-          </p>
+          <p>{{ 'chat.list.resendInboxHint' | transloco }}</p>
         </div>
       </div>
       <ul class="resend-inbox-list">
@@ -39,18 +46,18 @@
           <li class="resend-inbox-item">
             <div class="resend-inbox-info">
               <a
-                class="resend-requester profile-link"
+                class="resend-requester profile-link ltr-inline"
                 [routerLink]="['/users', request.requester_id]"
               >{{ request.requester_username || request.requester_id }}</a>
               <div class="resend-inbox-text">
                 @if (preview) {
                   @if (preview.recoverable) {
-                    <span class="resend-source">“{{ preview.text }}”</span>
+                    <span class="resend-source">“{{ previewText(preview.text) }}”</span>
                   } @else {
-                    <span class="resend-unrecoverable">{{ preview.text }}</span>
+                    <span class="resend-unrecoverable">{{ previewText(preview.text) }}</span>
                   }
                 } @else {
-                  <span class="resend-source">Checking message…</span>
+                  <span class="resend-source">{{ 'chat.resend.checkingMessage' | transloco }}</span>
                 }
               </div>
             </div>
@@ -63,7 +70,11 @@
                   (click)="resendRequest(request)"
                 >
                   <i class="pi pi-send" aria-hidden="true"></i>
-                  <span>{{ resendingIds().has(request.id) ? 'Resending…' : 'Resend' }}</span>
+                  <span>{{
+                    resendingIds().has(request.id)
+                      ? ('chat.resend.resending' | transloco)
+                      : ('chat.resend.resend' | transloco)
+                  }}</span>
                 </button>
                 <button
                   class="btn btn-outline btn-sm"
@@ -71,12 +82,12 @@
                   (click)="openResendConversation(request)"
                 >
                   <i class="pi pi-comments" aria-hidden="true"></i>
-                  <span>Open</span>
+                  <span>{{ 'common.open' | transloco }}</span>
                 </button>
               } @else if (preview) {
                 <button class="btn btn-primary btn-sm" type="button" (click)="typeItAgain(request)">
                   <i class="pi pi-pencil" aria-hidden="true"></i>
-                  <span>Type it again</span>
+                  <span>{{ 'chat.resend.typeItAgain' | transloco }}</span>
                 </button>
               }
               <button
@@ -86,7 +97,11 @@
                 (click)="dismissRequest(request)"
               >
                 <i class="pi pi-times" aria-hidden="true"></i>
-                <span>{{ dismissingIds().has(request.id) ? 'Dismissing…' : 'Not now' }}</span>
+                <span>{{
+                  dismissingIds().has(request.id)
+                    ? ('chat.resend.dismissing' | transloco)
+                    : ('chat.resend.notNow' | transloco)
+                }}</span>
               </button>
             </div>
           </li>
@@ -98,11 +113,12 @@
   @if (error()) {
     <div class="alert alert-error">{{ error() }}</div>
   } @else if (loading()) {
-    <div class="empty">Loading conversations…</div>
+    <div class="empty">{{ 'chat.list.loading' | transloco }}</div>
   } @else if (conversations().length === 0) {
     <div class="empty">
-      No conversations yet.
-      <a routerLink="/users/search">Find a user</a> to start one.
+      {{ 'chat.list.emptyTitle' | transloco }}
+      <a routerLink="/users/search">{{ 'chat.list.findAUser' | transloco }}</a>
+      {{ 'chat.list.emptySuffix' | transloco }}
     </div>
   } @else {
     <ul class="conversation-list">
@@ -112,7 +128,10 @@
             class="avatar-link"
             [routerLink]="['/users', conv.otherUserId]"
             (click)="$event.stopPropagation()"
-            [attr.aria-label]="'View ' + (conv.otherUser?.username || conv.otherUserId) + ' profile'"
+            [attr.aria-label]="
+              'chat.list.viewProfileLabel'
+                | transloco: { name: conv.otherUser?.username || conv.otherUserId }
+            "
           >
             <app-avatar
               [username]="conv.otherUser?.username || conv.otherUserId"
@@ -123,25 +142,28 @@
           <div class="body">
             <div class="header">
               <a
-                class="name profile-link"
+                class="name profile-link ltr-inline"
                 [routerLink]="['/users', conv.otherUserId]"
                 (click)="$event.stopPropagation()"
               >{{ conv.otherUser?.username || conv.otherUserId }}</a>
               <span class="time">{{ formatTime(conv.updatedAt) }}</span>
             </div>
             <div class="meta">
-              <span class="badge" [class]="statusClass(conv.otherUser?.status || 'offline')">{{ conv.otherUser?.status || 'offline' }}</span>
+              <span class="badge" [class]="statusClass(conv.otherUser?.status || 'offline')">{{ statusLabel(conv.otherUser?.status || 'offline') }}</span>
               @if (conv.unreadCount > 0) {
-                <span class="unread">{{ conv.unreadCount }}</span>
+                <span class="unread">{{ conv.unreadCount | localNumber }}</span>
               }
             </div>
-            <div class="preview">{{ conv.lastPreview }}</div>
+            <div class="preview">{{ previewText(conv.lastPreview) }}</div>
           </div>
           <button
             type="button"
             class="delete-btn"
-            title="Remove from list (messages are not deleted)"
-            [attr.aria-label]="'Remove conversation with ' + (conv.otherUser?.username || conv.otherUserId) + ' from the list'"
+            [title]="'chat.list.removeTitle' | transloco"
+            [attr.aria-label]="
+              'chat.list.removeConversationLabel'
+                | transloco: { name: conv.otherUser?.username || conv.otherUserId }
+            "
             (click)="requestRemoval(conv, $event)"
           >
             <i class="pi pi-trash" aria-hidden="true"></i>
@@ -161,20 +183,19 @@
     (click)="onDialogClick($event)"
   >
     @if (pendingRemoval(); as target) {
-      <h2 id="remove-conversation-title">Remove conversation?</h2>
+      <h2 id="remove-conversation-title">{{ 'chat.list.removeConfirmTitle' | transloco }}</h2>
       <p id="remove-conversation-desc">
-        <strong>{{ target.otherUser?.username || target.otherUserId }}</strong> will be removed from
-        your conversation list. The messages are not deleted, and a new message will bring the
-        conversation back.
+        <strong class="ltr-inline">{{ target.otherUser?.username || target.otherUserId }}</strong>
+        {{ 'chat.list.removeConfirmAfterName' | transloco }}
       </p>
       <div class="confirm-actions">
         <button type="button" class="btn btn-outline" (click)="cancelRemoval()">
           <i class="pi pi-times" aria-hidden="true"></i>
-          <span>Cancel</span>
+          <span>{{ 'common.cancel' | transloco }}</span>
         </button>
         <button type="button" class="btn btn-danger" (click)="confirmRemoval()">
           <i class="pi pi-trash" aria-hidden="true"></i>
-          <span>Remove</span>
+          <span>{{ 'common.remove' | transloco }}</span>
         </button>
       </div>
     }

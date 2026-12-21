@@ -15,10 +15,13 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, NavigationEnd, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { UserService } from '../../../core/services/user.service';
+import { LocalizedError } from '../../../core/i18n/error-translator';
 import { User } from '../../../core/models/user';
 import {
   AVATAR_OPTIONS,
@@ -52,7 +55,13 @@ import {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, RecoveryCodesComponent, AvatarComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    RecoveryCodesComponent,
+    AvatarComponent,
+    TranslocoPipe,
+  ],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
@@ -62,6 +71,7 @@ export class AccountPage implements OnInit, OnDestroy {
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly language = inject(LanguageService);
 
   private readonly routerSub = new Subscription();
 
@@ -116,6 +126,16 @@ export class AccountPage implements OnInit, OnDestroy {
 
   /** Number of unused backup codes, or null while unknown. */
   protected readonly recoveryRemaining: WritableSignal<number | null> = signal<number | null>(null);
+  /** Localized "N unused" badge text for the remaining recovery codes. */
+  protected readonly unusedLabel = computed(() => {
+    const remaining = this.recoveryRemaining();
+    if (remaining === null) {
+      return '';
+    }
+    return this.language.translate('auth.account.unusedCount', {
+      count: this.language.formatNumber(remaining),
+    });
+  });
   /** Newly generated codes, shown once until dismissed. */
   protected readonly recoveryCodes: WritableSignal<string[]> = signal<string[]>([]);
   /** Whether the password confirmation form is showing. */
@@ -168,9 +188,7 @@ export class AccountPage implements OnInit, OnDestroy {
       await this.refreshKeyStatus(user);
       await this.loadRecoveryStatus();
     } catch (err: unknown) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Unable to load account. Please log in again.',
-      );
+      this.error.set(this.language.errorMessage(err, 'errors.client.accountLoadFailed'));
       if (err instanceof Error && err.message.includes('401')) {
         await this.auth.logout().catch(() => {
           /* best-effort */
@@ -210,7 +228,7 @@ export class AccountPage implements OnInit, OnDestroy {
       });
       this.editing.set(false);
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'Failed to update profile.');
+      this.error.set(this.language.errorMessage(err, 'errors.client.profileUpdateFailed'));
     } finally {
       this.saving.set(false);
     }
@@ -259,12 +277,14 @@ export class AccountPage implements OnInit, OnDestroy {
       }
       this.user.set(updated);
       this.auth.setUser(updated);
-      this.avatarNotice.set(avatarId ? 'Avatar updated.' : 'Avatar removed.');
+      this.avatarNotice.set(
+        this.language.translate(
+          avatarId ? 'auth.account.avatarUpdated' : 'auth.account.avatarRemoved',
+        ),
+      );
       this.closeAvatarPicker();
     } catch (err: unknown) {
-      this.avatarError.set(
-        err instanceof Error ? err.message : 'Could not update your avatar.',
-      );
+      this.avatarError.set(this.language.errorMessage(err, 'errors.client.avatarUpdateFailed'));
     } finally {
       this.avatarSaving.set(false);
     }
@@ -295,7 +315,7 @@ export class AccountPage implements OnInit, OnDestroy {
       this.recoveryRemaining.set(status.remaining);
     } catch (err: unknown) {
       this.recoveryError.set(
-        err instanceof Error ? err.message : 'Could not load recovery codes.',
+        this.language.errorMessage(err, 'errors.client.recoveryCodesLoadFailed'),
       );
     }
   }
@@ -333,11 +353,11 @@ export class AccountPage implements OnInit, OnDestroy {
       this.confirmRegenerateRecovery.set(false);
       this.recoveryForm.reset();
       this.recoveryNotice.set(
-        'New codes generated. Save them now — they replace the previous set.',
+        this.language.translate('auth.account.recoveryRegeneratedNotice'),
       );
     } catch (err: unknown) {
       this.recoveryError.set(
-        err instanceof Error ? err.message : 'Could not generate recovery codes.',
+        this.language.errorMessage(err, 'errors.client.recoveryCodesGenerateFailed'),
       );
     } finally {
       this.regeneratingRecovery.set(false);
@@ -388,9 +408,7 @@ export class AccountPage implements OnInit, OnDestroy {
       this.auth.setUser(updated);
       this.keyPresent.set(true);
       this.confirmRegenerate.set(false);
-      this.keyNotice.set(
-        'New key pair created and published. Messages sent before this change can no longer be decrypted.',
-      );
+      this.keyNotice.set(this.language.translate('auth.account.newKeyPairNotice'));
       await this.refreshKeyStatus(updated);
     } catch (err: unknown) {
       // Roll back the local pair so it stays in sync with the backend key.
@@ -403,9 +421,7 @@ export class AccountPage implements OnInit, OnDestroy {
       } catch {
         /* best-effort rollback */
       }
-      this.keyError.set(
-        err instanceof Error ? err.message : 'Failed to create a new key pair.',
-      );
+      this.keyError.set(this.language.errorMessage(err, 'errors.client.newKeyPairFailed'));
       await this.refreshKeyStatus(user);
     } finally {
       this.regeneratingKey.set(false);
@@ -418,14 +434,14 @@ export class AccountPage implements OnInit, OnDestroy {
     this.keyNotice.set('');
     this.keyError.set('');
     if (!user?.publicKey) {
-      this.keyError.set('This account has no public key yet.');
+      this.keyError.set(this.language.translate('auth.account.noPublicKey'));
       return;
     }
     const copied = await copyText(user.publicKey);
     if (copied) {
-      this.keyNotice.set('Public key copied to the clipboard.');
+      this.keyNotice.set(this.language.translate('auth.account.publicKeyCopied'));
     } else {
-      this.keyError.set('Could not access the clipboard. Copy the key from the field above.');
+      this.keyError.set(this.language.translate('auth.account.clipboardAccessFailed'));
     }
   }
 
@@ -445,22 +461,18 @@ export class AccountPage implements OnInit, OnDestroy {
     try {
       const pair = await loadKeyPair(user.id, user.publicKey);
       if (!pair) {
-        this.keyError.set(
-          'This browser does not hold the matching private key, so there is nothing to copy.',
-        );
+        this.keyError.set(this.language.translate('auth.account.noMatchingPrivateKey'));
         return;
       }
       const copied = await copyText(pair.privateKeyPem);
       if (copied) {
-        this.keyNotice.set(
-          'Private key copied. Store it offline and delete it from the clipboard when done.',
-        );
+        this.keyNotice.set(this.language.translate('auth.account.privateKeyCopied'));
       } else {
-        this.keyError.set('Could not access the clipboard.');
+        this.keyError.set(this.language.translate('auth.account.clipboardUnavailable'));
       }
     } catch (err: unknown) {
       this.keyError.set(
-        err instanceof Error ? err.message : 'Could not read the stored private key.',
+        this.language.errorMessage(err, 'errors.client.privateKeyReadFailed'),
       );
     }
   }
@@ -482,13 +494,11 @@ export class AccountPage implements OnInit, OnDestroy {
     this.importKeyError.set('');
 
     if (!pem) {
-      this.importKeyError.set('Paste a private key first.');
+      this.importKeyError.set(this.language.translate('auth.account.pasteKeyFirst'));
       return;
     }
     if (!pem.includes('BEGIN PRIVATE KEY')) {
-      this.importKeyError.set(
-        'Paste a PKCS#8 PEM key that starts with -----BEGIN PRIVATE KEY----- and ends with -----END PRIVATE KEY-----.',
-      );
+      this.importKeyError.set(this.language.translate('auth.account.invalidPemFormat'));
       return;
     }
 
@@ -502,20 +512,18 @@ export class AccountPage implements OnInit, OnDestroy {
       }
 
       if (!publicKeysMatch(publicKeyPem, user.publicKey)) {
-        throw new Error(
-          'This private key does not match the public key stored for this account.',
-        );
+        throw new LocalizedError(this.language.translate('auth.account.privateKeyMismatch'));
       }
 
       await saveKeyPair(user.id, publicKeyPem, pem);
       this.importKeyControl.setValue('');
       await this.refreshKeyStatus(user);
       this.importKeyNotice.set(
-        'Private key saved in this browser. Encrypted messages can now be decrypted here.',
+        this.language.translate('auth.account.privateKeySavedNotice'),
       );
     } catch (err: unknown) {
       this.importKeyError.set(
-        err instanceof Error ? err.message : 'The private key could not be imported.',
+        this.language.errorMessage(err, 'errors.client.privateKeyImportFailed'),
       );
     } finally {
       this.importingKey.set(false);

@@ -10,9 +10,11 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { Router, NavigationEnd, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { MessageService } from '../../../core/services/message.service';
 import { ResendService, ResendSourceError } from '../../../core/services/resend.service';
 import { SocketService } from '../../../core/services/socket.service';
@@ -26,6 +28,7 @@ import {
   SocketMessageEvent,
 } from '../../../core/models/message';
 import { PublicUser } from '../../../core/models/user';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import {
   ConversationStorageService,
@@ -44,7 +47,7 @@ import { loadKeyPair } from '../../../core/storage/indexed-db';
 @Component({
   selector: 'app-conversation-list',
   standalone: true,
-  imports: [RouterLink, AvatarComponent],
+  imports: [RouterLink, AvatarComponent, TranslocoPipe, LocalNumberPipe],
   templateUrl: './conversation-list.html',
   styleUrl: './conversation-list.scss',
 })
@@ -57,6 +60,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
   private readonly conversationStorage = inject(ConversationStorageService);
+  private readonly language = inject(LanguageService);
 
   private currentUserId = '';
   private privateKeyPem = '';
@@ -119,7 +123,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
     const me = await this.userService.me();
     if (!me) {
-      this.error.set('Could not load your profile. Please log in again.');
+      this.error.set(this.language.translate('errors.client.profileLoadLogin'));
       this.loading.set(false);
       return;
     }
@@ -228,7 +232,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
 
       this.conversations.set(this.sort(Array.from(entries.values())));
     } catch (err: unknown) {
-      this.error.set(this.messageOf(err, 'Failed to load conversations.'));
+      this.error.set(this.language.errorMessage(err, 'errors.client.conversationsLoadFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -349,7 +353,9 @@ export class ConversationListPage implements OnInit, OnDestroy {
       await this.resendService.resend(request, this.privateKeyPem, this.ownPublicKeyPem);
       this.removeResendRequest(request.id);
       this.resendNotice.set(
-        `Message resent to ${request.requester_username || 'the recipient'}.`,
+        this.language.translate('chat.list.resentTo', {
+          name: request.requester_username || this.language.translate('chat.list.theRecipient'),
+        }),
       );
     } catch (err: unknown) {
       if (err instanceof ResendSourceError) {
@@ -360,11 +366,9 @@ export class ConversationListPage implements OnInit, OnDestroy {
             recoverable: false,
           },
         }));
-        this.resendError.set(
-          'You cannot recover that message from this browser’s key. Type it again in the conversation instead.',
-        );
+        this.resendError.set(this.language.translate('chat.list.unrecoverableHint'));
       } else {
-        this.resendError.set(this.messageOf(err, 'Could not resend the message.'));
+        this.resendError.set(this.language.errorMessage(err, 'errors.client.resendFailed'));
       }
     } finally {
       this.setResendBusy(this.resendingIds, request.id, false);
@@ -382,7 +386,7 @@ export class ConversationListPage implements OnInit, OnDestroy {
       await this.messageService.dismissResendRequest(request.id);
       this.removeResendRequest(request.id);
     } catch (err: unknown) {
-      this.resendError.set(this.messageOf(err, 'Could not dismiss the resend request.'));
+      this.resendError.set(this.language.errorMessage(err, 'errors.client.resendDismissFailed'));
     } finally {
       this.setResendBusy(this.dismissingIds, request.id, false);
     }
@@ -556,17 +560,53 @@ export class ConversationListPage implements OnInit, OnDestroy {
     if (Number.isNaN(date.getTime())) {
       return iso;
     }
-    return date.toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return this.language.localizeNumericText(
+      date.toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    );
   }
 
-  private messageOf(error: unknown, fallback: string): string {
-    if (error instanceof Error && error.message) {
-      return error.message;
+  formatNumber(value: number): string {
+    return this.language.formatNumber(value);
+  }
+
+  statusLabel(status: string): string {
+    switch (status) {
+      case 'online':
+        return this.language.translate('chat.status.online');
+      case 'busy':
+        return this.language.translate('chat.status.busy');
+      case 'away':
+        return this.language.translate('chat.status.away');
+      case 'offline':
+        return this.language.translate('chat.status.offline');
+      default:
+        return status;
     }
-    return fallback;
+  }
+
+  /** Translate core fallback preview labels while leaving real plaintext as-is. */
+  previewText(text: string): string {
+    switch (text) {
+      case 'Encrypted message':
+        return this.language.translate('chat.list.previewEncrypted');
+      case '📷 Photo':
+        return this.language.translate('chat.list.previewPhoto');
+      case '🎬 Video':
+        return this.language.translate('chat.list.previewVideo');
+      case '🎤 Audio':
+        return this.language.translate('chat.list.previewAudio');
+      case '📄 File':
+        return this.language.translate('chat.list.previewFile');
+      case 'No messages — saved chat':
+        return this.language.translate('chat.list.noMessagesSaved');
+      case 'Cannot recover this message from this browser.':
+        return this.language.translate('errors.client.messageUnrecoverable');
+      default:
+        return text;
+    }
   }
 
   ngOnDestroy(): void {

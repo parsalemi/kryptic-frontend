@@ -1,26 +1,29 @@
 <div class="page preferences-page">
   <div class="page-header">
     <div class="header-copy">
-      <h1>Preferences</h1>
-      <p class="header-subtitle">Themes, backgrounds, and motion — saved on this device.</p>
+      <h1>{{ 'preferences.title' | transloco }}</h1>
+      <p class="header-subtitle">{{ 'preferences.subtitle' | transloco }}</p>
     </div>
     <a class="btn btn-outline btn-sm" routerLink="/settings">
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      <span>Settings</span>
+      <span>{{ 'preferences.settingsLink' | transloco }}</span>
     </a>
   </div>
 
   <section class="card">
     <div class="card-header">
-      <h2>Colour theme</h2>
-      <span class="badge offline">saved on this device</span>
+      <h2>{{ 'preferences.theme.title' | transloco }}</h2>
+      <span class="badge offline">{{ 'preferences.theme.badge' | transloco }}</span>
     </div>
     <p class="hint">
-      Pick a theme. Each card shows the measured WCAG contrast of its text against its background,
-      so you always know which themes stay readable.
+      {{ 'preferences.theme.hint' | transloco }}
     </p>
 
-    <div class="theme-grid max-sm:grid-cols-1" role="group" aria-label="Colour theme">
+    <div
+      class="theme-grid max-sm:grid-cols-1"
+      role="group"
+      [attr.aria-label]="'preferences.theme.groupLabel' | transloco"
+    >
       @for (option of themes; track option.id) {
         @let contrast = report(option);
         <button
@@ -53,16 +56,18 @@
 
           <span class="theme-body">
             <span class="theme-title">
-              <span class="theme-name">{{ option.name }}</span>
+              <span class="theme-name">{{ ('themes.' + option.id + '.name') | transloco }}</span>
               @if (theme() === option.id) {
-                <span class="theme-current">active</span>
+                <span class="theme-current">{{ 'preferences.theme.active' | transloco }}</span>
               }
             </span>
-            <span class="theme-description">{{ option.description }}</span>
+            <span class="theme-description">{{
+              ('themes.' + option.id + '.description') | transloco
+            }}</span>
             <span class="contrast" [class.low]="!contrast.passesAA">
               <span class="contrast-dot" aria-hidden="true"></span>
               {{ contrastLabel(contrast) }}
-              <span class="contrast-ratio">{{ formatRatio(contrast.lowest) }}</span>
+              <span class="contrast-ratio">{{ formatRatio(contrast.lowest) | localNumber }}</span>
             </span>
           </span>
         </button>
@@ -70,26 +75,23 @@
     </div>
 
     <p class="theme-footnote">
-      Text, muted text, and primary text are all tested. Themes below 4.5:1 are flagged as low
-      contrast.
+      {{ 'preferences.theme.footnote' | transloco }}
     </p>
   </section>
 
   <section class="card">
     <div class="card-header">
-      <h2>Animated background</h2>
-      <span class="badge offline">saved on this device</span>
+      <h2>{{ 'preferences.background.title' | transloco }}</h2>
+      <span class="badge offline">{{ 'preferences.background.badge' | transloco }}</span>
     </div>
     <p class="hint">
-      Choose the backdrop behind the interface. All four styles are animated with a few
-      compositor-only layers, pause while the tab is hidden, and respect your reduced-motion
-      setting.
+      {{ 'preferences.background.hint' | transloco }}
     </p>
 
     <div
       class="background-grid max-sm:grid-cols-1"
       role="group"
-      aria-label="Animated background style"
+      [attr.aria-label]="'preferences.background.groupLabel' | transloco"
     >
       @for (option of backgrounds; track option.id) {
         <button
@@ -106,12 +108,18 @@
           ></span>
           <span class="background-body">
             <span class="background-title">
-              <span class="background-name">{{ option.name }}</span>
+              <span class="background-name">{{
+                ('backgrounds.' + option.id + '.name') | transloco
+              }}</span>
               @if (background() === option.id) {
-                <span class="choice-current">active</span>
+                <span class="choice-current">{{
+                  'preferences.background.active' | transloco
+                }}</span>
               }
             </span>
-            <span class="background-description">{{ option.description }}</span>
+            <span class="background-description">{{
+              ('backgrounds.' + option.id + '.description') | transloco
+            }}</span>
           </span>
         </button>
       }
@@ -119,17 +127,16 @@
 
     <div class="preference">
       <div class="preference-copy">
-        <span class="preference-title">Animate background</span>
+        <span class="preference-title">{{ 'preferences.background.animateTitle' | transloco }}</span>
         <span class="preference-description">
-          Switch motion on or off for every background. When off, the selected backdrop is hidden to
-          save battery or calm the screen; page transitions are unaffected.
+          {{ 'preferences.background.animateDescription' | transloco }}
         </span>
       </div>
       <button
         type="button"
         class="switch"
         role="switch"
-        aria-label="Animate background"
+        [attr.aria-label]="'preferences.background.switchLabel' | transloco"
         [attr.aria-checked]="backgroundEnabled()"
         (click)="toggleBackground()"
       >
@@ -139,7 +146,7 @@
 
     @if (!backgroundEnabled()) {
       <p class="motion-note">
-        Background animation is off. Turn it on to see {{ activeBackground().name }}.
+        {{ 'preferences.background.offNote' | transloco: { name: activeBackgroundName() } }}
       </p>
     }
   </section>

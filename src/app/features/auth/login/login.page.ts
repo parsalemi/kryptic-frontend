@@ -1,7 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService, LoginOutcome } from '../../../core/services/auth.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { TwoFactorSetup, User } from '../../../core/models/user';
 import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
 import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
@@ -22,6 +24,7 @@ type LoginStep = 'credentials' | 'code' | 'setup' | 'recovery';
     RouterLink,
     TwoFactorSetupComponent,
     RecoveryCodesComponent,
+    TranslocoPipe,
   ],
   templateUrl: './login.html',
   styleUrl: './login.scss',
@@ -30,6 +33,7 @@ export class LoginPage {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly language = inject(LanguageService);
 
   protected readonly form = this.fb.group({
     username: ['', [Validators.required]],
@@ -64,7 +68,7 @@ export class LoginPage {
       });
       await this.handleOutcome(outcome);
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'Login failed. Please try again.');
+      this.error.set(this.language.errorMessage(err, 'errors.client.loginFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -82,9 +86,7 @@ export class LoginPage {
       const { user } = await this.auth.verifyTwoFactor(this.challengeToken, code);
       await this.finishLogin(user);
     } catch (err: unknown) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Invalid code. Please try again.',
-      );
+      this.error.set(this.language.errorMessage(err, 'errors.client.invalidCodeRetry'));
     } finally {
       this.verifying.set(false);
     }
@@ -104,9 +106,7 @@ export class LoginPage {
       this.recoveryCodes.set(recoveryCodes);
       this.step.set('recovery');
     } catch (err: unknown) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Could not verify the code. Please try again.',
-      );
+      this.error.set(this.language.errorMessage(err, 'errors.client.verifyCodeRetry'));
     } finally {
       this.verifying.set(false);
     }

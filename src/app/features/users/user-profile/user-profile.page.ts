@@ -1,8 +1,11 @@
 import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
+import { LanguageService } from '../../../core/services/language.service';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { PublicUser, UserStatus } from '../../../core/models/user';
 import { copyText } from '../../../core/utils/clipboard';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
@@ -17,7 +20,7 @@ import { AvatarComponent } from '../../../shared/components/avatar/avatar.compon
 @Component({
   selector: 'app-user-profile',
   standalone: true,
-  imports: [RouterLink, AvatarComponent],
+  imports: [RouterLink, AvatarComponent, TranslocoPipe, LocalNumberPipe],
   templateUrl: './user-profile.html',
   styleUrl: './user-profile.scss',
 })
@@ -26,6 +29,7 @@ export class UserProfilePage {
   private readonly users = inject(UserService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly language = inject(LanguageService);
 
   /** The profile being viewed, or null while loading / after an error. */
   protected readonly profile: WritableSignal<PublicUser | null> = signal<PublicUser | null>(null);
@@ -73,13 +77,13 @@ export class UserProfilePage {
     this.copied.set(false);
     this.copyError.set('');
     if (!publicKey) {
-      this.copyError.set('This user has not published a public key.');
+      this.copyError.set(this.language.translate('users.profile.publicKeyNotPublishedError'));
       return;
     }
     const copied = await copyText(publicKey);
     this.copied.set(copied);
     if (!copied) {
-      this.copyError.set('Could not access the clipboard. Select the key and copy it manually.');
+      this.copyError.set(this.language.translate('users.profile.copyFailed'));
     }
   }
 
@@ -95,7 +99,7 @@ export class UserProfilePage {
     this.loading.set(true);
 
     if (!userId) {
-      this.error.set('No user selected.');
+      this.error.set(this.language.translate('users.profile.noUserSelected'));
       this.loading.set(false);
       return;
     }
@@ -103,27 +107,14 @@ export class UserProfilePage {
     try {
       const profile = await this.users.getById(userId);
       if (!profile) {
-        this.error.set('This user could not be found.');
+        this.error.set(this.language.translate('users.profile.userNotFound'));
         return;
       }
       this.profile.set(profile);
     } catch (err: unknown) {
-      this.error.set(this.messageOf(err, 'Could not load this profile.'));
+      this.error.set(this.language.errorMessage(err, 'errors.client.profileLoadFailed'));
     } finally {
       this.loading.set(false);
     }
-  }
-
-  private messageOf(error: unknown, fallback: string): string {
-    if (error && typeof error === 'object') {
-      const body = (error as { error?: unknown }).error;
-      if (body && typeof body === 'object') {
-        const message = (body as { message?: unknown }).message;
-        if (typeof message === 'string' && message.trim()) {
-          return message;
-        }
-      }
-    }
-    return fallback;
   }
 }

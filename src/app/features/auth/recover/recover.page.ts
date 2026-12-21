@@ -7,7 +7,9 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../../core/services/auth.service';
+import { LanguageService } from '../../../core/services/language.service';
 
 type RecoverStep = 'identify' | 'password' | 'done';
 
@@ -24,13 +26,14 @@ type RecoverStep = 'identify' | 'password' | 'done';
 @Component({
   selector: 'app-recover',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe],
   templateUrl: './recover.html',
   styleUrl: './recover.scss',
 })
 export class RecoverPage {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly language = inject(LanguageService);
 
   protected readonly identifyForm = this.fb.group({
     username: [
@@ -85,9 +88,7 @@ export class RecoverPage {
       this.error.set('');
       this.step.set('password');
     } catch (err: unknown) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Invalid username or recovery code.',
-      );
+      this.error.set(this.language.errorMessage(err, 'errors.backend.invalidRecovery'));
     } finally {
       this.loading.set(false);
     }
@@ -111,9 +112,7 @@ export class RecoverPage {
       this.passwordForm.reset();
       this.step.set('done');
     } catch (err: unknown) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Could not reset your password.',
-      );
+      this.error.set(this.language.errorMessage(err, 'errors.client.passwordResetFailed'));
     } finally {
       this.loading.set(false);
     }

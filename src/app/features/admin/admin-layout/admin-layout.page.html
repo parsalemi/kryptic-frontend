@@ -1,30 +1,33 @@
 <div class="page admin-page">
   <div class="page-header">
     <div>
-      <h1>Admin Panel</h1>
+      <h1>{{ 'admin.layout.title' | transloco }}</h1>
       <p class="admin-subtitle">
-        Accounts, encrypted message inspection and backend health
+        {{ 'admin.layout.subtitle' | transloco }}
       </p>
     </div>
-    <span class="badge online">{{ auth.isSuperAdmin() ? 'super admin' : 'admin' }}</span>
+    <span class="badge online">{{
+      (auth.isSuperAdmin() ? 'admin.layout.badgeSuperAdmin' : 'admin.layout.badgeAdmin')
+        | transloco
+    }}</span>
   </div>
 
-  <nav class="admin-tabs" aria-label="Admin sections">
+  <nav class="admin-tabs" [attr.aria-label]="'admin.layout.sectionsLabel' | transloco">
     <a
       routerLink="/admin/overview"
       routerLinkActive="active"
       [routerLinkActiveOptions]="{ exact: true }"
     >
       <i class="pi pi-chart-bar" aria-hidden="true"></i>
-      <span>Overview</span>
+      <span>{{ 'admin.layout.overview' | transloco }}</span>
     </a>
     <a routerLink="/admin/users" routerLinkActive="active">
       <i class="pi pi-users" aria-hidden="true"></i>
-      <span>Users</span>
+      <span>{{ 'admin.layout.users' | transloco }}</span>
     </a>
     <a routerLink="/admin/messages" routerLinkActive="active">
       <i class="pi pi-lock" aria-hidden="true"></i>
-      <span>Messages</span>
+      <span>{{ 'admin.layout.messages' | transloco }}</span>
     </a>
   </nav>
 

@@ -1,7 +1,7 @@
 <div class="page crypto-page">
   <div class="page-header">
-    <h1>Crypto tools</h1>
-    <span class="badge online">client-side only</span>
+    <h1>{{ 'crypto.title' | transloco }}</h1>
+    <span class="badge online">{{ 'crypto.badge' | transloco }}</span>
   </div>
 
   @if (copyNotice()) {
@@ -15,22 +15,20 @@
     <!-- ------------------------------ encrypt ------------------------------ -->
     <section class="card">
       <div class="card-header">
-        <h2><i class="pi pi-lock" aria-hidden="true"></i> Encrypt</h2>
+        <h2>
+          <i class="pi pi-lock" aria-hidden="true"></i> {{ 'crypto.encrypt.title' | transloco }}
+        </h2>
       </div>
-      <p class="hint">
-        Encrypt a message or any file for someone using their public key. The output
-        block contains everything the recipient needs to decrypt it (except their
-        private key).
-      </p>
+      <p class="hint">{{ 'crypto.encrypt.hint' | transloco }}</p>
 
       <form [formGroup]="encryptForm" (ngSubmit)="encrypt()" novalidate>
         <div class="field">
-          <label for="crypto-encrypt-message">Message to encrypt</label>
+          <label for="crypto-encrypt-message">{{ 'crypto.encrypt.messageLabel' | transloco }}</label>
           <textarea
             id="crypto-encrypt-message"
             formControlName="message"
             rows="4"
-            placeholder="Type the secret message..."
+            [placeholder]="'crypto.encrypt.messagePlaceholder' | transloco"
             autocomplete="off"
             [readOnly]="!!encryptFile()"
           ></textarea>
@@ -38,7 +36,7 @@
             encryptForm.get('message')?.touched &&
             encryptForm.get('message')?.invalid
           ) {
-            <span class="field-hint error">Enter a message to encrypt.</span>
+            <span class="field-hint error">{{ 'crypto.encrypt.messageRequired' | transloco }}</span>
           }
         </div>
 
@@ -55,14 +53,13 @@
               class="btn btn-outline file-picker-button"
               (click)="encryptFileInput.click()"
               [disabled]="encryptBusy()"
-              aria-label="Choose file to encrypt"
+              [attr.aria-label]="'crypto.encrypt.chooseFileLabel' | transloco"
             >
               <i class="pi pi-folder-open" aria-hidden="true"></i>
-              <span>Choose file</span>
+              <span>{{ 'crypto.chooseFile' | transloco }}</span>
             </button>
             <span class="file-picker-hint">
-              Any file type up to {{ maxFileSizeLabel }}. Files are encrypted as raw
-              bytes and never leave this browser.
+              {{ 'crypto.encrypt.fileHint' | transloco: { max: maxFileSizeLabel() } }}
             </span>
           </div>
 
@@ -72,10 +69,10 @@
                 <i class="pi pi-file"></i>
               </span>
               <div class="selected-file-info">
-                <span class="selected-file-name">{{ file.name }}</span>
+                <span class="selected-file-name ltr-inline">{{ file.name }}</span>
                 <span class="selected-file-meta">
-                  {{ formatFileSize(file.size) }} · the file will be encrypted instead
-                  of the message text
+                  <span class="ltr-inline">{{ formatFileSize(file.size) }}</span> ·
+                  {{ 'crypto.encrypt.fileSelectedSuffix' | transloco }}
                 </span>
               </div>
               <button
@@ -83,7 +80,7 @@
                 type="button"
                 (click)="removeEncryptFile()"
                 [disabled]="encryptBusy()"
-                [attr.aria-label]="'Remove ' + file.name"
+                [attr.aria-label]="'crypto.removeFile' | transloco: { name: file.name }"
               >
                 <i class="pi pi-times" aria-hidden="true"></i>
               </button>
@@ -92,10 +89,12 @@
         </div>
 
         <div class="field">
-          <label for="crypto-encrypt-public-key">Recipient public key</label>
+          <label for="crypto-encrypt-public-key">{{
+            'crypto.encrypt.publicKeyLabel' | transloco
+          }}</label>
           <textarea
             id="crypto-encrypt-public-key"
-            class="mono-input"
+            class="mono-input ltr-field"
             formControlName="publicKey"
             rows="6"
             placeholder="-----BEGIN PUBLIC KEY-----"
@@ -107,7 +106,9 @@
             encryptForm.get('publicKey')?.touched &&
             encryptForm.get('publicKey')?.invalid
           ) {
-            <span class="field-hint error">Paste the recipient’s public key.</span>
+            <span class="field-hint error">{{
+              'crypto.encrypt.publicKeyRequired' | transloco
+            }}</span>
           }
         </div>
 
@@ -130,17 +131,17 @@
           <span>
             {{
               encryptBusy()
-                ? 'Encrypting…'
+                ? ('crypto.encrypt.working' | transloco)
                 : encryptFile()
-                  ? 'Encrypt file'
-                  : 'Encrypt message'
+                  ? ('crypto.encrypt.encryptFile' | transloco)
+                  : ('crypto.encrypt.encryptMessage' | transloco)
             }}
           </span>
         </button>
       </form>
 
       <div class="output-head">
-        <span class="output-label">Encrypted output</span>
+        <span class="output-label">{{ 'crypto.encrypt.outputLabel' | transloco }}</span>
       </div>
 
       @if (encryptedFile(); as result) {
@@ -149,10 +150,11 @@
             <i class="pi pi-file"></i>
           </span>
           <div class="file-result-info">
-            <span class="file-result-name">{{ result.name }}</span>
+            <span class="file-result-name ltr-inline">{{ result.name }}</span>
             <span class="file-result-meta">
-              Encrypted {{ formatFileSize(result.size) }} block · download and share it
-              with the recipient
+              {{ 'crypto.encrypt.fileResultPrefix' | transloco }}
+              <span class="ltr-inline">{{ formatFileSize(result.size) }}</span>
+              {{ 'crypto.encrypt.fileResultSuffix' | transloco }}
             </span>
           </div>
           <a
@@ -161,25 +163,25 @@
             [attr.download]="result.name"
           >
             <i class="pi pi-download" aria-hidden="true"></i>
-            <span>Download encrypted file</span>
+            <span>{{ 'crypto.encrypt.downloadFile' | transloco }}</span>
           </a>
         </div>
       } @else {
         <div class="output-row">
           <textarea
             id="crypto-encrypt-output"
-            class="output-text"
+            class="output-text technical"
             rows="10"
             readonly
             spellcheck="false"
-            placeholder="The encrypted block appears here."
-            aria-label="Encrypted output"
+            [placeholder]="'crypto.encrypt.outputPlaceholder' | transloco"
+            [attr.aria-label]="'crypto.encrypt.outputLabel' | transloco"
             [value]="encryptOutput()"
           ></textarea>
           <button
             type="button"
             class="btn btn-outline btn-sm copy-button"
-            aria-label="Copy encrypted output"
+            [attr.aria-label]="'crypto.encrypt.copyOutputLabel' | transloco"
             [disabled]="!encryptOutput()"
             (click)="copyOutput('encrypt')"
           >
@@ -189,7 +191,11 @@
               [class.pi-copy]="copied() !== 'encrypt'"
               aria-hidden="true"
             ></i>
-            <span>{{ copied() === 'encrypt' ? 'Copied' : 'Copy' }}</span>
+            <span>{{
+              copied() === 'encrypt'
+                ? ('common.copied' | transloco)
+                : ('common.copy' | transloco)
+            }}</span>
           </button>
         </div>
       }
@@ -198,22 +204,19 @@
     <!-- ------------------------------ decrypt ------------------------------ -->
     <section class="card">
       <div class="card-header">
-        <h2><i class="pi pi-lock-open" aria-hidden="true"></i> Decrypt</h2>
+        <h2>
+          <i class="pi pi-lock-open" aria-hidden="true"></i> {{ 'crypto.decrypt.title' | transloco }}
+        </h2>
       </div>
-      <p class="hint">
-        Paste an encrypted block or choose an encrypted file to read it. It is
-        decrypted with the private key saved in this browser for the signed-in
-        account; the key stays on this device.
-      </p>
+      <p class="hint">{{ 'crypto.decrypt.hint' | transloco }}</p>
 
       @switch (keyStatus()) {
         @case ('ready') {
           <p class="key-source">
             <i class="pi pi-key" aria-hidden="true"></i>
             <span>
-              Using the private key stored in this browser for
-              <strong>{{ keyOwner() }}</strong
-              >.
+              {{ 'crypto.decrypt.keyReadyPrefix' | transloco }}
+              <strong class="ltr-inline">{{ keyOwner() }}</strong>.
             </span>
           </p>
         }
@@ -221,35 +224,37 @@
           <p class="key-source missing">
             <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
             <span>
-              This browser does not hold the private key for
-              <strong>{{ keyOwner() }}</strong
-              >. <a routerLink="/account">Import it on the Account page</a> to decrypt.
+              {{ 'crypto.decrypt.keyMissingPrefix' | transloco }}
+              <strong class="ltr-inline">{{ keyOwner() }}</strong
+              >{{ 'crypto.decrypt.keyMissingAfterName' | transloco }}
+              <a routerLink="/account">{{ 'crypto.decrypt.importOnAccount' | transloco }}</a>
+              {{ 'crypto.decrypt.keyMissingSuffix' | transloco }}
             </span>
           </p>
         }
         @case ('error') {
           <p class="key-source missing">
             <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-            <span>Could not check the private key stored in this browser.</span>
+            <span>{{ 'crypto.decrypt.keyCheckFailed' | transloco }}</span>
           </p>
         }
         @default {
           <p class="key-source">
             <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
-            <span>Checking the private key stored in this browser…</span>
+            <span>{{ 'crypto.decrypt.keyChecking' | transloco }}</span>
           </p>
         }
       }
 
       <form [formGroup]="decryptForm" (ngSubmit)="decrypt()" novalidate>
         <div class="field">
-          <label for="crypto-decrypt-input">Encrypted text</label>
+          <label for="crypto-decrypt-input">{{ 'crypto.decrypt.inputLabel' | transloco }}</label>
           <textarea
             id="crypto-decrypt-input"
-            class="mono-input"
+            class="mono-input ltr-field"
             formControlName="encryptedText"
             rows="10"
-            placeholder="Paste the encrypted JSON block here..."
+            [placeholder]="'crypto.decrypt.inputPlaceholder' | transloco"
             autocomplete="off"
             spellcheck="false"
             [readOnly]="!!decryptFile()"
@@ -258,7 +263,7 @@
             decryptForm.get('encryptedText')?.touched &&
             decryptForm.get('encryptedText')?.invalid
           ) {
-            <span class="field-hint error">Paste the encrypted text to decrypt.</span>
+            <span class="field-hint error">{{ 'crypto.decrypt.inputRequired' | transloco }}</span>
           }
         </div>
 
@@ -276,14 +281,12 @@
               class="btn btn-outline file-picker-button"
               (click)="decryptFileInput.click()"
               [disabled]="decryptBusy()"
-              aria-label="Choose encrypted file to decrypt"
+              [attr.aria-label]="'crypto.decrypt.chooseFileLabel' | transloco"
             >
               <i class="pi pi-folder-open" aria-hidden="true"></i>
-              <span>Choose file</span>
+              <span>{{ 'crypto.chooseFile' | transloco }}</span>
             </button>
-            <span class="file-picker-hint">
-              Choose a downloaded .kryptic file or an encrypted JSON block.
-            </span>
+            <span class="file-picker-hint">{{ 'crypto.decrypt.fileHint' | transloco }}</span>
           </div>
 
           @if (decryptFile(); as file) {
@@ -292,10 +295,10 @@
                 <i class="pi pi-file"></i>
               </span>
               <div class="selected-file-info">
-                <span class="selected-file-name">{{ file.name }}</span>
+                <span class="selected-file-name ltr-inline">{{ file.name }}</span>
                 <span class="selected-file-meta">
-                  {{ formatFileSize(file.size) }} · the selected file will be decrypted
-                  instead of the pasted text
+                  <span class="ltr-inline">{{ formatFileSize(file.size) }}</span> ·
+                  {{ 'crypto.decrypt.fileSelectedSuffix' | transloco }}
                 </span>
               </div>
               <button
@@ -303,7 +306,7 @@
                 type="button"
                 (click)="removeDecryptFile()"
                 [disabled]="decryptBusy()"
-                [attr.aria-label]="'Remove ' + file.name"
+                [attr.aria-label]="'crypto.removeFile' | transloco: { name: file.name }"
               >
                 <i class="pi pi-times" aria-hidden="true"></i>
               </button>
@@ -330,10 +333,10 @@
           <span>
             {{
               decryptBusy()
-                ? 'Decrypting…'
+                ? ('crypto.decrypt.working' | transloco)
                 : decryptFile()
-                  ? 'Decrypt file'
-                  : 'Decrypt message'
+                  ? ('crypto.decrypt.decryptFile' | transloco)
+                  : ('crypto.decrypt.decryptMessage' | transloco)
             }}
           </span>
         </button>
@@ -341,7 +344,9 @@
 
       <div class="output-head">
         <span class="output-label">{{
-          decryptedFile() ? 'Decrypted file' : 'Decrypted text'
+          decryptedFile()
+            ? ('crypto.decrypt.outputFileLabel' | transloco)
+            : ('crypto.decrypt.outputTextLabel' | transloco)
         }}</span>
       </div>
 
@@ -351,9 +356,10 @@
             <i class="pi pi-file"></i>
           </span>
           <div class="file-result-info">
-            <span class="file-result-name">{{ result.name }}</span>
+            <span class="file-result-name ltr-inline">{{ result.name }}</span>
             <span class="file-result-meta">
-              {{ result.mime }} · {{ formatFileSize(result.size) }}
+              <span class="ltr-inline">{{ result.mime }}</span> ·
+              <span class="ltr-inline">{{ formatFileSize(result.size) }}</span>
             </span>
           </div>
           <a
@@ -362,25 +368,25 @@
             [attr.download]="result.name"
           >
             <i class="pi pi-download" aria-hidden="true"></i>
-            <span>Download decrypted file</span>
+            <span>{{ 'crypto.decrypt.downloadFile' | transloco }}</span>
           </a>
         </div>
       } @else {
         <div class="output-row">
           <textarea
             id="crypto-decrypt-output"
-            class="output-text decrypted-output"
+            class="output-text decrypted-output technical"
             rows="4"
             readonly
             spellcheck="false"
-            placeholder="The decrypted message appears here."
-            aria-label="Decrypted text"
+            [placeholder]="'crypto.decrypt.outputPlaceholder' | transloco"
+            [attr.aria-label]="'crypto.decrypt.outputTextLabel' | transloco"
             [value]="decryptOutput()"
           ></textarea>
           <button
             type="button"
             class="btn btn-outline btn-sm copy-button"
-            aria-label="Copy decrypted text"
+            [attr.aria-label]="'crypto.decrypt.copyOutputLabel' | transloco"
             [disabled]="!decryptOutput()"
             (click)="copyOutput('decrypt')"
           >
@@ -390,7 +396,11 @@
               [class.pi-copy]="copied() !== 'decrypt'"
               aria-hidden="true"
             ></i>
-            <span>{{ copied() === 'decrypt' ? 'Copied' : 'Copy' }}</span>
+            <span>{{
+              copied() === 'decrypt'
+                ? ('common.copied' | transloco)
+                : ('common.copy' | transloco)
+            }}</span>
           </button>
         </div>
       }

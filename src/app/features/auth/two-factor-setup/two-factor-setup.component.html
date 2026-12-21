@@ -1,33 +1,32 @@
 <div class="two-factor-setup">
-  <h3>Set up Google Authenticator</h3>
+  <h3>{{ 'auth.twoFactor.title' | transloco }}</h3>
   <p class="intro">
-    Scan this QR code with Google Authenticator (or any TOTP app). If the app is on
-    this device, use the key below instead.
+    {{ 'auth.twoFactor.intro' | transloco }}
   </p>
 
   <img
     class="qr"
     [src]="setup().qrDataUrl"
-    alt="QR code for authenticator setup"
+    [attr.alt]="'auth.twoFactor.qrAlt' | transloco"
   />
 
   <div class="manual">
-    <p class="manual-title">Can't scan? Choose “Enter a setup key” in the app.</p>
+    <p class="manual-title">{{ 'auth.twoFactor.manualTitle' | transloco }}</p>
     <div class="manual-field">
-      <span class="manual-label">Account</span>
-      <code class="account">{{ accountLabel() }}</code>
+      <span class="manual-label">{{ 'auth.twoFactor.accountLabel' | transloco }}</span>
+      <code class="account ltr-inline">{{ accountLabel() }}</code>
     </div>
     <div class="manual-field">
-      <span class="manual-label">Key</span>
+      <span class="manual-label">{{ 'auth.twoFactor.keyLabel' | transloco }}</span>
       <div class="secret-row">
-        <code class="secret">{{ setup().secret }}</code>
+        <code class="secret ltr-inline">{{ setup().secret }}</code>
         <button type="button" class="btn btn-outline btn-sm btn-copy" (click)="copySecret()">
           <i class="pi pi-copy" aria-hidden="true"></i>
-          <span>{{ copied() ? 'Copied' : 'Copy' }}</span>
+          <span>{{ (copied() ? 'common.copied' : 'common.copy') | transloco }}</span>
         </button>
       </div>
     </div>
-    <p class="hint">Type: time-based. Spaces are ignored.</p>
+    <p class="hint">{{ 'auth.twoFactor.hint' | transloco }}</p>
     @if (copyError()) {
       <p class="copy-error">{{ copyError() }}</p>
     }
@@ -35,15 +34,16 @@
 
   <form (ngSubmit)="submit()">
     <div class="field">
-      <label for="totp-code">Enter the 6-digit code</label>
+      <label for="totp-code">{{ 'auth.twoFactor.codeLabel' | transloco }}</label>
       <input
         id="totp-code"
+        class="ltr-field"
         name="totpCode"
         type="text"
         inputmode="numeric"
         autocomplete="one-time-code"
         maxlength="6"
-        placeholder="123456"
+        [placeholder]="'auth.twoFactor.codePlaceholder' | transloco"
         [ngModel]="code()"
         (ngModelChange)="onCodeChange($event)"
       />
@@ -55,7 +55,7 @@
 
     <button type="submit" class="btn btn-primary" [disabled]="busy() || code().length !== 6">
       <i class="pi pi-check" aria-hidden="true"></i>
-      <span>{{ busy() ? 'Verifying…' : 'Verify and continue' }}</span>
+      <span>{{ (busy() ? 'auth.twoFactor.verifying' : 'auth.twoFactor.verifyAndContinue') | transloco }}</span>
     </button>
   </form>
 </div>
