@@ -177,8 +177,8 @@ files for another Kryptic user.
 
 ## Themes, backgrounds, and preferences
 
-Settings live under `/settings` (the hub with links and short descriptions for
-**Account** and **Preferences**):
+Settings live under `/settings` (the hub with links, short descriptions, and a
+language picker for **Account**, **Preferences**, and **Language**):
 
 * `/account` — profile, avatar, password, recovery codes, and encryption-key
   backup/restore.
@@ -203,6 +203,41 @@ Theme, background style, and motion preferences are stored per browser in
 `localStorage` (`kryptic.theme`, `kryptic.background.id`, and
 `kryptic.background`). The inline script in `src/index.html` applies the saved
 theme before Angular boots to avoid a palette flash.
+
+## Languages and right-to-left support
+
+The interface ships in **English** (LTR) and **Farsi/Persian** (RTL). The
+language selector lives on `/settings` below the Preferences card and stores
+the choice per browser in `localStorage` (`kryptic.language`); routes never
+carry a locale prefix. The inline script in `src/index.html` applies the saved
+`lang` and `dir` before Angular boots, and `LanguageService` loads the locale
+before the first route renders.
+
+* **Translations** use [Transloco](https://jsverse.github.io/transloco/)
+  (`@jsverse/transloco`), loaded over HTTP from `public/i18n/en.json` and
+  `public/i18n/fa.json`. Templates use the `transloco` pipe; TypeScript calls
+  `LanguageService.translate(key, params)`. To add a language, add its entry
+  in `src/app/core/i18n/languages.ts` (id, locale, direction, native label),
+  register it in `availableLangs` in `src/app/app.config.ts`, and add the
+  matching JSON file. `src/app/core/i18n/locales.spec.ts` checks that every
+  locale has the same keys and interpolation placeholders and no empty values.
+* **Numbers** use localized digits (Persian `۰-۹`, with `٬`/`٫` separators)
+  via `Intl.NumberFormat` and the impure `localNumber` pipe /
+  `LanguageService.formatNumber`. Existing date formats are unchanged; only
+  their digits are localized.
+* **Backend errors** stay in English on the server. The frontend maps known
+  backend messages and fallback keys through `src/app/core/i18n/error-translator.ts`
+  and `LanguageService.errorMessage(...)`, so Farsi users see translated
+  errors without changing the backend. Unknown messages fall back to the
+  localized generic error instead of leaking English text.
+* **RTL layout** is automatic: physical CSS rules are converted to logical
+  properties (`inset-inline-*`, `margin-inline-*`, `text-align: start`, …)
+  and the remainder is flipped at build time by `postcss-rtlcss`
+  (`.postcssrc.json`, combined `[dir]` mode after Tailwind). Wrap technical
+  content that must remain LTR with `.ltr-inline` (inline values such as
+  usernames, fingerprints, keys, codes) or `.ltr-field` (editable technical
+  inputs/blocks). `Vazirmatn` (SIL OFL, bundled in `public/fonts/vazirmatn/`)
+  is used for Farsi text.
 
 ## Running locally (without Docker)
 
@@ -341,14 +376,16 @@ src/
     app.routes.ts, app.config.ts         - routes + providers
     core/
       config/        - environment config + injection token
+      i18n/          - languages, digits, error-translator, Transloco loaders
+      pipes/         - LocalNumberPipe (localized digits)
       models/        - domain models (user, message, conversation, auth)
-      services/      - ApiService, AuthService, EncryptionService, SocketService, UserService, MessageService, MediaService
+      services/      - ApiService, AuthService, EncryptionService, SocketService, UserService, MessageService, MediaService, LanguageService
       storage/       - TokenStorage, IndexedDB keychain
       guards/        - authGuard, guestGuard
       interceptors/  - tokenInterceptor, errorInterceptor
     features/
       auth/          - login, register, account (profile view/edit)
-      settings/      - settings hub + preferences (themes, backgrounds, motion)
+      settings/      - settings hub (with language picker) + preferences (themes, backgrounds, motion)
       users/         - user-search
       chat/          - conversation-list, conversation-view
       crypto/        - stand-alone message/file encrypt and decrypt tools
@@ -361,4 +398,5 @@ src/
 
 Angular 22 (standalone components, functional HTTP interceptors, built-in
 control flow `@if/@for`), TypeScript, SCSS, RxJS, Socket.io-client, Web Crypto
-API (AES-GCM + RSA-OAEP), nginx (production serving + proxy).
+API (AES-GCM + RSA-OAEP), Transloco (`@jsverse/transloco`) with
+`postcss-rtlcss` for English/Farsi localization and RTL.
