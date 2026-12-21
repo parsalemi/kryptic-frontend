@@ -1,29 +1,34 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   BACKGROUNDS,
   BackgroundId,
   BackgroundOption,
   BackgroundService,
 } from '../../../core/services/background.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { THEMES, ThemeId, ThemeOption, ThemeService } from '../../../core/services/theme.service';
 import { buildContrastReport, ContrastReport, formatRatio } from '../../../core/utils/contrast';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 
 /**
  * Appearance preferences: colour theme, animated background style, and the
  * shared motion switch for every background. All choices persist locally in
- * this browser.
+ * this browser. Display names and descriptions come from the active locale,
+ * while the theme/background ids stay the same across languages.
  */
 @Component({
   selector: 'app-preferences',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, TranslocoPipe, LocalNumberPipe],
   templateUrl: './preferences.html',
   styleUrl: './preferences.scss',
 })
 export class PreferencesPage {
   private readonly themeService = inject(ThemeService);
   private readonly backgroundService = inject(BackgroundService);
+  private readonly language = inject(LanguageService);
 
   readonly themes: readonly ThemeOption[] = this.themeService.themes;
   readonly theme = this.themeService.theme;
@@ -33,6 +38,10 @@ export class PreferencesPage {
 
   readonly activeBackground = computed(
     () => BACKGROUNDS.find((background) => background.id === this.background()) ?? BACKGROUNDS[0],
+  );
+
+  readonly activeBackgroundName = computed(() =>
+    this.language.translate('backgrounds.' + this.activeBackground().id + '.name'),
   );
 
   /** Contrast ratios are computed once from the preview palettes. */
@@ -74,12 +83,12 @@ export class PreferencesPage {
 
   contrastLabel(report: ContrastReport): string {
     if (report.passesAAA) {
-      return 'AAA contrast';
+      return this.language.translate('preferences.theme.contrastAAA');
     }
     if (report.passesAA) {
-      return 'AA contrast';
+      return this.language.translate('preferences.theme.contrastAA');
     }
-    return 'Low contrast';
+    return this.language.translate('preferences.theme.contrastLow');
   }
 
   formatRatio(ratio: number): string {
