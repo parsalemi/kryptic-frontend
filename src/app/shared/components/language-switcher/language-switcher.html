@@ -1,0 +1,10 @@
+<button
+  type="button"
+  class="language-switch"
+  [attr.aria-label]="'common.switchLanguageTo' | transloco: { language: target().label }"
+  [attr.title]="'common.switchLanguageTo' | transloco: { language: target().label }"
+  (click)="switchLanguage()"
+>
+  <i class="pi pi-globe" aria-hidden="true"></i>
+  <span [attr.lang]="target().id" [attr.dir]="target().dir">{{ target().label }}</span>
+</button>

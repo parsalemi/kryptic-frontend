@@ -559,6 +559,12 @@ pre {
   margin-bottom: 1.5rem;
 }
 
+.auth-topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
 .auth-brand h2 {
   margin: 0;
   font-size: 1.75rem;

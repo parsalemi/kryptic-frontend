@@ -7,6 +7,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { TwoFactorSetup, User } from '../../../core/models/user';
 import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
 import { RecoveryCodesComponent } from '../recovery-codes/recovery-codes.component';
+import { LanguageSwitcherComponent } from '../../../shared/components/language-switcher/language-switcher.component';
 
 type LoginStep = 'credentials' | 'code' | 'setup' | 'recovery';
 
@@ -19,6 +20,7 @@ type LoginStep = 'credentials' | 'code' | 'setup' | 'recovery';
     RouterLink,
     TwoFactorSetupComponent,
     RecoveryCodesComponent,
+    LanguageSwitcherComponent,
     TranslocoPipe,
   ],
   templateUrl: './login.html',

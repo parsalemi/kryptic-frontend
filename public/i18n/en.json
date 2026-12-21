@@ -43,7 +43,8 @@
     "sending": "Sending...",
     "working": "Working...",
     "never": "Never",
-    "dash": "—"
+    "dash": "—",
+    "switchLanguageTo": "Switch to {{language}}"
   },
   "nav": {
     "brandLabel": "Kryptic home",
