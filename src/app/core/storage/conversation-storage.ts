@@ -1,24 +1,10 @@
 import { Injectable } from '@angular/core';
 import type { AvatarId } from '../models/avatar';
 
-/**
- * Local list of chat partners.
- *
- * The backend hard-deletes messages 30 minutes after they are read (and unread
- * messages 7 days after they are sent). Once that happens the conversation
- * disappears from `GET /messages/conversations`, so
- * the contact would be lost even though no explicit action was taken. Keeping a
- * small browser-side list of partners lets the conversation list retain the
- * contact and lets the user remove that entry without touching any messages.
- *
- * Only the partner's public profile fields and the last activity timestamp are
- * stored. Message text and encryption keys never go into localStorage.
- */
 export interface SavedConversation {
   otherUserId: string;
   username: string;
   avatarId?: AvatarId;
-  /** ISO timestamp of the last conversation activity. */
   savedAt: string;
 }
 
@@ -30,7 +16,6 @@ export interface SavedConversationInput {
 
 interface HiddenConversation {
   otherUserId: string;
-  /** ISO timestamp of the activity that was visible when the entry was hidden. */
   hiddenAt: string;
 }
 
@@ -72,9 +57,10 @@ function isHiddenConversation(value: unknown): value is HiddenConversation {
   );
 }
 
+// Keeps conversations visible after backend messages expire.
+// Message text and encryption keys are never stored here.
 @Injectable({ providedIn: 'root' })
 export class ConversationStorageService {
-  /** Saved partners for one account, newest activity first. */
   list(userId: string): SavedConversation[] {
     if (!userId) {
       return [];
@@ -93,11 +79,6 @@ export class ConversationStorageService {
     return entries.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   }
 
-  /**
-   * Record (or refresh) a partner. Opening a conversation or exchanging a
-   * message also clears any previous "removed from list" state, because the
-   * conversation is active again.
-   */
   save(userId: string, contact: SavedConversationInput, at: Date | string = new Date()): void {
     if (!userId || !contact.otherUserId || !contact.username) {
       return;
@@ -105,7 +86,6 @@ export class ConversationStorageService {
 
     const requestedAt = this.toIso(at);
     const previous = this.list(userId).find((entry) => entry.otherUserId === contact.otherUserId);
-    // Never move a conversation backwards when older server data is merged.
     const savedAt = previous && previous.savedAt > requestedAt ? previous.savedAt : requestedAt;
 
     const entries = this.list(userId).filter((entry) => entry.otherUserId !== contact.otherUserId);
@@ -119,7 +99,6 @@ export class ConversationStorageService {
     this.unhide(userId, contact.otherUserId);
   }
 
-  /** Remove a partner from the saved list. Messages are never touched. */
   remove(userId: string, otherUserId: string): void {
     if (!userId || !otherUserId) {
       return;
@@ -128,13 +107,6 @@ export class ConversationStorageService {
     this.write(this.savedKey(userId), entries);
   }
 
-  /**
-   * Hide a conversation from the list without deleting its messages.
-   *
-   * `at` is the activity timestamp that was visible when the user removed it.
-   * Any newer message is considered new activity and makes the conversation
-   * reappear, so hiding never swallows a fresh message.
-   */
   hide(userId: string, otherUserId: string, at: Date | string = new Date()): void {
     if (!userId || !otherUserId) {
       return;
@@ -146,7 +118,6 @@ export class ConversationStorageService {
     this.write(this.hiddenKey(userId), hidden.slice(-MAX_HIDDEN));
   }
 
-  /** Make a hidden conversation visible again. */
   unhide(userId: string, otherUserId: string): void {
     if (!userId || !otherUserId) {
       return;
@@ -158,7 +129,6 @@ export class ConversationStorageService {
     }
   }
 
-  /** Hidden conversations for one account, keyed by partner id. */
   hiddenAt(userId: string): Map<string, string> {
     const result = new Map<string, string>();
     if (!userId) {
@@ -205,7 +175,6 @@ export class ConversationStorageService {
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch {
-      /* storage full or unavailable: the list is best-effort */
     }
   }
 

@@ -1,13 +1,8 @@
-/** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./src/**/*.{html,ts}'],
-  // Kryptic's base styles live in `src/styles.scss`; preflight would reset the
-  // existing component primitives, so Tailwind supplies utilities only.
   corePlugins: {
     preflight: false,
   },
-  // Component styles are injected after the global stylesheet, so utilities
-  // must outrank them for the responsive overrides to win the cascade.
   important: true,
   theme: {
     screens: {

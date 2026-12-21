@@ -1,7 +1,3 @@
-/**
- * Copy text to the clipboard, falling back to a hidden textarea when the async
- * Clipboard API is unavailable or denied (for example on plain HTTP).
- */
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -9,7 +5,6 @@ export async function copyText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    /* fall through to the legacy path */
   }
 
   try {

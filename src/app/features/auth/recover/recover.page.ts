@@ -13,16 +13,6 @@ import { LanguageService } from '../../../core/services/language.service';
 
 type RecoverStep = 'identify' | 'password' | 'done';
 
-/**
- * Password recovery with a one-time backup code.
- *
- * Step 1 proves ownership: username + an unused recovery code from the sheet
- * shown at enrolment. Step 2 sets a new password. The code is only consumed
- * when the new password is saved, so a mistyped password does not burn it.
- *
- * Recovery is account access only: messages are encrypted with a private key
- * stored in the browser, so a reset elsewhere does not decrypt old history.
- */
 @Component({
   selector: 'app-recover',
   standalone: true,
@@ -71,7 +61,6 @@ export class RecoverPage {
     );
   }
 
-  /** Step 1: exchange username + recovery code for a short-lived reset token. */
   async verifyCode(): Promise<void> {
     this.error.set('');
     if (this.identifyForm.invalid) {
@@ -94,7 +83,6 @@ export class RecoverPage {
     }
   }
 
-  /** Step 2: consume the code and save the new password. */
   async resetPassword(): Promise<void> {
     this.error.set('');
     if (this.passwordForm.invalid) {

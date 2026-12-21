@@ -26,15 +26,12 @@ import {
   sanitizeFileName,
 } from '../../core/utils/crypto-file';
 
-/** Files larger than this are rejected before reading them into memory. */
 export const MAX_CRYPTO_FILE_BYTES = 50 * 1024 * 1024;
-/** Encrypted blocks are base64 JSON, so allow the encoding overhead. */
 export const MAX_ENCRYPTED_FILE_BYTES = 72 * 1024 * 1024;
 
 const ENCRYPTED_FILE_MIME = 'application/json';
 
 interface EncryptedFileResult {
-  /** Suggested download name, e.g. report.pdf.kryptic. */
   name: string;
   originalName: string;
   size: number;
@@ -56,15 +53,6 @@ interface DecryptedFileResult {
 
 type CopyTarget = 'encrypt' | 'decrypt' | '';
 
-/**
- * `/crypto` - stand-alone encryption and decryption helpers.
- *
- * Encrypt turns a message or any file the user selects into a copyable or
- * downloadable JSON block. Decrypt reverses either form using the private key
- * this browser already holds in IndexedDB for the signed-in account; the key
- * is never asked for or exported. Files are processed as raw bytes locally and
- * are never uploaded or opened automatically.
- */
 @Component({
   selector: 'app-crypto-page',
   standalone: true,
@@ -125,9 +113,6 @@ export class CryptoPage implements OnInit, OnDestroy {
     this.revokeAllObjectUrls();
   }
 
-  // ------------------------------- keys -----------------------------------
-
-  /** Read the matching private key for the signed-in user from IndexedDB. */
   private async readPrivateKey(): Promise<{
     username: string;
     privateKeyPem: string;
@@ -157,12 +142,9 @@ export class CryptoPage implements OnInit, OnDestroy {
     }
   }
 
-  // ------------------------------ file pickers ----------------------------
-
   protected onEncryptFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
-    // Allow selecting the same file again after removing it.
     input.value = '';
     this.clearCopyFeedback();
     this.encryptError.set('');
@@ -252,8 +234,6 @@ export class CryptoPage implements OnInit, OnDestroy {
     this.decryptError.set('');
   }
 
-  // ------------------------------ encrypt ---------------------------------
-
   protected async encrypt(): Promise<void> {
     this.encryptError.set('');
     this.clearCopyFeedback();
@@ -338,8 +318,6 @@ export class CryptoPage implements OnInit, OnDestroy {
       this.encryptBusy.set(false);
     }
   }
-
-  // ------------------------------ decrypt ---------------------------------
 
   protected async decrypt(): Promise<void> {
     this.decryptError.set('');
@@ -428,8 +406,6 @@ export class CryptoPage implements OnInit, OnDestroy {
     }
   }
 
-  // -------------------------------- copy ----------------------------------
-
   protected async copyOutput(target: 'encrypt' | 'decrypt'): Promise<void> {
     const value = target === 'encrypt' ? this.encryptOutput() : this.decryptOutput();
     this.clearCopyFeedback();
@@ -459,8 +435,6 @@ export class CryptoPage implements OnInit, OnDestroy {
   protected formatFileSize(bytes: number): string {
     return this.language.localizeNumericText(formatBytes(bytes));
   }
-
-  // ------------------------------ object URLs -----------------------------
 
   private setEncryptedFile(result: EncryptedFileResult | null): void {
     const previous = this.encryptedFile();

@@ -1,8 +1,3 @@
-/**
- * Small formatting helpers shared by the admin views. They live outside the
- * components so the overview, users and messages pages stay focused on state.
- */
-
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) {
     return '—';
@@ -63,7 +58,6 @@ export function formatDate(value: string | null | undefined): string {
   }).format(date);
 }
 
-/** Pull a human-readable message out of an unknown thrown value. */
 export function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.trim() ? error.message : fallback;
 }

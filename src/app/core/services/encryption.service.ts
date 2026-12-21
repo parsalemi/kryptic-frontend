@@ -1,15 +1,5 @@
 import { Injectable } from '@angular/core';
 
-/**
- * Client-side hybrid encryption (Web Crypto API).
- *
- * Mirrors kryptic-backend encryption:
- *   - Content: AES-256-GCM with random per-message session key + IV.
- *   - Session key: RSA-4096 OAEP/SHA-256 wrapped with recipient's public key.
- *
- * The RSA private key never leaves the browser. It is generated at registration
- * and persisted in IndexedDB so messages stay decryptable after a refresh.
- */
 @Injectable({ providedIn: 'root' })
 export class EncryptionService {
   private readonly RSA_ALG: 'RSA-OAEP' = 'RSA-OAEP';
@@ -18,7 +8,6 @@ export class EncryptionService {
   private readonly AES_ALG: 'AES-GCM' = 'AES-GCM';
   private readonly AES_KEY_SIZE = 256;
 
-  /** Generate a new RSA key pair and return PEM-encoded keys. */
   async generateKeyPair(): Promise<{ publicKeyPem: string; privateKeyPem: string }> {
     const keyPair = await crypto.subtle.generateKey(
       {
@@ -35,11 +24,6 @@ export class EncryptionService {
     return { publicKeyPem, privateKeyPem };
   }
 
-  /**
-   * Human-readable fingerprint of a public key: SHA-256 of the SPKI DER,
-   * grouped in blocks of four hex characters. Shown on the account page so a
-   * user can tell which key this browser actually holds.
-   */
   async fingerprint(publicKeyPem: string): Promise<string> {
     if (!publicKeyPem) {
       return '';
@@ -57,7 +41,6 @@ export class EncryptionService {
     }
   }
 
-  /** Import a PEM public key (SPKI) as a CryptoKey usable for encryption. */
   async importPublicKey(pem: string): Promise<CryptoKey> {
     const spki = this.pemToArrayBuffer(pem, 'PUBLIC KEY');
     return crypto.subtle.importKey(
@@ -69,7 +52,6 @@ export class EncryptionService {
     );
   }
 
-  /** Import a PEM private key (PKCS#8) as a CryptoKey usable for decryption. */
   async importPrivateKey(pem: string): Promise<CryptoKey> {
     const pkcs8 = this.pemToArrayBuffer(pem, 'PRIVATE KEY');
     return crypto.subtle.importKey(
@@ -81,13 +63,6 @@ export class EncryptionService {
     );
   }
 
-  /**
-   * Derive the PEM public key that belongs to a PEM private key.
-   *
-   * Used when a user pastes a saved private key on a new device: the derived
-   * public half is compared with the key the backend holds, so a key from the
-   * wrong account (or a corrupted paste) is rejected before it is stored.
-   */
   async derivePublicKeyPem(privateKeyPem: string): Promise<string> {
     const pkcs8 = this.pemToArrayBuffer(privateKeyPem, 'PRIVATE KEY');
     const privateKey = await crypto.subtle.importKey(
@@ -129,12 +104,8 @@ export class EncryptionService {
     return this.arrayBufferToPem(buffer, 'PRIVATE KEY');
   }
 
-  /**
-   * Encrypt a plaintext message for a recipient.
-   * Returns the wire payload: AES ciphertext, IV, auth tag, and RSA-wrapped
-   * session key. When `senderPublicKeyPem` is supplied, the same session key is
-   * also wrapped for the sender so they can decrypt their own history later.
-   */
+  // Hybrid flow: AES-256-GCM encrypts the payload; RSA-OAEP wraps the session key
+  // for the recipient and, when provided, the sender's own history copy.
   async encryptMessage(
     plaintext: string,
     recipientPublicKeyPem: string,
@@ -167,10 +138,6 @@ export class EncryptionService {
     };
   }
 
-  /**
-   * Decrypt an incoming message: unwrap the session key with our private key,
-   * then decrypt the AES-GCM content.
-   */
   async decryptMessage(
     cipherText: string,
     iv: string,
@@ -185,19 +152,10 @@ export class EncryptionService {
     return this.decryptContent(cipherText, iv, authTag, sessionKey);
   }
 
-  /** 32 random bytes (AES-256 session key). */
   async generateSessionKey(): Promise<Uint8Array> {
     return crypto.getRandomValues(new Uint8Array(32));
   }
 
-  /**
-   * Encrypt raw file bytes with a fresh AES-256-GCM key.
-   *
-   * The returned ciphertext already contains the GCM authentication tag. The
-   * key and IV are handed back as base64 so they can be placed inside the
-   * message envelope (which is itself encrypted with the RSA-wrapped session
-   * key). The server only receives the ciphertext.
-   */
   async encryptMedia(data: ArrayBuffer): Promise<{
     cipherText: ArrayBuffer;
     key: string;
@@ -225,11 +183,6 @@ export class EncryptionService {
     };
   }
 
-  /**
-   * Encrypt arbitrary bytes for a recipient with a fresh AES-256-GCM session
-   * key wrapped by their RSA public key. Optional authenticated metadata (AAD)
-   * is bound to the ciphertext so outer file details cannot be tampered with.
-   */
   async encryptBytes(
     data: ArrayBuffer,
     recipientPublicKeyPem: string,
@@ -251,7 +204,6 @@ export class EncryptionService {
     };
   }
 
-  /** Reverse `encryptBytes`, authenticating the same optional metadata. */
   async decryptBytes(
     cipherText: string,
     iv: string,
@@ -264,7 +216,6 @@ export class EncryptionService {
     return this.decryptAesGcm(cipherText, iv, authTag, sessionKey, additionalData);
   }
 
-  /** Decrypt a downloaded media file with the key/IV from its envelope. */
   async decryptMedia(
     cipherText: ArrayBuffer,
     key: string,
@@ -396,8 +347,6 @@ export class EncryptionService {
     );
     return new Uint8Array(decrypted as ArrayBufferLike);
   }
-
-  /* ------------------------- PEM / encoding helpers ------------------------- */
 
   private pemToArrayBuffer(pem: string, type: 'PUBLIC KEY' | 'PRIVATE KEY'): ArrayBuffer {
     const b64 = pem

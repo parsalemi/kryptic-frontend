@@ -389,9 +389,6 @@
 }
 
 .composer textarea {
-  // Two lines of text including padding and border, so the field starts at the
-  // same height as the buttons beside it. The component grows it to fit its
-  // content and caps it at five lines.
   flex: 1;
   min-width: 0;
   background: var(--surface);
@@ -455,8 +452,6 @@
   text-decoration: underline;
   font-weight: 600;
 }
-
-/* ------------------------- full-screen image viewer ------------------------ */
 
 .image-viewer {
   position: fixed;

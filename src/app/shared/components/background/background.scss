@@ -15,13 +15,6 @@
   overflow: hidden;
 }
 
-/* --------------------------- cipher-rain (default) ----------------------- */
-
-/**
- * Each layer is one composited surface: a repeating text tile used as a mask
- * over a theme colour. Moving it one tile height loops seamlessly, so two
- * layers replace the dozens of animated text nodes used before.
- */
 .cipher-layer {
   position: absolute;
   inset-inline-start: 0;
@@ -56,7 +49,6 @@
   animation-direction: reverse;
 }
 
-/* Terminal is the cipher room: keep it noticeably denser than other themes. */
 :host-context([data-theme='terminal']) .cipher-layer.primary {
   opacity: 0.3;
 }
@@ -65,7 +57,6 @@
   opacity: 0.22;
 }
 
-/* Never show two solid colour sheets if CSS masks are unavailable. */
 @supports not (mask-image: url('#cipher')) {
   .cipher-layer {
     display: none;
@@ -82,12 +73,6 @@
   }
 }
 
-/* ------------------------------- aurora veil ----------------------------- */
-
-/*
- * Soft radial colour fields without blur filters: the gradient is rasterised
- * once per layer and only transformed by the compositor afterwards.
- */
 .aurora-layer {
   position: absolute;
   border-radius: 50%;
@@ -157,8 +142,6 @@
   }
 }
 
-/* ------------------------------- pulse grid ------------------------------ */
-
 .grid-field {
   position: absolute;
   inset: -64px;
@@ -225,8 +208,6 @@
     transform: translate3d(0, 140vh, 0);
   }
 }
-
-/* ------------------------------ cipher orbits ---------------------------- */
 
 .orbit-ring,
 .orbit-sweep,
@@ -318,16 +299,12 @@
   }
 }
 
-/* --------------------------- theme & power tuning ------------------------ */
-
-/* Bright themes need a gentler watermark so content stays comfortable. */
 :host-context([data-theme='arctic']),
 :host-context([data-theme='sakura']),
 :host-context([data-theme='moss']) {
   opacity: 0.5;
 }
 
-/* One layer on low-memory devices halves the masked surface area. */
 :host(.background-low-power) .cipher-layer.accent,
 :host(.background-low-power) .aurora-layer.three,
 :host(.background-low-power) .grid-scan,
@@ -336,7 +313,6 @@
   display: none;
 }
 
-/* Stop compositing work while the tab is in the background. */
 :host(.background-paused) .cipher-layer,
 :host(.background-paused) .aurora-layer,
 :host(.background-paused) .grid-field,

@@ -13,7 +13,6 @@ import { ThemeService } from './core/services/theme.service';
   imports: [RouterOutlet, NavbarComponent, BackgroundComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
-  // Responsive navbar height, inherited by every layout that subtracts it.
   host: {
     class: '[--navbar-h:57px] max-sm:[--navbar-h:49px]',
   },
@@ -24,13 +23,8 @@ export class App {
   protected readonly background = inject(BackgroundService);
 
   constructor() {
-    // Instantiate the theme service at boot so the saved palette is applied
-    // before the first route renders.
     inject(ThemeService);
 
-    // Restore presence after a page reload: the access token survives in
-    // storage, so reconnect the chat socket even if the user never opens a
-    // conversation page.
     if (this.auth.isAuthenticated()) {
       void this.socket.connect(this.auth.accessToken);
     }

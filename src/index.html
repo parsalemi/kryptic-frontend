@@ -17,8 +17,6 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#040806">
   <script>
-    // Apply the saved theme before Angular boots to avoid a flash of the
-    // default palette. Keep the ids in sync with ThemeService.
     (function () {
       try {
         var stored = localStorage.getItem('kryptic.theme');
@@ -26,11 +24,8 @@
         var theme = stored && themes.indexOf(stored) !== -1 ? stored : 'terminal';
         document.documentElement.setAttribute('data-theme', theme);
       } catch (e) {
-        /* storage unavailable */
       }
     })();
-    // Apply the saved language before Angular boots so RTL layouts do not
-    // flash in LTR. Keep the ids in sync with LanguageService.
     (function () {
       try {
         var stored = localStorage.getItem('kryptic.language');
@@ -38,7 +33,6 @@
         document.documentElement.setAttribute('lang', lang);
         document.documentElement.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
       } catch (e) {
-        /* storage unavailable */
       }
     })();
   </script>

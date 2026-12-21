@@ -1,6 +1,5 @@
 import { UserDtoData } from './user';
 
-/** Shared authentication response types (wire shapes). */
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;

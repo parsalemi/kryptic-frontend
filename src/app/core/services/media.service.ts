@@ -4,10 +4,8 @@ import { ApiService } from './api.service';
 import { EncryptionService } from './encryption.service';
 import { MediaMetadata, MediaType } from '../models/message';
 
-/** Must match the backend's MEDIA.MAX_FILE_SIZE_BYTES. */
 export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
 
-/** MIME map for the user-friendly, safe file types accepted in chat. */
 const EXTENSION_MIME: Readonly<Record<string, string>> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -67,12 +65,10 @@ const EXTENSION_MIME: Readonly<Record<string, string>> = {
 
 const SAFE_MIME_TYPES = new Set(Object.values(EXTENSION_MIME));
 
-/** Extensions offered by the chat composer's file picker. */
 export const SAFE_FILE_ACCEPT = Object.keys(EXTENSION_MIME)
   .map((extension) => `.${extension}`)
   .join(',');
 
-/** @deprecated use SAFE_FILE_ACCEPT. Kept for existing imports. */
 export const MEDIA_ACCEPT = SAFE_FILE_ACCEPT;
 export const ATTACHMENT_ACCEPT = SAFE_FILE_ACCEPT;
 
@@ -82,21 +78,11 @@ interface MediaUploadResponse {
   size: number;
 }
 
-/**
- * Client-side attachment pipeline.
- *
- * Encrypts the file locally, uploads only ciphertext, and (on the receiving
- * side) downloads + decrypts the bytes for rendering or download.
- */
 @Injectable({ providedIn: 'root' })
 export class MediaService {
   private readonly api = inject(ApiService);
   private readonly encryption = inject(EncryptionService);
 
-  /**
-   * Encrypt a file and upload it. The returned metadata goes inside the
-   * encrypted message envelope; the attachment key never reaches the server.
-   */
   async encryptAndUpload(file: File): Promise<MediaMetadata> {
     const type = resolveMediaType(file);
     if (!type) {
@@ -137,7 +123,6 @@ export class MediaService {
     };
   }
 
-  /** Download the ciphertext and decrypt it for a Blob. */
   async downloadAndDecrypt(metadata: MediaMetadata): Promise<Blob> {
     const encrypted = await firstValueFrom(
       this.api.getBinary(`/media/${encodeURIComponent(metadata.id)}`),
@@ -153,11 +138,6 @@ export class MediaService {
   }
 }
 
-/**
- * Determine whether a file is an accepted, safe chat attachment. Images,
- * audio and video keep their dedicated types; documents, text, archives and
- * other safe binary formats use the generic `file` type.
- */
 export function resolveMediaType(file: File): MediaType | null {
   const extension = extensionOf(file.name);
   if (extension) {
@@ -167,7 +147,6 @@ export function resolveMediaType(file: File): MediaType | null {
   return attachmentTypeForMime(normalizeMime(file.type));
 }
 
-/** Best-effort MIME type for a file (used for the encrypted metadata / Blob). */
 export function resolveMimeType(file: File, type: MediaType): string {
   const extension = extensionOf(file.name);
   const mapped = extension ? EXTENSION_MIME[extension] : '';
@@ -184,7 +163,6 @@ export function resolveMimeType(file: File, type: MediaType): string {
   return 'application/octet-stream';
 }
 
-/** Human-readable file size. */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '0 B';
@@ -220,7 +198,6 @@ function extensionOf(name: string): string {
   return dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
 }
 
-/** Allowed extensions exposed for docs/tests. */
 export const ALLOWED_ATTACHMENT_EXTENSIONS = Object.freeze(
   Object.keys(EXTENSION_MIME),
 );

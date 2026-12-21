@@ -1,23 +1,3 @@
-/**
- * Thin promise-based wrapper around IndexedDB.
- *
- * Used to persist the user's RSA private key client-side so messages can be
- * decrypted after a page refresh. The private key never leaves the browser;
- * only the public key is sent to the backend at registration (or when the user
- * deliberately generates a new pair on the account page).
- *
- * Store: keychain (keyPath: id)
- *   id: userId            -> { id, publicKeyPem, privateKeyPem }
- *   id: 'rsa-key-pair'    -> legacy single-user record (migrated on read)
- *
- * Keying by user id matters: two accounts used in the same browser must not
- * overwrite each other's private key.
- *
- * A stored key pair is only usable when its public half matches the public key
- * the backend currently holds for that user. `loadKeyPair` enforces that, so a
- * stale pair (left over from an old install) is never silently used to try to
- * decrypt messages that were encrypted for a different key.
- */
 const DB_NAME = 'kryptic';
 const STORE_NAME = 'keychain';
 const LEGACY_KEY_ID = 'rsa-key-pair';
@@ -28,10 +8,6 @@ export interface StoredKeyPair {
   privateKeyPem: string;
 }
 
-/**
- * Compare two PEM keys ignoring headers, line endings and whitespace.
- * `null`/`''` never match.
- */
 export function publicKeysMatch(
   a: string | null | undefined,
   b: string | null | undefined,
@@ -94,7 +70,6 @@ function deleteRecord(database: IDBDatabase, id: string): Promise<void> {
   });
 }
 
-/** Persist a user's RSA key pair, replacing any previous pair for that user. */
 export async function saveKeyPair(
   userId: string,
   publicKeyPem: string,
@@ -108,13 +83,8 @@ export async function saveKeyPair(
   }
 }
 
-/**
- * Load a user's RSA key pair, or null if none exists (or if it does not match
- * `expectedPublicKeyPem`, i.e. the backend has since replaced the key).
- *
- * If only the legacy single-user record exists and it matches the user's
- * public key, it is migrated to a per-user record automatically.
- */
+// Only returns a pair whose public key matches the backend key; migrates the
+// legacy single-user record on first read.
 export async function loadKeyPair(
   userId: string,
   expectedPublicKeyPem?: string,
@@ -153,7 +123,6 @@ export async function loadKeyPair(
       privateKeyPem: legacy.privateKeyPem,
     };
     await putRecord(database, migrated);
-    // The single-user record is no longer needed once copied.
     await deleteRecord(database, LEGACY_KEY_ID);
     return migrated;
   } finally {
@@ -161,12 +130,6 @@ export async function loadKeyPair(
   }
 }
 
-/**
- * Delete a user's stored key pair (per-user record only).
- *
- * Used when replacing a key pair fails halfway through, so the browser never
- * keeps a private key the backend does not know about.
- */
 export async function removeKeyPair(userId: string): Promise<void> {
   const database = await openDb();
   try {
@@ -176,11 +139,6 @@ export async function removeKeyPair(userId: string): Promise<void> {
   }
 }
 
-/**
- * Delete the legacy single-user record when it belongs to the given public key.
- * Without an expected key nothing is deleted, so a legacy record that belongs
- * to a different account is left alone.
- */
 export async function removeLegacyKeyPair(
   expectedPublicKeyPem?: string,
 ): Promise<void> {

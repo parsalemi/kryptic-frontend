@@ -16,12 +16,6 @@ import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { copyText } from '../../../core/utils/clipboard';
 import { formatDate } from '../admin-format';
 
-/**
- * `/admin/messages` - paginated view of stored ciphertext and wrapped keys.
- *
- * The server never has plaintext, so this page only exposes the encrypted
- * envelope and the metadata needed to inspect delivery.
- */
 @Component({
   selector: 'app-admin-messages',
   standalone: true,

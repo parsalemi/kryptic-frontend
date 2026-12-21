@@ -13,7 +13,6 @@ import {
   SendMessagePayload,
 } from '../models/message';
 
-/** Thrown when the sender's own copy of a requested message cannot be recovered. */
 export class ResendSourceError extends Error {
   constructor() {
     super('This message can no longer be recovered from this browser.');
@@ -27,15 +26,6 @@ export interface ResentMessageResult {
   createdAt: string;
 }
 
-/**
- * Client-side helpers for the resend-request flow.
- *
- * A sender can only resend a message if they can decrypt their own copy
- * (`sender_key` + their current private key). The decrypted plaintext (which
- * may be a media envelope) is then re-encrypted for the recipient's current
- * public key and sent as a new message tagged with `resentFromMessageId`, so
- * the recipient keeps the old unreadable bubble and gets a fresh readable one.
- */
 @Injectable({ providedIn: 'root' })
 export class ResendService {
   private readonly auth = inject(AuthService);
@@ -43,11 +33,6 @@ export class ResendService {
   private readonly socket = inject(SocketService);
   private readonly userService = inject(UserService);
 
-  /**
-   * Decrypt the sender's own copy of a sent message using the copy of the
-   * session key wrapped with their public key (`sender_key`).
-   * Returns null when no key is available or decryption fails.
-   */
   async decryptOwnCopy(message: MessageDto, privateKeyPem: string): Promise<string | null> {
     if (!privateKeyPem || !message.sender_key) {
       return null;
@@ -65,10 +50,6 @@ export class ResendService {
     }
   }
 
-  /**
-   * Short preview of a message the sender is asked to resend, or null when
-   * their browser cannot decrypt its own copy.
-   */
   async previewOwnCopy(
     message: MessageDto | undefined,
     privateKeyPem: string,
@@ -84,10 +65,8 @@ export class ResendService {
     return mediaPreviewText(decoded.text, decoded.media?.type);
   }
 
-  /**
-   * Decrypt the original message, re-encrypt it for the recipient's current
-   * public key (fetched fresh from the backend) and send it as a new message.
-   */
+  // Decrypt the sender's copy, re-encrypt for the recipient's current public key,
+  // and send it as a new message linked to the original.
   async resend(
     request: ResendRequestDto,
     privateKeyPem: string,
