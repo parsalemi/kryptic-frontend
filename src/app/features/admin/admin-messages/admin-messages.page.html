@@ -1,23 +1,26 @@
 <section class="card">
   <div class="card-header">
     <h2>
-      <i class="pi pi-lock" aria-hidden="true"></i> Encrypted messages ({{ messageTotal() }})
+      <i class="pi pi-lock" aria-hidden="true"></i>
+      {{ 'admin.messages.heading' | transloco: { count: messageTotal() } | localNumber }}
     </h2>
     <div class="pager">
       <button
         type="button"
         class="btn btn-outline btn-sm"
-        aria-label="Previous page of messages"
+        [attr.aria-label]="'admin.messages.previousPageLabel' | transloco"
         [disabled]="messagesLoading() || messageOffset() === 0"
         (click)="previousMessages()"
       >
         <i class="pi pi-chevron-left" aria-hidden="true"></i>
       </button>
-      <span class="pager-label">Page {{ messagePage() }} / {{ messagePages() }}</span>
+      <span class="pager-label">{{
+        'admin.messages.pageOf' | transloco: { page: messagePage(), pages: messagePages() } | localNumber
+      }}</span>
       <button
         type="button"
         class="btn btn-outline btn-sm"
-        aria-label="Next page of messages"
+        [attr.aria-label]="'admin.messages.nextPageLabel' | transloco"
         [disabled]="messagesLoading() || messageOffset() + messageLimit >= messageTotal()"
         (click)="nextMessages()"
       >
@@ -30,14 +33,13 @@
         [disabled]="messagesLoading()"
       >
         <i class="pi pi-refresh" [class.pi-spin]="messagesLoading()" aria-hidden="true"></i>
-        <span>Reload</span>
+        <span>{{ 'admin.messages.reload' | transloco }}</span>
       </button>
     </div>
   </div>
 
   <p class="hint">
-    Only ciphertext is stored on the server. Copy a message's ciphertext or full encrypted
-    envelope; plaintext is never available here.
+    {{ 'admin.messages.hint' | transloco }}
   </p>
 
   @if (copyNotice()) {
@@ -57,24 +59,36 @@
       <article class="message-card">
         <div class="message-head">
           <div class="message-route">
-            <strong>{{ message.senderUsername || 'unknown sender' }}</strong>
+            <strong>
+              @if (message.senderUsername) {
+                <span class="ltr-inline">{{ message.senderUsername }}</span>
+              } @else {
+                {{ 'admin.messages.unknownSender' | transloco }}
+              }
+            </strong>
             <i class="pi pi-arrow-right" aria-hidden="true"></i>
-            <strong>{{ message.receiverUsername || 'unknown receiver' }}</strong>
+            <strong>
+              @if (message.receiverUsername) {
+                <span class="ltr-inline">{{ message.receiverUsername }}</span>
+              } @else {
+                {{ 'admin.messages.unknownReceiver' | transloco }}
+              }
+            </strong>
             @if (message.isDeleted) {
-              <span class="badge busy">deleted</span>
+              <span class="badge busy">{{ 'admin.messages.deleted' | transloco }}</span>
             }
             @if (message.isRead) {
-              <span class="badge online">read</span>
+              <span class="badge online">{{ 'admin.messages.read' | transloco }}</span>
             } @else {
-              <span class="badge offline">unread</span>
+              <span class="badge offline">{{ 'admin.messages.unread' | transloco }}</span>
             }
           </div>
-          <span class="message-time">{{ formatDate(message.createdAt) }}</span>
+          <span class="message-time ltr-inline">{{ formatDate(message.createdAt) | localNumber }}</span>
         </div>
 
         <div class="cipher-block">
           <div class="cipher-label">
-            <span>Ciphertext (AES-256-GCM, base64)</span>
+            <span>{{ 'admin.messages.ciphertextLabel' | transloco }}</span>
             <button
               type="button"
               class="btn btn-outline btn-sm"
@@ -86,48 +100,48 @@
                 [class.pi-copy]="!isCopied(contentKey)"
                 aria-hidden="true"
               ></i>
-              <span>{{ isCopied(contentKey) ? 'Copied' : 'Copy ciphertext' }}</span>
+              <span>{{ (isCopied(contentKey) ? 'common.copied' : 'admin.messages.copyCiphertext') | transloco }}</span>
             </button>
           </div>
-          <code class="cipher-value">{{ message.content }}</code>
+          <code class="cipher-value technical">{{ message.content }}</code>
         </div>
 
         <details class="envelope">
           <summary>
-            <span>Encrypted envelope</span>
-            <span class="envelope-summary-hint">session key, IV, auth tag, media metadata</span>
+            <span>{{ 'admin.messages.encryptedEnvelope' | transloco }}</span>
+            <span class="envelope-summary-hint">{{ 'admin.messages.envelopeHint' | transloco }}</span>
           </summary>
           <div class="envelope-body">
             <div class="envelope-row">
-              <span class="envelope-label">session_key</span>
-              <code class="envelope-value">{{ message.sessionKey }}</code>
+              <span class="envelope-label ltr-inline">session_key</span>
+              <code class="envelope-value technical">{{ message.sessionKey }}</code>
             </div>
             @if (message.senderKey) {
               <div class="envelope-row">
-                <span class="envelope-label">sender_key</span>
-                <code class="envelope-value">{{ message.senderKey }}</code>
+                <span class="envelope-label ltr-inline">sender_key</span>
+                <code class="envelope-value technical">{{ message.senderKey }}</code>
               </div>
             }
             <div class="envelope-row">
-              <span class="envelope-label">iv</span>
-              <code class="envelope-value">{{ message.iv }}</code>
+              <span class="envelope-label ltr-inline">iv</span>
+              <code class="envelope-value technical">{{ message.iv }}</code>
             </div>
             <div class="envelope-row">
-              <span class="envelope-label">auth_tag</span>
-              <code class="envelope-value">{{ message.authTag }}</code>
+              <span class="envelope-label ltr-inline">auth_tag</span>
+              <code class="envelope-value technical">{{ message.authTag }}</code>
             </div>
             @if (message.mediaId) {
               <div class="envelope-row">
-                <span class="envelope-label">media_id</span>
-                <code class="envelope-value">{{ message.mediaId }}</code>
+                <span class="envelope-label ltr-inline">media_id</span>
+                <code class="envelope-value technical">{{ message.mediaId }}</code>
               </div>
               <div class="envelope-row">
-                <span class="envelope-label">media_type</span>
-                <code class="envelope-value">{{ message.mediaType }}</code>
+                <span class="envelope-label ltr-inline">media_type</span>
+                <code class="envelope-value technical">{{ message.mediaType }}</code>
               </div>
               <div class="envelope-row">
-                <span class="envelope-label">media_path</span>
-                <code class="envelope-value">{{ message.mediaPath }}</code>
+                <span class="envelope-label ltr-inline">media_path</span>
+                <code class="envelope-value technical">{{ message.mediaPath }}</code>
               </div>
             }
             <div class="envelope-actions">
@@ -142,7 +156,7 @@
                   [class.pi-copy]="!isCopied(envelopeKey)"
                   aria-hidden="true"
                 ></i>
-                <span>{{ isCopied(envelopeKey) ? 'Copied JSON' : 'Copy full JSON' }}</span>
+                <span>{{ (isCopied(envelopeKey) ? 'admin.messages.copiedJson' : 'admin.messages.copyFullJson') | transloco }}</span>
               </button>
             </div>
           </div>
@@ -150,7 +164,7 @@
       </article>
     } @empty {
       <p class="empty">
-        {{ messagesLoading() ? 'Loading encrypted messages...' : 'No encrypted messages stored.' }}
+        {{ (messagesLoading() ? 'admin.messages.loadingMessages' : 'admin.messages.noMessages') | transloco }}
       </p>
     }
   </div>

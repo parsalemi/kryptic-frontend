@@ -2,13 +2,13 @@
   <div class="page-header">
     <a routerLink="/conversations" class="btn btn-outline">
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      <span>Back</span>
+      <span>{{ 'common.back' | transloco }}</span>
     </a>
-    <h1>Profile</h1>
+    <h1>{{ 'users.profile.title' | transloco }}</h1>
   </div>
 
   @if (loading()) {
-    <div class="empty">Loading profile…</div>
+    <div class="empty">{{ 'users.profile.loading' | transloco }}</div>
   } @else if (error()) {
     <div class="alert alert-error">{{ error() }}</div>
   } @else if (profile(); as user) {
@@ -21,11 +21,13 @@
           [decorative]="false"
         />
         <div class="identity-text">
-          <h2>{{ user.username }}</h2>
+          <h2><span class="ltr-inline">{{ user.username }}</span></h2>
           <div class="identity-meta">
-            <span class="badge" [class]="statusClass(user.status)">{{ user.status }}</span>
+            <span class="badge" [class]="statusClass(user.status)">{{
+              ('users.profile.status.' + user.status) | transloco
+            }}</span>
             @if (isSelf()) {
-              <span class="self-note">this is you</span>
+              <span class="self-note">{{ 'users.profile.selfNote' | transloco }}</span>
             }
           </div>
         </div>
@@ -33,18 +35,24 @@
 
       <dl class="facts">
         <div class="fact">
-          <dt>Member since</dt>
-          <dd>{{ joinedLabel() || 'Unknown' }}</dd>
+          <dt>{{ 'users.profile.memberSince' | transloco }}</dt>
+          <dd>
+            @if (joinedLabel(); as joined) {
+              <span class="ltr-inline">{{ joined | localNumber }}</span>
+            } @else {
+              {{ 'common.unknown' | transloco }}
+            }
+          </dd>
         </div>
         <div class="fact">
-          <dt>User ID</dt>
-          <dd class="mono">{{ user.id }}</dd>
+          <dt>{{ 'users.profile.userId' | transloco }}</dt>
+          <dd class="mono ltr-inline">{{ user.id }}</dd>
         </div>
       </dl>
 
       <div class="key-block">
         <div class="key-head">
-          <h3>Public key</h3>
+          <h3>{{ 'users.profile.publicKey' | transloco }}</h3>
           <button
             type="button"
             class="btn btn-outline btn-sm"
@@ -52,16 +60,15 @@
             [disabled]="!user.publicKey"
           >
             <i class="pi pi-copy" aria-hidden="true"></i>
-            <span>{{ copied() ? 'Copied' : 'Copy public key' }}</span>
+            <span>{{ (copied() ? 'common.copied' : 'users.profile.copyPublicKey') | transloco }}</span>
           </button>
         </div>
         <p class="hint">
-          This key is safe to share. Other people use it to encrypt messages for
-          {{ user.username }}; the matching private key never leaves their device.
+          {{ 'users.profile.publicKeyHint' | transloco: { username: user.username } }}
         </p>
-        <pre class="public-key" tabindex="0">{{ user.publicKey || 'No public key published yet.' }}</pre>
+        <pre class="public-key technical">{{ user.publicKey || ('users.profile.noPublicKeyPublished' | transloco) }}</pre>
         @if (copied()) {
-          <div class="alert alert-success" role="status">Public key copied to the clipboard.</div>
+          <div class="alert alert-success" role="status">{{ 'users.profile.publicKeyCopied' | transloco }}</div>
         }
         @if (copyError()) {
           <div class="alert alert-error">{{ copyError() }}</div>
@@ -72,12 +79,12 @@
         @if (isSelf()) {
           <a routerLink="/account" class="btn btn-primary">
             <i class="pi pi-cog" aria-hidden="true"></i>
-            <span>Manage my account</span>
+            <span>{{ 'users.profile.manageMyAccount' | transloco }}</span>
           </a>
         } @else {
           <a [routerLink]="['/conversations', user.id]" class="btn btn-primary">
             <i class="pi pi-comments" aria-hidden="true"></i>
-            <span>Message {{ user.username }}</span>
+            <span>{{ 'users.profile.messageUser' | transloco: { username: user.username } }}</span>
           </a>
         }
       </div>
