@@ -13,9 +13,12 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, Subscription } from 'rxjs';
+import { LocalizedError } from '../../../core/i18n/error-translator';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
+import { LanguageService } from '../../../core/services/language.service';
 import {
   ATTACHMENT_ACCEPT,
   formatBytes,
@@ -44,6 +47,7 @@ import {
   UNDECRYPTABLE_TEXT,
 } from '../../../core/models/message';
 import { PublicUser, User } from '../../../core/models/user';
+import { LocalNumberPipe } from '../../../core/pipes/local-number.pipe';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import {
   loadKeyPair,
@@ -85,7 +89,7 @@ const MAX_PENDING_FILES = 10;
 @Component({
   selector: 'app-conversation-view',
   standalone: true,
-  imports: [FormsModule, RouterLink, AvatarComponent],
+  imports: [FormsModule, RouterLink, AvatarComponent, TranslocoPipe, LocalNumberPipe],
   templateUrl: './conversation-view.html',
   styleUrl: './conversation-view.scss',
 })
@@ -100,6 +104,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
   private readonly encryption = inject(EncryptionService);
   private readonly router = inject(Router);
   private readonly conversationStorage = inject(ConversationStorageService);
+  private readonly language = inject(LanguageService);
 
   /** The composer textarea, grown to fit its content as the draft changes. */
   private readonly draftInput = viewChild<ElementRef<HTMLTextAreaElement>>('draftInput');
@@ -239,6 +244,65 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     () => this.otherUser()?.username || this.otherUserId(),
   );
 
+  protected readonly pendingIncomingLabel = computed(() => {
+    const count = this.pendingIncomingResendCount();
+    const name = this.otherUsername() || this.language.translate('chat.view.theSender');
+    return this.language.translate(
+      count === 1 ? 'chat.view.pendingIncomingOne' : 'chat.view.pendingIncomingMany',
+      { count: this.language.formatNumber(count), name },
+    );
+  });
+
+  protected readonly needsResendHeading = computed(() => {
+    const count = this.needsResendIncoming().length;
+    const name = this.otherUsername() || this.language.translate('chat.view.thisUser');
+    return this.language.translate(
+      count === 1 ? 'chat.view.needsResendHeadingOne' : 'chat.view.needsResendHeadingMany',
+      { count: this.language.formatNumber(count), name },
+    );
+  });
+
+  protected readonly askResendPrompt = computed(() => {
+    const name = this.otherUsername() || this.language.translate('chat.view.them');
+    return this.language.translate('chat.view.askResendPrompt', { name });
+  });
+
+  protected readonly askResendAllLabel = computed(() =>
+    this.language.translate('chat.view.askResendAll', {
+      count: this.language.formatNumber(this.needsResendIncoming().length),
+    }),
+  );
+
+  protected readonly outgoingUnreadableHeading = computed(() => {
+    const name = this.otherUsername() || this.language.translate('chat.view.thisUser');
+    return this.language.translate('chat.view.outgoingUnreadable', {
+      name,
+      count: this.language.formatNumber(this.pendingOutgoingForConversation().length),
+    });
+  });
+
+  protected readonly outgoingOtherLabel = computed(() => {
+    const count = this.pendingOutgoingOther().length;
+    return this.language.translate(
+      count === 1 ? 'chat.view.outgoingOtherOne' : 'chat.view.outgoingOtherMany',
+      { count: this.language.formatNumber(count) },
+    );
+  });
+
+  protected readonly removeAllLabel = computed(() =>
+    this.language.translate('chat.view.removeAllFiles', {
+      count: this.language.formatNumber(this.pendingFiles().length),
+    }),
+  );
+
+  protected readonly connectionErrorText = computed(() => {
+    const error = this.connectionError();
+    if (!error) {
+      return '';
+    }
+    return this.language.errorMessage(new Error(error), 'errors.client.socketUnknownError');
+  });
+
   /** True when this browser has a usable private key for the account. */
   protected hasPrivateKey(): boolean {
     return !!this.privateKeyPem();
@@ -272,7 +336,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     if (userId) {
       await this.initConversation(userId);
     } else {
-      this.error.set('No conversation selected.');
+      this.error.set(this.language.translate('errors.client.noConversationSelected'));
       this.loading.set(false);
     }
   }
@@ -358,7 +422,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       if (token !== this.initToken) {
         return;
       }
-      this.error.set(this.messageOf(err, 'Failed to load conversation.'));
+      this.error.set(this.language.errorMessage(err, 'errors.client.conversationLoadFailed'));
       this.loading.set(false);
     }
   }
@@ -602,9 +666,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       this.ownPublicKeyPem = updated.publicKey || publicKeyPem;
       this.privateKeyPem.set(privateKeyPem);
       this.confirmGenerateKey.set(false);
-      this.keyRecoveryNotice.set(
-        'New key pair created. Unreadable messages can now be requested again so they are resent for your new key.',
-      );
+      this.keyRecoveryNotice.set(this.language.translate('chat.view.newKeyPairCreated'));
     } catch (err: unknown) {
       try {
         if (previous) {
@@ -617,7 +679,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       }
       this.privateKeyPem.set(previous?.privateKeyPem ?? '');
       this.keyRecoveryError.set(
-        this.messageOf(err, 'Failed to create a new key pair.'),
+        this.language.errorMessage(err, 'errors.client.newKeyPairFailed'),
       );
     } finally {
       this.generatingKey.set(false);
@@ -716,7 +778,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       const request = await this.messageService.createResendRequest(messageId);
       this.requestedResend.update((map) => ({ ...map, [messageId]: request }));
     } catch (err: unknown) {
-      this.resendError.set(this.messageOf(err, 'Could not ask for a resend.'));
+      this.resendError.set(this.language.errorMessage(err, 'errors.client.resendAskFailed'));
     } finally {
       this.requestingResend.set(false);
     }
@@ -740,7 +802,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
           const request = await this.messageService.createResendRequest(message.id);
           this.requestedResend.update((map) => ({ ...map, [message.id]: request }));
         } catch (err: unknown) {
-          failures.push(this.messageOf(err, 'Could not ask for a resend.'));
+          failures.push(this.language.errorMessage(err, 'errors.client.resendAskFailed'));
         }
       }
     } finally {
@@ -750,7 +812,11 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       this.resendError.set(
         failures.length === targets.length
           ? failures[0]
-          : `${failures.length} of ${targets.length} requests could not be sent. ${failures[0]}`,
+          : this.language.translate('chat.view.partialResendFailure', {
+              failed: this.language.formatNumber(failures.length),
+              total: this.language.formatNumber(targets.length),
+              error: failures[0],
+            }),
       );
     }
   }
@@ -793,11 +859,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
             recoverable: false,
           },
         }));
-        this.resendError.set(
-          'You cannot recover that message from this browser’s key. Type it again instead, or choose Not now.',
-        );
+        this.resendError.set(this.language.translate('chat.view.unrecoverableHint'));
       } else {
-        this.resendError.set(this.messageOf(err, 'Could not resend the message.'));
+        this.resendError.set(this.language.errorMessage(err, 'errors.client.resendFailed'));
       }
     } finally {
       this.setBusy(this.resendingIds, request.id, false);
@@ -815,7 +879,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       await this.messageService.dismissResendRequest(request.id);
       this.removePendingOutgoing(request.id);
     } catch (err: unknown) {
-      this.resendError.set(this.messageOf(err, 'Could not dismiss the resend request.'));
+      this.resendError.set(this.language.errorMessage(err, 'errors.client.resendDismissFailed'));
     } finally {
       this.setBusy(this.dismissingIds, request.id, false);
     }
@@ -880,9 +944,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       // currently holds, otherwise the recipient cannot decrypt the message.
       const publicKey = await this.resolveRecipientPublicKey();
       if (!publicKey) {
-        throw new Error(
-          'Cannot send: this user has no public key. They must log in once so their key is registered.',
-        );
+        throw new LocalizedError(this.language.translate('chat.view.noPublicKeyToSend'));
       }
 
       // Retry the connection once if the socket dropped or never came up.
@@ -952,11 +1014,9 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       }
       this.resizeDraftSoon();
       this.error.set(
-        this.messageOf(
+        this.language.errorMessage(
           err,
-          files.length > 0
-            ? 'Failed to send one or more attachments.'
-            : 'Failed to send message.',
+          files.length > 0 ? 'chat.view.sendAttachmentsFailed' : 'errors.client.sendFailed',
         ),
       );
     } finally {
@@ -1102,7 +1162,7 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     } catch {
       this.patchAttachment(messageId, {
         loading: false,
-        error: 'Unable to load this attachment.',
+        error: this.language.translate('chat.view.attachmentLoadFailed'),
       });
     } finally {
       this.attachmentInFlight.delete(messageId);
@@ -1138,24 +1198,31 @@ export class ConversationViewPage implements OnInit, OnDestroy {
 
     for (const file of files) {
       if (accepted.length >= remainingSlots) {
-        errors.push(`You can attach up to ${MAX_PENDING_FILES} files at once.`);
+        errors.push(
+          this.language.translate('chat.view.tooManyFiles', {
+            max: this.language.formatNumber(MAX_PENDING_FILES),
+          }),
+        );
         break;
       }
 
       const type = resolveMediaType(file);
       if (!type) {
         errors.push(
-          `${file.name}: unsupported file type. Choose a safe document, image, audio or video.`,
+          this.language.translate('chat.view.unsupportedFileType', { name: file.name }),
         );
         continue;
       }
       if (file.size === 0) {
-        errors.push(`${file.name}: the file is empty.`);
+        errors.push(this.language.translate('chat.view.emptyFile', { name: file.name }));
         continue;
       }
       if (file.size > MAX_MEDIA_BYTES) {
         errors.push(
-          `${file.name}: files must be ${formatBytes(MAX_MEDIA_BYTES)} or smaller.`,
+          this.language.translate('chat.view.fileTooLarge', {
+            name: file.name,
+            max: this.language.localizeNumericText(formatBytes(MAX_MEDIA_BYTES)),
+          }),
         );
         continue;
       }
@@ -1312,18 +1379,75 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     if (Number.isNaN(date.getTime())) {
       return iso;
     }
-    return date.toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return this.language.localizeNumericText(
+      date.toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    );
   }
 
   formatFileSize(bytes: number): string {
-    return formatBytes(bytes);
+    return this.language.localizeNumericText(formatBytes(bytes));
   }
 
   statusClass(status: string): string {
     return `badge ${status}`;
+  }
+
+  statusLabel(status: string): string {
+    switch (status) {
+      case 'online':
+        return this.language.translate('chat.status.online');
+      case 'busy':
+        return this.language.translate('chat.status.busy');
+      case 'away':
+        return this.language.translate('chat.status.away');
+      case 'offline':
+        return this.language.translate('chat.status.offline');
+      default:
+        return status;
+    }
+  }
+
+  mediaTypeLabel(type: MediaType): string {
+    switch (type) {
+      case 'image':
+        return this.language.translate('chat.view.mediaType.image');
+      case 'video':
+        return this.language.translate('chat.view.mediaType.video');
+      case 'audio':
+        return this.language.translate('chat.view.mediaType.audio');
+      default:
+        return this.language.translate('chat.view.mediaType.file');
+    }
+  }
+
+  /** Replace the core undecryptable placeholder with a localized label. */
+  displayMessageText(message: ChatMessage): string {
+    return message.text === UNDECRYPTABLE_TEXT
+      ? this.language.translate('chat.view.unableToDecrypt')
+      : message.text;
+  }
+
+  /** Translate core fallback preview labels while leaving real plaintext as-is. */
+  previewText(text: string): string {
+    switch (text) {
+      case 'Encrypted message':
+        return this.language.translate('chat.list.previewEncrypted');
+      case '📷 Photo':
+        return this.language.translate('chat.list.previewPhoto');
+      case '🎬 Video':
+        return this.language.translate('chat.list.previewVideo');
+      case '🎤 Audio':
+        return this.language.translate('chat.list.previewAudio');
+      case '📄 File':
+        return this.language.translate('chat.list.previewFile');
+      case 'Cannot recover this message from this browser.':
+        return this.language.translate('errors.client.messageUnrecoverable');
+      default:
+        return text;
+    }
   }
 
   /** Open the full-screen image viewer on the clicked message. */
@@ -1403,13 +1527,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       URL.revokeObjectURL(url);
     }
     this.objectUrls.clear();
-  }
-
-  private messageOf(error: unknown, fallback: string): string {
-    if (error instanceof Error && error.message) {
-      return error.message;
-    }
-    return fallback;
   }
 
   ngOnDestroy(): void {

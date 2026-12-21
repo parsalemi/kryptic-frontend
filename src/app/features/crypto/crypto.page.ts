@@ -2,6 +2,7 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -11,8 +12,10 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/services/auth.service';
 import { EncryptionService } from '../../core/services/encryption.service';
+import { LanguageService } from '../../core/services/language.service';
 import { formatBytes } from '../../core/services/media.service';
 import { loadKeyPair } from '../../core/storage/indexed-db';
 import { copyText } from '../../core/utils/clipboard';
@@ -65,7 +68,7 @@ type CopyTarget = 'encrypt' | 'decrypt' | '';
 @Component({
   selector: 'app-crypto-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe],
   templateUrl: './crypto.page.html',
   styleUrl: './crypto.page.scss',
 })
@@ -73,6 +76,7 @@ export class CryptoPage implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly encryption = inject(EncryptionService);
+  private readonly language = inject(LanguageService);
 
   protected readonly encryptForm = this.fb.nonNullable.group({
     message: [''],
@@ -94,7 +98,9 @@ export class CryptoPage implements OnInit, OnDestroy {
   protected readonly decryptedFile = signal<DecryptedFileResult | null>(null);
   protected readonly decryptFileAccept =
     '.kryptic,.json,.txt,application/json,text/plain,application/octet-stream';
-  protected readonly maxFileSizeLabel = formatBytes(MAX_CRYPTO_FILE_BYTES);
+  protected readonly maxFileSizeLabel = computed(() =>
+    this.language.localizeNumericText(formatBytes(MAX_CRYPTO_FILE_BYTES)),
+  );
 
   protected readonly copied = signal<CopyTarget>('');
   protected readonly copyNotice = signal('');
@@ -168,12 +174,15 @@ export class CryptoPage implements OnInit, OnDestroy {
     this.setEncryptedFile(null);
     this.copied.set('');
     if (file.size === 0) {
-      this.encryptError.set(`${file.name}: the file is empty.`);
+      this.encryptError.set(this.language.translate('crypto.errors.emptyFile', { name: file.name }));
       return;
     }
     if (file.size > MAX_CRYPTO_FILE_BYTES) {
       this.encryptError.set(
-        `${file.name}: files must be ${formatBytes(MAX_CRYPTO_FILE_BYTES)} or smaller.`,
+        this.language.translate('crypto.errors.tooLargeFile', {
+          name: file.name,
+          max: this.formatFileSize(MAX_CRYPTO_FILE_BYTES),
+        }),
       );
       return;
     }
@@ -200,12 +209,15 @@ export class CryptoPage implements OnInit, OnDestroy {
     this.setDecryptedFile(null);
     this.copied.set('');
     if (file.size === 0) {
-      this.decryptError.set(`${file.name}: the file is empty.`);
+      this.decryptError.set(this.language.translate('crypto.errors.emptyFile', { name: file.name }));
       return;
     }
     if (file.size > MAX_ENCRYPTED_FILE_BYTES) {
       this.decryptError.set(
-        `${file.name}: encrypted files must be ${formatBytes(MAX_ENCRYPTED_FILE_BYTES)} or smaller.`,
+        this.language.translate('crypto.errors.tooLargeEncryptedFile', {
+          name: file.name,
+          max: this.formatFileSize(MAX_ENCRYPTED_FILE_BYTES),
+        }),
       );
       return;
     }
@@ -215,7 +227,9 @@ export class CryptoPage implements OnInit, OnDestroy {
       text = await file.text();
     } catch {
       if (token === this.decryptReadToken) {
-        this.decryptError.set(`Could not read ${file.name}.`);
+        this.decryptError.set(
+          this.language.translate('crypto.errors.readFailed', { name: file.name }),
+        );
       }
       return;
     }
@@ -224,7 +238,7 @@ export class CryptoPage implements OnInit, OnDestroy {
     }
     if (!parseEncryptedPayload(text)) {
       this.decryptError.set(
-        `${file.name} is not a valid Kryptic encrypted block. Choose a .kryptic or JSON file produced by the encrypt form.`,
+        this.language.translate('crypto.errors.invalidEncryptedFile', { name: file.name }),
       );
       return;
     }
@@ -251,7 +265,7 @@ export class CryptoPage implements OnInit, OnDestroy {
     const { message, publicKey } = this.encryptForm.getRawValue();
     const file = this.encryptFile();
     if (!file && !message.trim()) {
-      this.encryptError.set('Enter a message or choose a file to encrypt.');
+      this.encryptError.set(this.language.translate('crypto.errors.messageOrFileRequired'));
       return;
     }
 
@@ -315,10 +329,10 @@ export class CryptoPage implements OnInit, OnDestroy {
       const keyProblem = error instanceof Error && /RSA|key|PEM/i.test(error.message);
       this.encryptError.set(
         keyProblem
-          ? 'Could not encrypt with that public key. Paste an RSA public key in PEM format (BEGIN PUBLIC KEY).'
+          ? this.language.translate('crypto.errors.invalidPublicKey')
           : file
-            ? 'Could not encrypt the selected file. Check the key and try again.'
-            : 'Could not encrypt the message with that public key. Check the key and try again.',
+            ? this.language.translate('crypto.errors.encryptFileFailed')
+            : this.language.translate('crypto.errors.encryptMessageFailed'),
       );
     } finally {
       this.encryptBusy.set(false);
@@ -336,16 +350,14 @@ export class CryptoPage implements OnInit, OnDestroy {
     if (!raw.trim()) {
       this.decryptError.set(
         selectedFile
-          ? 'The selected encrypted file is empty.'
-          : 'Paste the encrypted text or choose an encrypted file to decrypt.',
+          ? this.language.translate('crypto.errors.selectedFileEmpty')
+          : this.language.translate('crypto.errors.encryptedTextRequired'),
       );
       return;
     }
     const payload = parseEncryptedPayload(raw);
     if (!payload) {
-      this.decryptError.set(
-        'The encrypted block is not valid. Paste the full JSON output produced by the encrypt form or choose the downloaded .kryptic file.',
-      );
+      this.decryptError.set(this.language.translate('crypto.errors.invalidEncryptedBlock'));
       return;
     }
 
@@ -359,17 +371,15 @@ export class CryptoPage implements OnInit, OnDestroy {
         key = await this.readPrivateKey();
       } catch {
         this.keyStatus.set('error');
-        this.decryptError.set(
-          'Could not read your profile or stored private key. Check your connection and try again.',
-        );
+        this.decryptError.set(this.language.translate('crypto.errors.privateKeyReadFailed'));
         return;
       }
       if (!key) {
         const owner = this.keyOwner();
         this.decryptError.set(
           owner
-            ? `This browser does not hold the private key for ${owner}. Import it on the Account page first.`
-            : 'No matching private key was found for your account. Import it on the Account page first.',
+            ? this.language.translate('crypto.errors.privateKeyMissingFor', { owner })
+            : this.language.translate('crypto.errors.privateKeyMissing'),
         );
         return;
       }
@@ -409,8 +419,8 @@ export class CryptoPage implements OnInit, OnDestroy {
       } catch {
         this.decryptError.set(
           payload.kind === 'file'
-            ? 'Could not decrypt this file. Make sure it is complete and was encrypted for this account’s public key.'
-            : 'Could not decrypt this block. Make sure the ciphertext is complete and was encrypted for this account’s public key.',
+            ? this.language.translate('crypto.errors.decryptFileFailed')
+            : this.language.translate('crypto.errors.decryptBlockFailed'),
         );
       }
     } finally {
@@ -428,16 +438,14 @@ export class CryptoPage implements OnInit, OnDestroy {
     }
     const ok = await copyText(value);
     if (!ok) {
-      this.copyError.set(
-        'Could not access the clipboard. Select the output text and copy it manually.',
-      );
+      this.copyError.set(this.language.translate('crypto.errors.clipboardFailed'));
       return;
     }
     this.copied.set(target);
     this.copyNotice.set(
-      target === 'encrypt'
-        ? 'Encrypted output copied to the clipboard.'
-        : 'Decrypted text copied to the clipboard.',
+      this.language.translate(
+        target === 'encrypt' ? 'crypto.notices.encryptedCopied' : 'crypto.notices.decryptedCopied',
+      ),
     );
     if (this.copyTimer) {
       clearTimeout(this.copyTimer);
@@ -449,7 +457,7 @@ export class CryptoPage implements OnInit, OnDestroy {
   }
 
   protected formatFileSize(bytes: number): string {
-    return formatBytes(bytes);
+    return this.language.localizeNumericText(formatBytes(bytes));
   }
 
   // ------------------------------ object URLs -----------------------------

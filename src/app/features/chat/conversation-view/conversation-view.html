@@ -2,34 +2,37 @@
   <div class="page-header max-sm:gap-2 max-sm:px-3 max-sm:py-[0.625rem]">
     <button class="btn btn-outline" (click)="goBack()">
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      <span>Back</span>
+      <span>{{ 'common.back' | transloco }}</span>
     </button>
     <div class="title">
       @if (otherUserId()) {
         <a
           class="identity-link profile-link"
           [routerLink]="['/users', otherUserId()]"
-          [attr.aria-label]="'View ' + (otherUser()?.username || otherUserId()) + ' profile'"
+          [attr.aria-label]="
+            'chat.view.profileLabel'
+              | transloco: { name: otherUser()?.username || otherUserId() }
+          "
         >
           <app-avatar
             [username]="otherUser()?.username || otherUserId()"
             [avatarId]="otherUser()?.avatarId"
             [size]="40"
           />
-          <span class="name">{{ otherUser()?.username || otherUserId() }}</span>
+          <span class="name ltr-inline">{{ otherUser()?.username || otherUserId() }}</span>
         </a>
       } @else {
-        <span class="name">Loading…</span>
+        <span class="name">{{ 'common.loading' | transloco }}</span>
       }
       <div class="sub">
         @if (remoteTyping()) {
-          typing…
+          {{ 'chat.view.typing' | transloco }}
         } @else {
           <span [class]="statusClass(otherUser()?.status || 'offline')">
-            {{ otherUser()?.status || 'offline' }}
+            {{ statusLabel(otherUser()?.status || 'offline') }}
           </span>
           @if (!connected()) {
-            <span class="conn-warning">· not connected</span>
+            <span class="conn-warning">{{ 'chat.view.notConnected' | transloco }}</span>
           }
         }
       </div>
@@ -42,7 +45,7 @@
 
   @if (!connected() && connectionError()) {
     <div class="alert alert-warning">
-      Chat connection: {{ connectionError() }}. Messages will send once the connection is restored.
+      {{ 'chat.view.connectionNotice' | transloco: { error: connectionErrorText() } }}
     </div>
   }
 
@@ -59,12 +62,9 @@
       <div class="flex items-start gap-2.5">
         <i class="pi pi-key mt-0.5 shrink-0 text-lg" aria-hidden="true"></i>
         <div>
-          <strong>Your private key is missing from this browser.</strong>
+          <strong>{{ 'chat.view.keyMissingTitle' | transloco }}</strong>
           <p class="mt-1.5 mb-0 text-sm leading-[1.45]">
-            Messages encrypted for your account can't be read here until this browser holds
-            the matching private key. Restore your saved key first. If you don't have it,
-            generate a new key pair — older messages will stay unreadable, but you can then
-            ask senders to resend them for your new key.
+            {{ 'chat.view.keyMissingBody' | transloco }}
           </p>
         </div>
       </div>
@@ -77,7 +77,7 @@
             fragment="restore-key"
           >
             <i class="pi pi-upload" aria-hidden="true"></i>
-            <span>Restore key from backup</span>
+            <span>{{ 'chat.view.restoreKey' | transloco }}</span>
           </a>
           <button
             class="btn btn-outline btn-sm"
@@ -85,15 +85,13 @@
             (click)="confirmGenerateKey.set(true)"
           >
             <i class="pi pi-refresh" aria-hidden="true"></i>
-            <span>Generate new key pair</span>
+            <span>{{ 'chat.view.generateKeyPair' | transloco }}</span>
           </button>
         </div>
       } @else {
         <div class="mt-2.5">
           <p class="mt-1.5 mb-0 text-sm leading-[1.45]">
-            Generating a new key pair replaces your account's public key. Messages encrypted
-            for the previous key (including old history) will stay unreadable, but you can
-            then ask senders to resend them for your new key.
+            {{ 'chat.view.generateConfirmBody' | transloco }}
           </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button
@@ -103,7 +101,11 @@
               (click)="generateNewKeyPair()"
             >
               <i class="pi pi-refresh" aria-hidden="true"></i>
-              <span>{{ generatingKey() ? 'Generating…' : 'Yes, generate new key pair' }}</span>
+              <span>{{
+                generatingKey()
+                  ? ('chat.view.generating' | transloco)
+                  : ('chat.view.confirmGenerate' | transloco)
+              }}</span>
             </button>
             <button
               class="btn btn-outline btn-sm"
@@ -111,7 +113,7 @@
               [disabled]="generatingKey()"
               (click)="confirmGenerateKey.set(false)"
             >
-              <span>Cancel</span>
+              <span>{{ 'common.cancel' | transloco }}</span>
             </button>
           </div>
         </div>
@@ -134,10 +136,7 @@
       @if (pendingIncomingResendCount() > 0) {
         <div class="flex items-center gap-1.5">
           <i class="pi pi-clock" aria-hidden="true"></i>
-          {{ pendingIncomingResendCount() }} resend request{{
-            pendingIncomingResendCount() === 1 ? '' : 's'
-          }}
-          pending with {{ otherUsername() || 'the sender' }}.
+          {{ pendingIncomingLabel() }}
         </div>
       }
       @if (needsResendIncoming().length > 0) {
@@ -148,14 +147,8 @@
           <div class="flex min-w-[12rem] flex-1 items-start gap-2">
             <i class="pi pi-exclamation-triangle mt-0.5 shrink-0" aria-hidden="true"></i>
             <div>
-              <strong>
-                {{ needsResendIncoming().length }} message{{
-                  needsResendIncoming().length === 1 ? '' : 's'
-                }}
-                from {{ otherUsername() || 'this user' }} can't be read (old key).
-              </strong>
-              Ask {{ otherUsername() || 'them' }} to resend them encrypted for your current
-              key.
+              <strong>{{ needsResendHeading() }}</strong>
+              {{ askResendPrompt() }}
             </div>
           </div>
           <button
@@ -165,13 +158,9 @@
             (click)="askResendAll()"
           >
             <i class="pi pi-refresh" aria-hidden="true"></i>
-            <span>
-              {{
-                requestingResend()
-                  ? 'Requesting…'
-                  : 'Ask to resend all (' + needsResendIncoming().length + ')'
-              }}
-            </span>
+            <span>{{
+              requestingResend() ? ('chat.view.requesting' | transloco) : askResendAllLabel()
+            }}</span>
           </button>
         </div>
       }
@@ -182,15 +171,7 @@
     <div class="alert alert-warning">
       <div class="flex items-start gap-2">
         <i class="pi pi-bell mt-0.5 shrink-0" aria-hidden="true"></i>
-        <strong>
-          {{ otherUsername() || 'This user' }} can't read
-          {{
-            pendingOutgoingForConversation().length === 1
-              ? '1 of your messages'
-              : pendingOutgoingForConversation().length + ' of your messages'
-          }}
-          and asked you to resend.
-        </strong>
+        <strong>{{ outgoingUnreadableHeading() }}</strong>
       </div>
       <ul class="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         @for (request of pendingOutgoingForConversation(); track request.id) {
@@ -201,12 +182,12 @@
             <div class="min-w-[10rem] flex-1 break-words text-sm">
               @if (preview) {
                 @if (preview.recoverable) {
-                  <span class="italic">“{{ preview.text }}”</span>
+                  <span class="italic">“{{ previewText(preview.text) }}”</span>
                 } @else {
-                  <span class="text-[color:var(--text-muted)]">{{ preview.text }}</span>
+                  <span class="text-[color:var(--text-muted)]">{{ previewText(preview.text) }}</span>
                 }
               } @else {
-                <span class="italic">Checking message…</span>
+                <span class="italic">{{ 'chat.resend.checkingMessage' | transloco }}</span>
               }
             </div>
             <div class="flex shrink-0 flex-wrap gap-1.5">
@@ -218,12 +199,16 @@
                   (click)="resendRequest(request)"
                 >
                   <i class="pi pi-send" aria-hidden="true"></i>
-                  <span>{{ resendingIds().has(request.id) ? 'Resending…' : 'Resend' }}</span>
+                  <span>{{
+                    resendingIds().has(request.id)
+                      ? ('chat.resend.resending' | transloco)
+                      : ('chat.resend.resend' | transloco)
+                  }}</span>
                 </button>
               } @else if (preview) {
                 <button class="btn btn-primary btn-sm" type="button" (click)="typeItAgain()">
                   <i class="pi pi-pencil" aria-hidden="true"></i>
-                  <span>Type it again</span>
+                  <span>{{ 'chat.resend.typeItAgain' | transloco }}</span>
                 </button>
               }
               <button
@@ -233,7 +218,11 @@
                 (click)="dismissRequest(request)"
               >
                 <i class="pi pi-times" aria-hidden="true"></i>
-                <span>{{ dismissingIds().has(request.id) ? 'Dismissing…' : 'Not now' }}</span>
+                <span>{{
+                  dismissingIds().has(request.id)
+                    ? ('chat.resend.dismissing' | transloco)
+                    : ('chat.resend.notNow' | transloco)
+                }}</span>
               </button>
             </div>
           </li>
@@ -245,21 +234,16 @@
   @if (!loading() && pendingOutgoingOther().length > 0) {
     <div class="alert alert-warning flex flex-wrap items-center gap-2">
       <i class="pi pi-bell" aria-hidden="true"></i>
-      <span>
-        {{ pendingOutgoingOther().length }} other resend request{{
-          pendingOutgoingOther().length === 1 ? '' : 's'
-        }}
-        waiting for you.
-      </span>
-      <a routerLink="/conversations">Review in Conversations</a>
+      <span>{{ outgoingOtherLabel() }}</span>
+      <a routerLink="/conversations">{{ 'chat.view.reviewInConversations' | transloco }}</a>
     </div>
   }
 
   <div class="messages max-sm:p-3">
     @if (loading()) {
-      <div class="empty">Loading messages…</div>
+      <div class="empty">{{ 'chat.view.loadingMessages' | transloco }}</div>
     } @else if (messages().length === 0) {
-      <div class="empty">No messages yet. Send the first one!</div>
+      <div class="empty">{{ 'chat.view.noMessages' | transloco }}</div>
     }
     @for (m of messages(); track m.id) {
       <div class="message max-sm:max-w-[85%]" [class.mine]="m.isMine">
@@ -268,7 +252,7 @@
             @if (!attachment.url && !attachment.error) {
               <div class="media-placeholder">
                 <span class="spinner" aria-hidden="true"></span>
-                Decrypting {{ attachment.type }}…
+                {{ 'chat.view.decryptingAttachment' | transloco: { type: mediaTypeLabel(attachment.type) } }}
               </div>
             } @else if (attachment.error) {
               <div class="media-placeholder media-error">{{ attachment.error }}</div>
@@ -279,7 +263,9 @@
                     class="media-button"
                     type="button"
                     (click)="openImageViewer(m.id)"
-                    [attr.aria-label]="'Open ' + attachment.name"
+                    [attr.aria-label]="
+                      'chat.view.openAttachment' | transloco: { name: attachment.name }
+                    "
                   >
                     <img class="media media-image" [src]="attachment.url" [alt]="attachment.name" />
                   </button>
@@ -305,12 +291,14 @@
                     class="btn media-file"
                     [href]="attachment.url"
                     [attr.download]="attachment.name"
-                    [attr.aria-label]="'Download ' + attachment.name"
+                    [attr.aria-label]="
+                      'chat.view.downloadAttachment' | transloco: { name: attachment.name }
+                    "
                   >
                     <span class="media-file-icon" aria-hidden="true">
                       <i class="pi pi-file"></i>
                     </span>
-                    <span class="media-file-label">Download file</span>
+                    <span class="media-file-label">{{ 'chat.view.downloadFile' | transloco }}</span>
                     <i class="pi pi-download" aria-hidden="true"></i>
                   </a>
                 }
@@ -318,40 +306,42 @@
             }
 
             @if (m.text) {
-              <div class="media-caption">{{ m.text }}</div>
+              <div class="media-caption">{{ displayMessageText(m) }}</div>
             }
             <div class="media-info">
-              <span class="media-name">{{ attachment.name }}</span>
+              <span class="media-name ltr-inline">{{ attachment.name }}</span>
               <span class="media-size">{{ formatFileSize(attachment.size) }}</span>
             </div>
           </div>
         } @else {
-          <div class="bubble">{{ m.text }}</div>
+          <div class="bubble">{{ displayMessageText(m) }}</div>
         }
         <div class="meta">
           @if (m.isResent) {
             <span
               class="inline-block rounded-full border border-[color:var(--border-strong)] px-1.5 py-0.5 text-[0.625rem] font-bold uppercase tracking-wider text-[color:var(--text-muted)]"
-              >Resent</span
+              >{{ 'chat.view.resent' | transloco }}</span
             >
           }
           <span class="time">{{ formatTime(m.createdAt) }}</span>
           @if (m.isMine) {
-            <span class="status">{{ m.isRead ? 'read' : 'sent' }}</span>
+            <span class="status">{{
+              m.isRead ? ('chat.view.read' | transloco) : ('chat.view.sent' | transloco)
+            }}</span>
           }
         </div>
         @if (m.decryptionFailed && !m.isMine) {
           <div class="flex items-center gap-1.5 text-xs text-[color:var(--text-muted)]">
             @if (!privateKeyPem()) {
-              <span class="text-[color:var(--text-faint)]"
-                >Recover or replace your key to request a resend</span
-              >
+              <span class="text-[color:var(--text-faint)]">{{
+                'chat.view.recoverKeyToResend' | transloco
+              }}</span>
             } @else {
               @switch (resendStatusOf(m.id)) {
                 @case ('pending') {
                   <span class="inline-flex items-center gap-1 font-semibold">
                     <i class="pi pi-clock" aria-hidden="true"></i>
-                    Resend requested
+                    {{ 'chat.view.resendRequested' | transloco }}
                   </span>
                 }
                 @case ('sent') {
@@ -359,7 +349,7 @@
                     class="inline-flex items-center gap-1 font-semibold text-[color:var(--text-success)]"
                   >
                     <i class="pi pi-check" aria-hidden="true"></i>
-                    Resent
+                    {{ 'chat.view.resent' | transloco }}
                   </span>
                 }
                 @default {
@@ -373,10 +363,10 @@
                     <span>
                       {{
                         requestingResend()
-                          ? 'Requesting…'
+                          ? ('chat.view.requesting' | transloco)
                           : resendStatusOf(m.id) === 'dismissed'
-                            ? 'Ask to resend again'
-                            : 'Ask to resend'
+                            ? ('chat.view.askResendAgain' | transloco)
+                            : ('chat.view.askResend' | transloco)
                       }}
                     </span>
                   </button>
@@ -401,7 +391,7 @@
                 <span class="pending-icon" aria-hidden="true">{{ pendingIcon(item.type) }}</span>
               }
               <div class="pending-info">
-                <span class="pending-name">{{ item.file.name }}</span>
+                <span class="pending-name ltr-inline">{{ item.file.name }}</span>
                 <span class="pending-size">
                   {{ formatFileSize(item.file.size) }}
                 </span>
@@ -411,7 +401,9 @@
                 type="button"
                 (click)="removePendingFile(item.key)"
                 [disabled]="sending()"
-                [attr.aria-label]="'Remove ' + item.file.name"
+                [attr.aria-label]="
+                  'chat.view.removeFile' | transloco: { name: item.file.name }
+                "
               >
                 <i class="pi pi-times" aria-hidden="true"></i>
               </button>
@@ -427,7 +419,7 @@
             [disabled]="sending()"
           >
             <i class="pi pi-trash" aria-hidden="true"></i>
-            Remove all ({{ pendingFiles().length }})
+            {{ removeAllLabel() }}
           </button>
         }
       }
@@ -442,11 +434,11 @@
           type="button"
           (click)="fileInput.click()"
           [disabled]="sending()"
-          title="Choose a safe file to encrypt and send (up to 10)"
-          aria-label="Choose file"
+          [title]="'chat.view.chooseFileTitle' | transloco"
+          [attr.aria-label]="'chat.view.chooseFile' | transloco"
         >
           <i class="pi pi-paperclip" aria-hidden="true"></i>
-          <span>Choose file</span>
+          <span>{{ 'chat.view.chooseFile' | transloco }}</span>
         </button>
         <input
           #fileInput
@@ -461,19 +453,21 @@
           [(ngModel)]="draft"
           name="draft"
           rows="2"
-          placeholder="Type a message…"
+          [placeholder]="'chat.view.messagePlaceholder' | transloco"
           (input)="onDraftInput()"
           (blur)="onTypingStop()"
           (keydown.enter)="onEnter($event)"
         ></textarea>
         <button class="btn btn-send max-sm:px-[0.875rem]" (click)="send()" [disabled]="sending()">
           <i class="pi pi-send" aria-hidden="true"></i>
-          <span>{{ sending() ? 'Sending…' : 'Send' }}</span>
+          <span>{{
+            sending() ? ('common.sending' | transloco) : ('common.send' | transloco)
+          }}</span>
         </button>
       </div>
 
       @if (!recipientPublicKeyPem() && !loading()) {
-        <div class="hint">Unable to encrypt: recipient's public key is unavailable.</div>
+        <div class="hint">{{ 'chat.view.recipientKeyUnavailable' | transloco }}</div>
       }
     </div>
   </div>
@@ -484,14 +478,14 @@
     class="image-viewer max-sm:px-2 max-sm:py-14"
     role="dialog"
     aria-modal="true"
-    aria-label="Image viewer"
+    [attr.aria-label]="'chat.view.imageViewer' | transloco"
     (click)="closeImageViewer()"
   >
     <button
       class="viewer-close"
       type="button"
       (click)="$event.stopPropagation(); closeImageViewer()"
-      aria-label="Close image viewer"
+      [attr.aria-label]="'chat.view.closeImageViewer' | transloco"
     >
       <i class="pi pi-times" aria-hidden="true"></i>
     </button>
@@ -502,19 +496,21 @@
         type="button"
         [disabled]="viewerIndex() === 0"
         (click)="$event.stopPropagation(); showPreviousImage()"
-        aria-label="Previous image"
+        [attr.aria-label]="'chat.view.previousImage' | transloco"
       >
         <i class="pi pi-chevron-left" aria-hidden="true"></i>
       </button>
 
-      <span class="viewer-counter"> {{ viewerIndex() + 1 }} / {{ viewerImages().length }} </span>
+      <span class="viewer-counter">
+        {{ (viewerIndex() + 1) | localNumber }} / {{ viewerImages().length | localNumber }}
+      </span>
 
       <button
         class="viewer-nav next max-sm:right-[0.375rem] max-sm:h-10 max-sm:w-10 max-sm:text-2xl"
         type="button"
         [disabled]="viewerIndex() === viewerImages().length - 1"
         (click)="$event.stopPropagation(); showNextImage()"
-        aria-label="Next image"
+        [attr.aria-label]="'chat.view.nextImage' | transloco"
       >
         <i class="pi pi-chevron-right" aria-hidden="true"></i>
       </button>
@@ -526,7 +522,7 @@
         [src]="image.url"
         [alt]="image.name"
       />
-      <figcaption class="viewer-caption">{{ image.name }}</figcaption>
+      <figcaption class="viewer-caption ltr-inline">{{ image.name }}</figcaption>
     </figure>
   </div>
 }
