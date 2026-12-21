@@ -32,7 +32,7 @@ interface ClientToServerEvents {
   ) => void;
   mark_read: (
     payload: { messageId: string },
-    callback: (result: { ok: boolean; error?: string }) => void,
+    callback: (result: { ok: boolean; code?: string; error?: string }) => void,
   ) => void;
   typing_start: (payload: { conversationId: string; receiverId: string }) => void;
   typing_stop: (payload: { conversationId: string; receiverId: string }) => void;
@@ -190,7 +190,7 @@ export class SocketService {
 
   markRead(
     messageId: string,
-    callback?: (result: { ok: boolean; error?: string }) => void,
+    callback?: (result: { ok: boolean; code?: string; error?: string }) => void,
   ): void {
     if (!this.socket?.connected) {
       callback?.({ ok: false, error: 'Socket not connected' });

@@ -226,12 +226,15 @@
     "backend": {
       "routeNotFound": "The requested resource was not found.",
       "internalServerError": "Internal server error. Please try again.",
+      "invalidRequest": "Invalid request data.",
+      "payloadTooLarge": "The request is too large.",
       "unauthorized": "You are not authorized. Please log in again.",
       "tokenRequired": "Please log in to continue.",
       "invalidAuthorizationFormat": "Invalid session. Please log in again.",
       "invalidAccessToken": "Your session has expired. Please log in again.",
       "invalidRefreshToken": "Your session is no longer valid. Please log in again.",
       "refreshTokenExpired": "Your session has expired. Please log in again.",
+      "refreshTokenRequired": "Refresh token is required. Please log in again.",
       "invalidVerificationSession": "The verification session has expired. Start again.",
       "invalidResetSession": "The password reset session has expired. Start again.",
       "adminAccessRequired": "Administrator access is required.",
@@ -310,7 +313,9 @@
       "mediaIdRequired": "Media ID is required.",
       "mediaNotFound": "Media not found.",
       "mediaTooLarge": "Files must be {{max}} MB or smaller.",
+      "mediaIdInvalid": "Invalid media ID.",
       "missingFields": "Missing required fields: {{fields}}",
+      "missingRequiredFields": "Required fields are missing.",
       "invalidField": "Invalid {{field}}."
     },
     "client": {

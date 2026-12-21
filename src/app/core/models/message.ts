@@ -92,6 +92,7 @@ export interface SendMessagePayload {
 export interface SendMessageAck {
   ok: boolean;
   messageId?: string;
+  code?: string;
   error?: string;
 }
 

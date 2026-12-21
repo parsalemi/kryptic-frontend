@@ -19,6 +19,25 @@ export function isLocalizedError(error: unknown): error is LocalizedError {
   );
 }
 
+// Structured error thrown by services after an HTTP failure. It keeps the sanitized
+// backend code and message so the UI can localize without showing raw server text.
+export class ApiRequestError extends Error {
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+  readonly serverMessage: string | undefined;
+
+  constructor(
+    fallbackMessage: string,
+    info: { status?: number; code?: string; serverMessage?: string } = {},
+  ) {
+    super(fallbackMessage);
+    this.name = 'ApiRequestError';
+    this.status = info.status;
+    this.code = info.code;
+    this.serverMessage = info.serverMessage;
+  }
+}
+
 // Backend and client errors stay English and are mapped to locale keys when displayed.
 export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   'Route not found': 'errors.backend.routeNotFound',
@@ -120,6 +139,8 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
     'errors.backend.mediaBodyInvalid',
   'Media ID required': 'errors.backend.mediaIdRequired',
   'Media not found': 'errors.backend.mediaNotFound',
+  'Media type must be image, video, audio or file':
+    'errors.backend.mediaTypeInvalid',
 
   'Registration failed': 'errors.client.registrationFailed',
   'Registration failed. Please try again.': 'errors.client.registrationFailed',
@@ -196,38 +217,229 @@ export const ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   'IndexedDB is not available in this environment': 'errors.client.indexedDbUnavailable',
 };
 
+// Stable, sanitized backend error codes mapped to localized text.
+export const BACKEND_ERROR_CODE_KEYS: Readonly<Record<string, string>> = {
+  ROUTE_NOT_FOUND: 'errors.backend.routeNotFound',
+  INTERNAL_SERVER_ERROR: 'errors.backend.internalServerError',
+  INVALID_REQUEST: 'errors.backend.invalidRequest',
+  VALIDATION_ERROR: 'errors.backend.invalidRequest',
+  PAYLOAD_TOO_LARGE: 'errors.backend.payloadTooLarge',
+  UNAUTHORIZED: 'errors.backend.unauthorized',
+  AUTH_TOKEN_REQUIRED: 'errors.backend.tokenRequired',
+  INVALID_AUTHORIZATION_FORMAT: 'errors.backend.invalidAuthorizationFormat',
+  INVALID_ACCESS_TOKEN: 'errors.backend.invalidAccessToken',
+  INVALID_REFRESH_TOKEN: 'errors.backend.invalidRefreshToken',
+  REFRESH_TOKEN_REQUIRED: 'errors.backend.refreshTokenRequired',
+  INVALID_VERIFICATION_SESSION: 'errors.backend.invalidVerificationSession',
+  INVALID_RESET_SESSION: 'errors.backend.invalidResetSession',
+  ADMIN_ACCESS_REQUIRED: 'errors.backend.adminAccessRequired',
+  SUPER_ADMIN_ACCESS_REQUIRED: 'errors.backend.superAdminAccessRequired',
+  USERNAME_TAKEN: 'errors.backend.usernameTaken',
+  USERNAME_LENGTH: 'errors.backend.usernameLength',
+  PASSWORD_MIN: 'errors.backend.passwordMin',
+  PUBLIC_KEY_NOT_PEM: 'errors.backend.publicKeyNotPem',
+  PUBLIC_KEY_NOT_RSA: 'errors.backend.publicKeyNotRsa',
+  INVALID_CREDENTIALS: 'errors.backend.invalidCredentials',
+  INVALID_PASSWORD: 'errors.backend.invalidPassword',
+  INVALID_TWO_FACTOR_CODE: 'errors.backend.invalidTwoFactorCode',
+  TWO_FACTOR_NOT_CONFIGURED: 'errors.backend.twoFactorNotConfigured',
+  TWO_FACTOR_SETUP_EXPIRED: 'errors.backend.twoFactorSetupExpired',
+  INVALID_RECOVERY: 'errors.backend.invalidRecovery',
+  RECOVERY_CODE_ALREADY_USED: 'errors.backend.recoveryCodeAlreadyUsed',
+  USER_NOT_FOUND: 'errors.backend.userNotFound',
+  USER_ID_REQUIRED: 'errors.backend.userIdRequired',
+  USERNAME_QUERY_REQUIRED: 'errors.backend.usernameQueryRequired',
+  STATUS_INVALID: 'errors.backend.statusInvalid',
+  UNKNOWN_AVATAR: 'errors.backend.unknownAvatar',
+  MISSING_REQUIRED_FIELDS: 'errors.backend.missingRequiredFields',
+  RECIPIENT_NOT_FOUND: 'errors.backend.recipientNotFound',
+  RECIPIENT_NO_PUBLIC_KEY: 'errors.backend.recipientNoPublicKey',
+  ORIGINAL_UNAVAILABLE: 'errors.backend.originalUnavailable',
+  RESEND_OWN_ONLY: 'errors.backend.resendOwnOnly',
+  MESSAGE_NOT_FOUND: 'errors.backend.messageNotFound',
+  ONLY_RECIPIENT_MARK_READ: 'errors.backend.onlyRecipientMarkRead',
+  NOT_AUTHORIZED_DELETE_MESSAGE: 'errors.backend.notAuthorizedDeleteMessage',
+  RESEND_UNAVAILABLE: 'errors.backend.resendUnavailable',
+  RESEND_OWN_MESSAGES_ONLY: 'errors.backend.resendOwnMessagesOnly',
+  GENERATE_KEY_BEFORE_RESEND: 'errors.backend.generateKeyBeforeResend',
+  RESEND_REQUEST_NOT_FOUND: 'errors.backend.resendRequestNotFound',
+  NOT_AUTHORIZED_UPDATE_RESEND: 'errors.backend.notAuthorizedUpdateResend',
+  MESSAGE_ID_REQUIRED: 'errors.backend.messageIdRequired',
+  RESEND_REQUEST_ID_REQUIRED: 'errors.backend.resendRequestIdRequired',
+  ROLE_INVALID: 'errors.backend.roleInvalid',
+  ONLY_SUPER_ADMIN_ADD_ADMINS: 'errors.backend.onlySuperAdminAddAdmins',
+  ONLY_SUPER_ADMIN_CHANGE_ROLES: 'errors.backend.onlySuperAdminChangeRoles',
+  ONLY_SUPER_ADMIN_REMOVE_ADMINS: 'errors.backend.onlySuperAdminRemoveAdmins',
+  CANNOT_CHANGE_OWN_ROLE: 'errors.backend.cannotChangeOwnRole',
+  CANNOT_DELETE_OWN_ACCOUNT: 'errors.backend.cannotDeleteOwnAccount',
+  SUPER_ADMIN_MANAGED: 'errors.backend.superAdminManaged',
+  SUPER_ADMIN_CANNOT_BE_DELETED: 'errors.backend.superAdminCannotBeDeleted',
+  MEDIA_TYPE_INVALID: 'errors.backend.mediaTypeInvalid',
+  MEDIA_TYPE_QUERY_INVALID: 'errors.backend.mediaTypeQueryInvalid',
+  MEDIA_EMPTY: 'errors.client.mediaEmpty',
+  MEDIA_ID_INVALID: 'errors.backend.mediaIdInvalid',
+  MEDIA_ID_REQUIRED: 'errors.backend.mediaIdRequired',
+  MEDIA_NOT_FOUND: 'errors.backend.mediaNotFound',
+  MEDIA_TOO_LARGE: 'errors.backend.mediaTooLarge',
+};
+
 interface ErrorMatch {
   key: string;
   params?: Record<string, string>;
 }
 
+interface ErrorInfo {
+  status?: number;
+  code?: string;
+  serverMessage?: string;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function extractErrorInfo(error: unknown): ErrorInfo {
+  const info: ErrorInfo = {};
+  if (!error || typeof error !== 'object') {
+    return info;
+  }
+  if (error instanceof ApiRequestError) {
+    if (error.status !== undefined) {
+      info.status = error.status;
+    }
+    if (error.code) {
+      info.code = error.code;
+    }
+    if (error.serverMessage) {
+      info.serverMessage = error.serverMessage;
+    }
+    return info;
+  }
+
+  const record = error as {
+    status?: unknown;
+    code?: unknown;
+    message?: unknown;
+    error?: unknown;
+  };
+  const status = record.status;
+  if (typeof status === 'number') {
+    info.status = status;
+    if (status === 0) {
+      return info;
+    }
+  }
+
+  const directCode = nonEmptyString(record.code);
+  if (directCode) {
+    info.code = directCode;
+  }
+
+  const body = record.error;
+  if (typeof body === 'string') {
+    const message = nonEmptyString(body);
+    if (message && !message.startsWith('<')) {
+      info.serverMessage = message;
+    }
+  } else if (body && typeof body === 'object') {
+    const bodyRecord = body as {
+      code?: unknown;
+      message?: unknown;
+      error?: unknown;
+      errors?: unknown;
+    };
+    if (!info.code) {
+      const bodyCode = nonEmptyString(bodyRecord.code);
+      if (bodyCode) {
+        info.code = bodyCode;
+      }
+    }
+    const bodyMessage =
+      nonEmptyString(bodyRecord.message) ?? nonEmptyString(bodyRecord.error);
+    if (bodyMessage) {
+      info.serverMessage = bodyMessage;
+    } else if (Array.isArray(bodyRecord.errors)) {
+      for (const item of bodyRecord.errors) {
+        let candidate: string | undefined;
+        if (typeof item === 'string') {
+          candidate = nonEmptyString(item);
+        } else if (item && typeof item === 'object') {
+          const itemRecord = item as { msg?: unknown; message?: unknown };
+          candidate =
+            nonEmptyString(itemRecord.msg) ?? nonEmptyString(itemRecord.message);
+        }
+        if (candidate) {
+          info.serverMessage = candidate;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!info.serverMessage && typeof status !== 'number') {
+    const message = nonEmptyString(record.message);
+    if (message) {
+      info.serverMessage = message;
+    }
+  }
+
+  return info;
+}
+
+export function errorStatus(error: unknown): number | null {
+  return extractErrorInfo(error).status ?? null;
+}
+
+export function errorCode(error: unknown): string | null {
+  return extractErrorInfo(error).code ?? null;
+}
+
+// Wrap an HTTP or unknown failure while preserving the sanitized backend code.
+export function toApiRequestError(error: unknown, fallbackMessage: string): Error {
+  if (isLocalizedError(error) || error instanceof ApiRequestError) {
+    return error;
+  }
+  const info = extractErrorInfo(error);
+  return new ApiRequestError(fallbackMessage, {
+    ...(info.status !== undefined && { status: info.status }),
+    ...(info.code !== undefined && { code: info.code }),
+    ...(info.serverMessage !== undefined && { serverMessage: info.serverMessage }),
+  });
+}
+
 function matchDynamicError(message: string, activeLang: string): ErrorMatch | null {
-  let match = /^Media files must be (\d+) MB or smaller\.$/.exec(message);
+  let match = /^Media files must be (\d+) MB or smaller\.?$/.exec(message);
   if (match) {
     return {
       key: 'errors.backend.mediaTooLarge',
-      params: { max: localizeNumericText(match[1], activeLang) },
+      params: { max: localizeNumericText(match[1] ?? '', activeLang) },
     };
   }
-  match = /^Attachments must be (.+) or smaller\.$/.exec(message);
+  match = /^Attachments must be (\d+(?:\.\d+)?\s*[A-Za-z]+) or smaller\.$/.exec(message);
   if (match) {
     return {
       key: 'errors.client.mediaTooLarge',
-      params: { max: localizeNumericText(match[1], activeLang) },
+      params: { max: localizeNumericText(match[1] ?? '', activeLang) },
     };
   }
-  match = /^Missing required fields: (.+)$/.exec(message);
+  match = /^Missing required fields: ([A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*)$/.exec(
+    message,
+  );
   if (match) {
     return {
       key: 'errors.backend.missingFields',
-      params: { fields: match[1] },
+      params: { fields: match[1] ?? '' },
     };
   }
-  match = /^Invalid (.+)$/.exec(message);
+  match = /^Invalid ([A-Za-z_][A-Za-z0-9_.-]{0,39})$/.exec(message);
   if (match) {
     return {
       key: 'errors.backend.invalidField',
-      params: { field: match[1] },
+      params: { field: match[1] ?? '' },
     };
   }
   return null;
@@ -242,49 +454,45 @@ function keyForMessage(message: string, activeLang: string): ErrorMatch | null {
   return matchDynamicError(normalised, activeLang);
 }
 
-export function extractHttpErrorMessage(error: unknown): string | null {
-  if (!error || typeof error !== 'object') {
-    return null;
-  }
-  const body = (error as { error?: unknown }).error;
-  if (typeof body === 'string') {
-    const trimmed = body.trim();
-    if (trimmed && !trimmed.startsWith('<')) {
-      return trimmed;
-    }
-  }
-  if (body && typeof body === 'object') {
-    const record = body as {
-      message?: unknown;
-      error?: unknown;
-      errors?: unknown;
-    };
-    if (typeof record.message === 'string' && record.message.trim()) {
-      return record.message.trim();
-    }
-    if (typeof record.error === 'string' && record.error.trim()) {
-      return record.error.trim();
-    }
-    if (Array.isArray(record.errors)) {
-      for (const item of record.errors) {
-        if (typeof item === 'string' && item.trim()) {
-          return item.trim();
-        }
-        if (item && typeof item === 'object') {
-          const msg = (item as { msg?: unknown; message?: unknown }).msg ??
-            (item as { msg?: unknown; message?: unknown }).message;
-          if (typeof msg === 'string' && msg.trim()) {
-            return msg.trim();
-          }
-        }
+function matchCode(
+  code: string,
+  activeLang: string,
+  messages: string[],
+): ErrorMatch | null {
+  if (code === 'MEDIA_TOO_LARGE') {
+    for (const message of messages) {
+      const match = /(\d+)\s*MB/i.exec(message);
+      if (match && match[1]) {
+        return {
+          key: 'errors.backend.mediaTooLarge',
+          params: { max: localizeNumericText(match[1], activeLang) },
+        };
       }
     }
+    return { key: 'errors.client.mediaUploadFailed' };
   }
-  const status = (error as { status?: unknown }).status;
-  if (status === 0) {
-    return null;
+  const key = BACKEND_ERROR_CODE_KEYS[code];
+  return key ? { key } : null;
+}
+
+export function extractHttpErrorMessage(error: unknown): string | null {
+  const info = extractErrorInfo(error);
+  return info.serverMessage ?? null;
+}
+
+// Translate an error key only when it resolves to real copy; never echo a
+// missing key (which may be raw server text) back to the user.
+function translateKnownKey(
+  i18n: TranslocoService,
+  key: string,
+  params: Record<string, unknown>,
+  fallbackKey: string,
+): string {
+  const translated = i18n.translate(key, params);
+  if (typeof translated === 'string' && translated.trim() && translated !== key) {
+    return translated;
   }
-  return null;
+  return i18n.translate(fallbackKey, params);
 }
 
 export function translateRawErrorMessage(
@@ -293,18 +501,58 @@ export function translateRawErrorMessage(
   fallbackKey: string,
   params: Record<string, unknown> = {},
 ): string {
-  if (!raw || !raw.trim()) {
+  const normalised = raw?.trim();
+  if (!normalised) {
     return i18n.translate(fallbackKey, params);
   }
   const activeLang = i18n.getActiveLang();
-  if (raw.startsWith('errors.')) {
-    return i18n.translate(raw, params);
+  if (normalised.startsWith('errors.')) {
+    return translateKnownKey(i18n, normalised, params, fallbackKey);
   }
-  const match = keyForMessage(raw, activeLang);
+  const match = keyForMessage(normalised, activeLang);
   if (match) {
     return i18n.translate(match.key, { ...params, ...match.params });
   }
-  return activeLang === 'en' ? raw : i18n.translate(fallbackKey, params);
+  return i18n.translate(fallbackKey, params);
+}
+
+function resolveErrorMessage(
+  i18n: TranslocoService,
+  error: unknown,
+  fallbackKey: string,
+  params: Record<string, unknown>,
+): string {
+  const activeLang = i18n.getActiveLang();
+  const info = extractErrorInfo(error);
+  const messages: string[] = [];
+  if (info.serverMessage) {
+    messages.push(info.serverMessage);
+  }
+  if (error instanceof Error) {
+    const ownMessage = error.message.trim();
+    if (ownMessage && !messages.includes(ownMessage)) {
+      messages.push(ownMessage);
+    }
+  }
+
+  if (info.code) {
+    const match = matchCode(info.code, activeLang, messages);
+    if (match) {
+      return i18n.translate(match.key, { ...params, ...match.params });
+    }
+  }
+
+  for (const message of messages) {
+    if (message.startsWith('errors.')) {
+      return translateKnownKey(i18n, message, params, fallbackKey);
+    }
+    const match = keyForMessage(message, activeLang);
+    if (match) {
+      return i18n.translate(match.key, { ...params, ...match.params });
+    }
+  }
+
+  return i18n.translate(fallbackKey, params);
 }
 
 export function localizeHttpError(
@@ -316,15 +564,7 @@ export function localizeHttpError(
   if (isLocalizedError(error)) {
     return new LocalizedError(error.message, error.name);
   }
-  const raw = extractHttpErrorMessage(error);
-  if (raw) {
-    return new LocalizedError(translateRawErrorMessage(i18n, raw, fallbackKey, params));
-  }
-  const message = error instanceof Error ? error.message.trim() : '';
-  if (message) {
-    return new LocalizedError(translateRawErrorMessage(i18n, message, fallbackKey, params));
-  }
-  return new LocalizedError(i18n.translate(fallbackKey, params));
+  return new LocalizedError(resolveErrorMessage(i18n, error, fallbackKey, params));
 }
 
 export function localizeClientError(
@@ -344,8 +584,5 @@ export function displayError(
   if (isLocalizedError(error)) {
     return error.message;
   }
-  if (error instanceof Error) {
-    return translateRawErrorMessage(i18n, error.message, fallbackKey, params);
-  }
-  return i18n.translate(fallbackKey, params);
+  return resolveErrorMessage(i18n, error, fallbackKey, params);
 }

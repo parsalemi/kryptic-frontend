@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { normaliseAvatarId } from '../models/avatar';
+import { toApiRequestError } from '../i18n/error-translator';
 import { UserRole, UserStatus } from '../models/user';
 
 export interface AdminUser {
@@ -144,11 +145,6 @@ interface WireUserResponse {
   user?: WireAdminUser;
 }
 
-interface WireErrorBody {
-  message?: unknown;
-  error?: unknown;
-}
-
 function normaliseRole(role: string | undefined): UserRole {
   if (role === 'super_admin') {
     return 'super_admin';
@@ -205,30 +201,6 @@ function mapAdminMessage(data: WireAdminMessage): AdminEncryptedMessage {
   };
 }
 
-function httpErrorMessage(error: unknown, fallback: string): string {
-  if (error && typeof error === 'object') {
-    const body = (error as { error?: unknown }).error;
-    if (body && typeof body === 'object') {
-      const message = (body as WireErrorBody).message;
-      if (typeof message === 'string' && message.trim()) {
-        return message;
-      }
-      const nested = (body as WireErrorBody).error;
-      if (typeof nested === 'string' && nested.trim()) {
-        return nested;
-      }
-    }
-    if (typeof body === 'string' && body.trim()) {
-      return body;
-    }
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message.trim()) {
-      return message;
-    }
-  }
-  return fallback;
-}
-
 type AdminMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 @Injectable({ providedIn: 'root' })
@@ -244,7 +216,7 @@ export class AdminService {
     try {
       return await firstValueFrom(this.api.request<T>(method, `/admin${path}`, body));
     } catch (error: unknown) {
-      throw new Error(httpErrorMessage(error, fallback));
+      throw toApiRequestError(error, fallback);
     }
   }
 

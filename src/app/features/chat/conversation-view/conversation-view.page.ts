@@ -19,6 +19,7 @@ import { LocalizedError } from '../../../core/i18n/error-translator';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { LanguageService } from '../../../core/services/language.service';
+import { ApiRequestError } from '../../../core/i18n/error-translator';
 import {
   ATTACHMENT_ACCEPT,
   formatBytes,
@@ -969,7 +970,12 @@ export class ConversationViewPage implements OnInit, OnDestroy {
         if (result.ok) {
           resolve(result.messageId ?? `local-${Date.now()}`);
         } else {
-          reject(new Error(result.error || 'Failed to send message.'));
+          reject(
+            new ApiRequestError('Failed to send message.', {
+              ...(result.code !== undefined && { code: result.code }),
+              ...(result.error !== undefined && { serverMessage: result.error }),
+            }),
+          );
         }
       };
 
