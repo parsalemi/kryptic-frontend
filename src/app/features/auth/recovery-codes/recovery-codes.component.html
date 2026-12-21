@@ -1,16 +1,15 @@
 <section class="recovery">
-  <h3>{{ title() }}</h3>
-  <p class="intro">{{ intro() }}</p>
+  <h3>{{ title() || ('auth.recoveryCodes.title' | transloco) }}</h3>
+  <p class="intro">{{ intro() || ('auth.recoveryCodes.intro' | transloco) }}</p>
 
   <div class="alert alert-warning">
-    These codes are shown only once. If you lose them and your authenticator, you will not be able
-    to recover the account.
+    {{ 'auth.recoveryCodes.warning' | transloco }}
   </div>
 
   <ol class="codes max-sm:grid-cols-1">
     @for (code of codes(); track code) {
       <li>
-        <code>{{ code }}</code>
+        <code class="ltr-inline">{{ code }}</code>
       </li>
     }
   </ol>
@@ -18,11 +17,11 @@
   <div class="actions">
     <button type="button" class="btn btn-outline btn-sm btn-copy" (click)="copyAll()">
       <i class="pi pi-copy" aria-hidden="true"></i>
-      <span>{{ copied() ? 'Copied' : 'Copy all' }}</span>
+      <span>{{ (copied() ? 'common.copied' : 'auth.recoveryCodes.copyAll') | transloco }}</span>
     </button>
     <button type="button" class="btn btn-outline btn-sm btn-download" (click)="download()">
       <i class="pi pi-download" aria-hidden="true"></i>
-      <span>Download .txt</span>
+      <span>{{ 'auth.recoveryCodes.downloadTxt' | transloco }}</span>
     </button>
   </div>
 
@@ -32,6 +31,6 @@
 
   <button type="button" class="btn btn-primary" (click)="done()">
     <i class="pi pi-check" aria-hidden="true"></i>
-    <span>I've saved my codes</span>
+    <span>{{ 'auth.recoveryCodes.savedConfirm' | transloco }}</span>
   </button>
 </section>

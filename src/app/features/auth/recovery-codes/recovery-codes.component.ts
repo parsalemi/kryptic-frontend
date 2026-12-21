@@ -1,4 +1,6 @@
-import { Component, input, OnDestroy, output, signal } from '@angular/core';
+import { Component, inject, input, OnDestroy, output, signal } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LanguageService } from '../../../core/services/language.service';
 import { copyText } from '../../../core/utils/clipboard';
 
 /**
@@ -11,17 +13,17 @@ import { copyText } from '../../../core/utils/clipboard';
 @Component({
   selector: 'app-recovery-codes',
   standalone: true,
+  imports: [TranslocoPipe],
   templateUrl: './recovery-codes.component.html',
   styleUrl: './recovery-codes.component.scss',
 })
 export class RecoveryCodesComponent implements OnDestroy {
+  private readonly language = inject(LanguageService);
+
   readonly codes = input.required<string[]>();
   readonly username = input('');
-  readonly title = input('Save your recovery codes');
-  readonly intro = input(
-    'Each code can be used once to set a new password if you ever forget it. ' +
-      'Store them somewhere safe and offline.',
-  );
+  readonly title = input('');
+  readonly intro = input('');
   /** Emitted when the user confirms the codes are saved. */
   readonly finished = output<void>();
 
@@ -34,7 +36,7 @@ export class RecoveryCodesComponent implements OnDestroy {
     this.copyError.set('');
     const ok = await copyText(this.codes().join('\n'));
     if (!ok) {
-      this.copyError.set('Could not copy automatically. Select the codes and copy them manually.');
+      this.copyError.set(this.language.translate('auth.recoveryCodes.copyFailed'));
       return;
     }
     this.copied.set(true);
@@ -45,12 +47,19 @@ export class RecoveryCodesComponent implements OnDestroy {
   }
 
   download(): void {
+    const fileTitle = this.language.translate('auth.recoveryCodes.fileTitle');
     const header = this.username()
-      ? ['Kryptic recovery codes', `Account: ${this.username()}`, '']
-      : ['Kryptic recovery codes', ''];
+      ? [
+          fileTitle,
+          this.language.translate('auth.recoveryCodes.fileAccount', {
+            username: this.username(),
+          }),
+          '',
+        ]
+      : [fileTitle, ''];
     const text = [
       ...header,
-      'Each code can be used once to reset your password.',
+      this.language.translate('auth.recoveryCodes.fileNote'),
       '',
       ...this.codes(),
       '',

@@ -4,11 +4,11 @@
       <h2>Kryptic</h2>
       <p>
         @if (step() === 'identify') {
-          Recover your account with a backup code
+          {{ 'auth.recover.taglineIdentify' | transloco }}
         } @else if (step() === 'password') {
-          Choose a new password
+          {{ 'auth.recover.taglinePassword' | transloco }}
         } @else {
-          Password changed
+          {{ 'auth.recover.taglineDone' | transloco }}
         }
       </p>
     </div>
@@ -16,8 +16,7 @@
     @if (step() === 'identify') {
       <form [formGroup]="identifyForm" (ngSubmit)="verifyCode()">
         <p class="step-hint">
-          Enter your username and one of the one-time recovery codes you saved
-          when you set up the account.
+          {{ 'auth.recover.identifyHint' | transloco }}
         </p>
 
         @if (error()) {
@@ -25,12 +24,13 @@
         }
 
         <div class="field">
-          <label for="username">Username</label>
+          <label for="username">{{ 'auth.recover.usernameLabel' | transloco }}</label>
           <input
             id="username"
+            class="ltr-field"
             formControlName="username"
             type="text"
-            placeholder="alice"
+            [placeholder]="'auth.recover.usernamePlaceholder' | transloco"
             autocomplete="username"
             required
             minlength="3"
@@ -39,19 +39,19 @@
         </div>
 
         <div class="field">
-          <label for="recovery-code">Recovery code</label>
+          <label for="recovery-code">{{ 'auth.recover.recoveryCodeLabel' | transloco }}</label>
           <input
             id="recovery-code"
             formControlName="recoveryCode"
             type="text"
-            class="code-input"
+            class="code-input ltr-field"
             placeholder="ABCD-EFGH-IJKL"
             autocomplete="one-time-code"
             spellcheck="false"
             required
             maxlength="64"
           />
-          <span class="field-hint">Each code works once.</span>
+          <span class="field-hint">{{ 'auth.recover.recoveryCodeHint' | transloco }}</span>
         </div>
 
         <button
@@ -60,18 +60,18 @@
           [disabled]="loading() || identifyForm.invalid"
         >
           <i class="pi pi-arrow-right" aria-hidden="true"></i>
-          <span>{{ loading() ? 'Checking…' : 'Continue' }}</span>
+          <span>{{ (loading() ? 'auth.recover.checking' : 'common.continue') | transloco }}</span>
         </button>
       </form>
 
       <div class="auth-footer">
-        Remembered your password? <a [routerLink]="'/login'">Sign in</a>
+        {{ 'auth.recover.rememberedPassword' | transloco }}
+        <a [routerLink]="'/login'">{{ 'auth.recover.signIn' | transloco }}</a>
       </div>
     } @else if (step() === 'password') {
       <form [formGroup]="passwordForm" (ngSubmit)="resetPassword()">
         <p class="step-hint">
-          Recovery code accepted for <strong>{{ username() }}</strong>. Set a new
-          password for the account.
+          {{ 'auth.recover.codeAcceptedPrefix' | transloco }} <strong class="ltr-inline">{{ username() }}</strong>{{ 'auth.recover.codeAcceptedSuffix' | transloco }}
         </p>
 
         @if (error()) {
@@ -79,7 +79,7 @@
         }
 
         <div class="field">
-          <label for="password">New password</label>
+          <label for="password">{{ 'auth.recover.newPasswordLabel' | transloco }}</label>
           <input
             id="password"
             formControlName="password"
@@ -92,7 +92,7 @@
         </div>
 
         <div class="field">
-          <label for="confirmPassword">Repeat new password</label>
+          <label for="confirmPassword">{{ 'auth.recover.repeatNewPasswordLabel' | transloco }}</label>
           <input
             id="confirmPassword"
             formControlName="confirmPassword"
@@ -102,14 +102,12 @@
             required
           />
           @if (passwordMismatch) {
-            <div class="field-hint">Passwords do not match</div>
+            <div class="field-hint">{{ 'auth.recover.passwordMismatch' | transloco }}</div>
           }
         </div>
 
         <div class="alert alert-warning">
-          Saving signs out every other device. Encrypted messages on those
-          devices stay readable only there — the reset does not move your private
-          key.
+          {{ 'auth.recover.resetWarning' | transloco }}
         </div>
 
         <button
@@ -118,26 +116,24 @@
           [disabled]="loading() || passwordForm.invalid"
         >
           <i class="pi pi-save" aria-hidden="true"></i>
-          <span>{{ loading() ? 'Saving…' : 'Set new password' }}</span>
+          <span>{{ (loading() ? 'common.saving' : 'auth.recover.setNewPassword') | transloco }}</span>
         </button>
 
         <button type="button" class="btn-link" (click)="startOver()">
-          Use a different recovery code
+          {{ 'auth.recover.useDifferentCode' | transloco }}
         </button>
       </form>
     } @else {
       <div class="done">
         <div class="alert alert-success">
-          Your password was changed. Sign in with the new password and your
-          authenticator code.
+          {{ 'auth.recover.doneAlert' | transloco }}
         </div>
         <p class="step-hint">
-          The recovery code you used has been consumed. If you have codes left,
-          keep them somewhere safe.
+          {{ 'auth.recover.doneHint' | transloco }}
         </p>
         <a class="btn btn-primary btn-link-button" [routerLink]="'/login'">
           <i class="pi pi-sign-in" aria-hidden="true"></i>
-          <span>Go to sign in</span>
+          <span>{{ 'auth.recover.goToSignIn' | transloco }}</span>
         </a>
       </div>
     }

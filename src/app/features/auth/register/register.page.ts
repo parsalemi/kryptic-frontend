@@ -2,8 +2,10 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { saveKeyPair } from '../../../core/storage/indexed-db';
 import { TwoFactorSetup } from '../../../core/models/user';
 import { TwoFactorSetupComponent } from '../two-factor-setup/two-factor-setup.component';
@@ -25,7 +27,13 @@ type RegisterStep = 'details' | 'setup' | 'recovery';
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TwoFactorSetupComponent, RecoveryCodesComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TwoFactorSetupComponent,
+    RecoveryCodesComponent,
+    TranslocoPipe,
+  ],
   templateUrl: './register.html',
   styleUrl: './register.scss',
 })
@@ -34,6 +42,7 @@ export class RegisterPage {
   private readonly encryption = inject(EncryptionService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly language = inject(LanguageService);
 
   protected readonly form = this.fb.group(
     {
@@ -95,9 +104,7 @@ export class RegisterPage {
       this.registeredUsername.set(result.user.username);
       this.step.set('setup');
     } catch (err: unknown) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Registration failed. Please try again.',
-      );
+      this.error.set(this.language.errorMessage(err, 'errors.client.registrationFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -117,9 +124,7 @@ export class RegisterPage {
       this.recoveryCodes.set(recoveryCodes);
       this.step.set('recovery');
     } catch (err: unknown) {
-      this.setupError.set(
-        err instanceof Error ? err.message : 'Could not verify the code. Please try again.',
-      );
+      this.setupError.set(this.language.errorMessage(err, 'errors.client.verifyCodeRetry'));
     } finally {
       this.verifying.set(false);
     }

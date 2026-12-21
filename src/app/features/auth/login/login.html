@@ -4,13 +4,13 @@
       <h2>Kryptic</h2>
       <p>
         @if (step() === 'credentials') {
-          Sign in to your encrypted chat
+          {{ 'auth.login.taglineCredentials' | transloco }}
         } @else if (step() === 'code') {
-          Two-factor authentication
+          {{ 'auth.login.taglineCode' | transloco }}
         } @else if (step() === 'setup') {
-          Set up your authenticator
+          {{ 'auth.login.taglineSetup' | transloco }}
         } @else {
-          Save your one-time recovery codes
+          {{ 'auth.login.taglineRecovery' | transloco }}
         }
       </p>
     </div>
@@ -22,19 +22,20 @@
         }
 
         <div class="field">
-          <label for="username">Username</label>
+          <label for="username">{{ 'auth.login.usernameLabel' | transloco }}</label>
           <input
             id="username"
+            class="ltr-field"
             formControlName="username"
             type="text"
-            placeholder="alice"
+            [placeholder]="'auth.login.usernamePlaceholder' | transloco"
             autocomplete="username"
             required
           />
         </div>
 
         <div class="field">
-          <label for="password">Password</label>
+          <label for="password">{{ 'auth.login.passwordLabel' | transloco }}</label>
           <input
             id="password"
             formControlName="password"
@@ -48,21 +49,23 @@
 
         <button type="submit" class="btn btn-primary" [disabled]="loading() || form.invalid">
           <i class="pi pi-sign-in" aria-hidden="true"></i>
-          <span>{{ loading() ? 'Signing in...' : 'Sign in' }}</span>
+          <span>{{ (loading() ? 'auth.login.signingIn' : 'auth.login.signIn') | transloco }}</span>
         </button>
       </form>
 
       <div class="auth-footer">
-        Don't have an account? <a [routerLink]="'/register'">Create one</a>
+        {{ 'auth.login.noAccount' | transloco }}
+        <a [routerLink]="'/register'">{{ 'auth.login.createOne' | transloco }}</a>
       </div>
 
       <div class="auth-footer">
-        Forgot your password? <a [routerLink]="'/recover'">Recover your account</a>
+        {{ 'auth.login.forgotPassword' | transloco }}
+        <a [routerLink]="'/recover'">{{ 'auth.login.recoverAccount' | transloco }}</a>
       </div>
     } @else if (step() === 'code') {
       <form (ngSubmit)="submitCode()">
         <p class="step-hint">
-          Open Google Authenticator and enter the 6-digit code for your account.
+          {{ 'auth.login.codeHint' | transloco }}
         </p>
 
         @if (error()) {
@@ -70,15 +73,16 @@
         }
 
         <div class="field">
-          <label for="totp-code">Authenticator code</label>
+          <label for="totp-code">{{ 'auth.login.codeLabel' | transloco }}</label>
           <input
             id="totp-code"
+            class="ltr-field"
             name="totpCode"
             type="text"
             inputmode="numeric"
             autocomplete="one-time-code"
             maxlength="6"
-            placeholder="123456"
+            [placeholder]="'auth.login.codePlaceholder' | transloco"
             [value]="code()"
             (input)="onCodeInput($event)"
           />
@@ -90,11 +94,11 @@
           [disabled]="verifying() || code().length !== 6"
         >
           <i class="pi pi-check" aria-hidden="true"></i>
-          <span>{{ verifying() ? 'Verifying...' : 'Verify' }}</span>
+          <span>{{ (verifying() ? 'auth.login.verifying' : 'common.verify') | transloco }}</span>
         </button>
 
         <button type="button" class="btn btn-link" (click)="backToCredentials()">
-          Use a different account
+          {{ 'auth.login.useDifferentAccount' | transloco }}
         </button>
       </form>
     } @else if (twoFactor(); as setup) {
@@ -107,7 +111,7 @@
       />
 
       <button type="button" class="btn btn-link" (click)="backToCredentials()">
-        Use a different account
+        {{ 'auth.login.useDifferentAccount' | transloco }}
       </button>
     } @else if (step() === 'recovery') {
       <app-recovery-codes
