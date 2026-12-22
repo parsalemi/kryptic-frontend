@@ -95,8 +95,10 @@ repository. It starts PostgreSQL, the backend and this frontend together.
    ```
 
    Set at least `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_REFRESH_SECRET`,
-   `CORS_ORIGIN`, and (optionally) `ADMIN_USERNAME` / `ADMIN_PASSWORD` and
-   `FRONTEND_PORT` (default `80`); see the comments in `.env.example`.
+   `CORS_ORIGIN`, and (optionally) `ADMIN_USERNAME` / `ADMIN_PASSWORD`; see the
+   comments in `.env.example`. The parent Compose file defines no environment
+   variables itself; it loads this `.env` with `env_file` for postgres and the
+   backend. The frontend is published on host port `80`.
 
 2. Build and start from `kryptic/`:
 
@@ -108,7 +110,7 @@ repository. It starts PostgreSQL, the backend and this frontend together.
    `nginx:alpine` serving `dist/chat-frontend/browser`) and starts PostgreSQL,
    then the backend, then the frontend nginx container.
 
-3. Open `http://localhost` (or `http://localhost:<FRONTEND_PORT>`).
+3. Open `http://localhost`.
 
 4. Stop or reset from `kryptic/`:
 
@@ -148,7 +150,7 @@ published on host port 3000; if you use Compose, use Run method 1.)
 
    - **Local PostgreSQL (recommended for local dev):** start PostgreSQL 16 and
      create the `kryptic` database (see `../kryptic-backend/README.md` for the
-     `.env.development` setup), or
+     `.env.dev` setup), or
    - **Docker Compose full stack:** run `docker compose up -d --build` from
      `kryptic/` and open `http://localhost` instead of using `ng serve`
      (Compose starts the database, backend and frontend).
@@ -163,7 +165,7 @@ published on host port 3000; if you use Compose, use Run method 1.)
    ```sh
    cd ../kryptic-backend
    npm install
-   # Create .env.development (see backend README)
+   # Create .env.dev (see backend README)
    npm run migrate
    npm run dev
    ```
