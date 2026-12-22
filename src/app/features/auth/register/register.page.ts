@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { REPOSITORY_URL } from '../../../core/config/project-links';
 import { EncryptionService } from '../../../core/services/encryption.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
@@ -49,6 +50,7 @@ export class RegisterPage {
   protected readonly setupError = signal<string>('');
   protected readonly loading = signal<boolean>(false);
   protected readonly verifying = signal<boolean>(false);
+  protected readonly repositoryUrl = REPOSITORY_URL;
 
   protected readonly twoFactor = signal<TwoFactorSetup | null>(null);
   protected readonly registeredUsername = signal<string>('');

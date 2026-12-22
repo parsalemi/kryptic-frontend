@@ -1,0 +1,96 @@
+<div class="page about-page">
+  <div class="page-header">
+    <div class="header-copy">
+      <h1>{{ 'about.title' | transloco }}</h1>
+      <p class="header-subtitle">{{ 'about.subtitle' | transloco }}</p>
+    </div>
+    <div class="header-actions">
+      @if (auth.isAuthenticated()) {
+        <a class="btn btn-outline btn-sm" routerLink="/settings">
+          <i class="pi pi-arrow-left" aria-hidden="true"></i>
+          <span>{{ 'about.settingsLink' | transloco }}</span>
+        </a>
+      } @else {
+        <a class="btn btn-outline btn-sm" routerLink="/login">
+          <i class="pi pi-sign-in" aria-hidden="true"></i>
+          <span>{{ 'nav.login' | transloco }}</span>
+        </a>
+        <a class="btn btn-primary btn-sm" routerLink="/register">
+          <i class="pi pi-user-plus" aria-hidden="true"></i>
+          <span>{{ 'nav.signup' | transloco }}</span>
+        </a>
+      }
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>{{ 'about.protectionTitle' | transloco }}</h2>
+      <span class="badge online">{{ 'about.badge' | transloco }}</span>
+    </div>
+
+    <p class="about-intro">{{ 'about.intro' | transloco }}</p>
+
+    <ul class="about-list">
+      <li>
+        <strong>{{ 'about.messagesLabel' | transloco }}</strong>
+        {{ 'about.messagesText' | transloco }}
+      </li>
+      <li>
+        <strong>{{ 'about.keyExchangeLabel' | transloco }}</strong>
+        {{ 'about.keyExchangeText' | transloco }}
+      </li>
+      <li>
+        <strong>{{ 'about.yourKeysLabel' | transloco }}</strong>
+        {{ 'about.yourKeysText' | transloco }}
+      </li>
+      <li>
+        <strong>{{ 'about.yourAccountLabel' | transloco }}</strong>
+        {{ 'about.yourAccountText' | transloco }}
+      </li>
+      <li>
+        <strong>{{ 'about.serverSeesLabel' | transloco }}</strong>
+        {{ 'about.serverSeesText' | transloco }}
+      </li>
+    </ul>
+
+    <h3 class="about-heading">{{ 'about.shouldHeading' | transloco }}</h3>
+    <ul class="about-list">
+      <li>{{ 'about.shouldPassword' | transloco }}</li>
+      <li>{{ 'about.shouldSaveCodes' | transloco }}</li>
+      <li>{{ 'about.shouldBackupKey' | transloco }}</li>
+      <li>{{ 'about.shouldRotate' | transloco }}</li>
+      <li>{{ 'about.shouldLogout' | transloco }}</li>
+    </ul>
+
+    <h3 class="about-heading danger">{{ 'about.neverHeading' | transloco }}</h3>
+    <ul class="about-list">
+      <li>{{ 'about.neverShare' | transloco }}</li>
+      <li>{{ 'about.neverPaste' | transloco }}</li>
+      <li>{{ 'about.neverClear' | transloco }}</li>
+      <li>{{ 'about.neverLose' | transloco }}</li>
+    </ul>
+  </section>
+
+  <section class="card github-card">
+    <div class="card-header">
+      <h2>
+        <i class="pi pi-github" aria-hidden="true"></i>
+        {{ 'about.githubTitle' | transloco }}
+      </h2>
+    </div>
+    <p class="about-intro">{{ 'about.githubDescription' | transloco }}</p>
+    <a
+      class="btn btn-outline github-link"
+      [href]="repositoryUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      [attr.aria-label]="'about.githubAria' | transloco"
+    >
+      <i class="pi pi-github" aria-hidden="true"></i>
+      <span>{{ 'about.githubLink' | transloco }}</span>
+      <i class="pi pi-external-link" aria-hidden="true"></i>
+    </a>
+    <p class="github-url technical">{{ repositoryDisplayUrl }}</p>
+  </section>
+</div>

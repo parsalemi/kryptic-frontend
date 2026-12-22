@@ -24,6 +24,11 @@ export const routes: Routes = [
       import('./features/auth/recover/recover.page').then((m) => m.RecoverPage),
   },
   {
+    path: 'about',
+    loadComponent: () =>
+      import('./features/about/about.page').then((m) => m.AboutPage),
+  },
+  {
     path: 'admin',
     canActivate: [adminGuard],
     loadComponent: () =>

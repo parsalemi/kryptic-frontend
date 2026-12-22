@@ -18,65 +18,6 @@
     </div>
 
     @if (step() === 'details') {
-      <details class="crypto-brief">
-        <summary class="max-sm:text-[0.875rem]">{{ 'auth.register.briefSummary' | transloco }}</summary>
-        <div class="brief-body max-sm:px-[0.875rem] max-sm:pt-[0.75rem] max-sm:pb-4">
-          <p>
-            {{ 'auth.register.briefIntro' | transloco }}
-          </p>
-
-          <ul>
-            <li>
-              <strong>{{ 'auth.register.briefMessagesLabel' | transloco }}</strong>
-              {{ 'auth.register.briefMessagesText' | transloco }}
-            </li>
-            <li>
-              <strong>{{ 'auth.register.briefKeyExchangeLabel' | transloco }}</strong>
-              {{ 'auth.register.briefKeyExchangeText' | transloco }}
-            </li>
-            <li>
-              <strong>{{ 'auth.register.briefYourKeysLabel' | transloco }}</strong>
-              {{ 'auth.register.briefYourKeysText' | transloco }}
-            </li>
-            <li>
-              <strong>{{ 'auth.register.briefYourAccountLabel' | transloco }}</strong>
-              {{ 'auth.register.briefYourAccountText' | transloco }}
-            </li>
-            <li>
-              <strong>{{ 'auth.register.briefServerSeesLabel' | transloco }}</strong>
-              {{ 'auth.register.briefServerSeesText' | transloco }}
-            </li>
-          </ul>
-
-          <p class="brief-heading">{{ 'auth.register.briefShouldDoHeading' | transloco }}</p>
-          <ul>
-            <li>{{ 'auth.register.briefShouldPassword' | transloco }}</li>
-            <li>{{ 'auth.register.briefShouldSaveCodes' | transloco }}</li>
-            <li>
-              {{ 'auth.register.briefShouldBackupKey' | transloco }}
-            </li>
-            <li>
-              {{ 'auth.register.briefShouldRotate' | transloco }}
-            </li>
-            <li>{{ 'auth.register.briefShouldLogout' | transloco }}</li>
-          </ul>
-
-          <p class="brief-heading danger">{{ 'auth.register.briefNeverHeading' | transloco }}</p>
-          <ul>
-            <li>
-              {{ 'auth.register.briefNeverShare' | transloco }}
-            </li>
-            <li>{{ 'auth.register.briefNeverPaste' | transloco }}</li>
-            <li>
-              {{ 'auth.register.briefNeverClear' | transloco }}
-            </li>
-            <li>
-              {{ 'auth.register.briefNeverLose' | transloco }}
-            </li>
-          </ul>
-        </div>
-      </details>
-
       <form [formGroup]="form" (ngSubmit)="submit()">
         @if (error()) {
           <div class="alert alert-error">{{ error() }}</div>
@@ -154,5 +95,22 @@
         (finished)="finishRegistration()"
       />
     }
+
+    <div class="auth-meta">
+      <a class="auth-meta-link" routerLink="/about">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <span>{{ 'about.title' | transloco }}</span>
+      </a>
+      <a
+        class="auth-meta-link"
+        [href]="repositoryUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        [attr.aria-label]="'about.githubAria' | transloco"
+      >
+        <i class="pi pi-github" aria-hidden="true"></i>
+        <span>{{ 'about.githubLink' | transloco }}</span>
+      </a>
+    </div>
   </div>
 </div>

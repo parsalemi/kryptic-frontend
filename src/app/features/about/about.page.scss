@@ -1,0 +1,88 @@
+.about-page {
+  max-width: 760px;
+}
+
+.header-copy {
+  min-width: 0;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+.header-subtitle {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.about-intro {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.about-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+
+.about-list li {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.about-list li strong {
+  color: var(--text-soft);
+}
+
+.about-heading {
+  margin: 1.4rem 0 0;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.about-heading.danger {
+  color: var(--text-error);
+}
+
+.github-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.github-card .card-header {
+  margin-bottom: 0;
+}
+
+.github-card .card-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.github-link {
+  text-decoration: none;
+}
+
+.github-link i {
+  font-size: 0.95rem;
+}
+
+.github-url {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
