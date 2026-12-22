@@ -1,402 +1,297 @@
-# Kryptic Frontend - End-to-End Encrypted Chat
+# Kryptic Frontend
 
-Angular 22 frontend for the Kryptic encrypted chat app. It works with the
-backend in `../kryptic-backend` (Express + Socket.io + PostgreSQL).
+Angular 22 single-page frontend for the Kryptic end-to-end encrypted chat app.
+It works with the backend in [`../kryptic-backend`](../kryptic-backend/README.md)
+(Express + Socket.IO + PostgreSQL).
 
-```
-kryptic/                         <- parent folder (hold docker-compose.yml here)
+```text
+kryptic/                         <- parent folder (holds docker-compose.yml)
 ├── docker-compose.yml           <- runs postgres + backend + frontend together
-├── kryptic-backend/             <- backend (Express, Socket.io, PostgreSQL)
+├── kryptic-backend/             <- backend (Express, Socket.IO, PostgreSQL)
 └── kryptic-frontend/            <- this Angular app
 ```
 
-## How the encryption works (client-side)
+## What this app does
 
-Messages are encrypted **before they leave the browser**; the server only ever
-stores ciphertext and cannot read them.
+Messages and attachments are encrypted **before they leave the browser**; the
+backend only ever stores ciphertext and public keys.
 
-* Hybrid encryption, mirroring the backend:
-  * **Content** — AES-256-GCM with a random per-message session key + IV.
-  * **Session key** — RSA-4096 OAEP/SHA-256, wrapped with the recipient's public key.
-* Each user generates an RSA key pair at registration. The **public key** is sent
-  to the backend; the **private key never leaves the browser** (stored in
-  IndexedDB, keyed per user id).
-* To send a message: encrypt text with AES, wrap the AES key with the
-  recipient's RSA public key, send `{content, sessionKey, iv, authTag}`.
-* The same session key is also wrapped for the **sender** (`senderKey`), so your
-  own message history can be decrypted after a reload.
-* To receive: unwrap the session key with your private key, then decrypt the
-  AES content.
-* At login the app also makes sure a key pair exists locally and publishes its
-  public key, which repairs accounts created before keys were uploaded.
+- **Hybrid encryption:** message content is encrypted with AES-256-GCM using a
+  random per-message session key and IV; the session key is wrapped with the
+  recipient's RSA-4096 public key (OAEP/SHA-256). A second copy is wrapped for
+  the sender (`senderKey`) so they can read their own history.
+- **Key storage:** each user gets an RSA key pair at registration. The public
+  key is sent to the backend; the private key never leaves the browser and is
+  stored in IndexedDB keyed by user id. The account page shows the key
+  fingerprint and can back up/restore the key.
+- **Authentication:** username-only accounts with Google Authenticator (TOTP)
+  2FA. Registration shows a QR code plus copyable Base32 setup key; login asks
+  for a 6-digit code after the password step.
+- **Encrypted attachments:** up to 10 files per send, up to 50 MB each. The file
+  is encrypted in the browser with a fresh AES-256-GCM key/IV and only the
+  ciphertext is uploaded. The attachment key/name/MIME travel inside the
+  encrypted message envelope. Supported allowlisted types include images,
+  audio, video, text/markdown/CSV/JSON/XML/log, PDF, Office/OpenDocument, EPUB
+  and common archives; executables/scripts/HTML/unknown types are rejected.
+- **Resend requests:** if a recipient's browser no longer holds the private key
+  for old messages, they can ask the sender to re-encrypt and resend for their
+  current public key; the sender can review, resend or dismiss requests.
+- **Other features:** conversation list/view with real-time messaging and
+  presence, in-app image viewer, `/crypto` client-side encryption/decryption
+  toolbox for messages and files, settings for account/preferences/language,
+  eight colour themes, four animated backgrounds (with reduced-motion support),
+  English/Farsi localization with RTL, and admin views for users/messages.
 
-### Key storage and recovery
+## How encryption works (short version)
 
-* The private key is stored in **IndexedDB, keyed by user id**, so two accounts
-  used in the same browser keep separate keys.
-* The backend stores only the public key. **My Account** shows its SHA-256
-  fingerprint and whether this browser holds the matching private key.
-* A stored pair is only used when its public half matches the backend key, so a
-  stale pair is never silently used to decrypt the wrong messages.
-* If you sign in on a browser without the private key (another device, cleared
-  site data, or a private window), the account page reports **missing** and
-  messages encrypted for it show `[unable to decrypt]`. In a conversation the
-  app shows a recovery banner: **Restore key from backup** (opens My Account at
-  `#restore-key`) or **Generate new key pair**. Generating replaces the public
-  key and deletes the previous local key; messages encrypted for the old key
-  can never be recovered, but the new key lets you read newly encrypted
-  messages again.
-* After a usable current key exists, unreadable incoming messages from a sender
-  are grouped in a banner (*N messages from … can't be read (old key)*) with
-  **Ask to resend all**, and each unreadable bubble has its own **Ask to
-  resend** action. The recipient must have a public key before asking
-  (`POST /api/messages/:id/resend-request`). Requests are persisted in the
-  backend, so they reach the sender live if online and appear in the sender's
-  Conversations inbox, conversation view, and navbar badge when they return.
-* The sender reviews each request with a decrypted preview of their own copy
-  (`sender_key` + private key) and chooses **Resend** (decrypt own copy,
-  re-encrypt for the recipient's current public key fetched fresh from the
-  backend, send as a new message tagged `resent_from_message_id`, displayed as
-  **Resent**) or **Not now**. If the sender's browser no longer holds the key
-  that can decrypt their original, the request offers **Type it again** to
-  focus the composer instead. A resend marks pending requests as `sent` and
-  notifies both sides live; a dismissed request leaves the old bubble
-  requestable again.
-* Messages are always encrypted with the recipient's **current** public key,
-  fetched from the backend at send time. A key change therefore applies
-  immediately, even to conversations that were already open elsewhere.
+1. At registration the browser generates an RSA key pair (Web Crypto API) and
+   sends only the public key to the backend.
+2. To send, the browser encrypts the content with AES-256-GCM using a random
+   session key + IV, wraps the session key with the recipient's current RSA
+   public key (fetched at send time) and with the sender's own public key, then
+   sends the encrypted envelope.
+3. To receive, the browser unwraps the session key with its local private key
+   (from IndexedDB) and decrypts the content.
+4. A stored key pair is only used when its public half matches the backend key,
+   so a stale local key is never silently used for the wrong account.
+5. Resent messages are re-encrypted for the recipient's current public key and
+   tagged with `resent_from_message_id`; attachment resends reuse the sender's
+   uploaded file id.
 
-### Authentication and two-factor setup
+## Prerequisites
 
-* Accounts are **username-only**: no email address is collected or stored.
-  Registration asks for a username and password, generates the RSA key pair and
-  sends only the public key.
-* Registration immediately shows the **Google Authenticator** enrolment step: a
-  scannable QR code **and** the Base32 setup key with a Copy button, so an app
-  on the same device can be configured manually.
-* Login asks for the username and password, then a **6-digit TOTP code**. The
-  backend returns a short-lived challenge token after the password step and only
-  issues access/refresh tokens once the code is verified. A valid code is also
-  required if a registration was abandoned before enrolment finished: signing in
-  resumes the QR/key setup instead of granting access.
+- Node.js 22+ and npm (the project declares `npm@11.13.0` as package manager).
+- A running Kryptic backend and PostgreSQL database for the app to talk to.
+- Docker Desktop or Docker Engine with Compose v2 if using the Docker path.
 
-### Encrypted attachments (documents, images, audio, video)
+## Configuration
 
-Chat attachments use the same model, with a second layer for the file bytes.
-The composer's **Choose file** picker accepts a safe allowlist of formats:
-images, audio, video, text/markdown/CSV/JSON/XML/log files, PDFs, Microsoft
-Office and OpenDocument files, EPUB, and common ZIP/TAR/GZIP/7z/RAR archives.
-Executables, scripts, HTML pages and unknown extensions are rejected and
-listed with a clear validation message. All selected files are queued with
-preview, size and remove controls before sending.
+Frontend runtime configuration lives in
+[`src/app/core/config/app-config.ts`](src/app/core/config/app-config.ts):
 
-1. The file is encrypted in the browser with a **fresh AES-256-GCM key + IV**.
-2. Only the resulting **ciphertext** is uploaded (`POST /api/media?type=…`);
-   the server stores it as an opaque blob and never sees the file or its key.
-3. The attachment key, IV, MIME type, file name and size are placed in a
-   versioned JSON envelope (`{ v: 2, text, media }`) which is then encrypted as
-   normal message content. The recipient gets the attachment key only by
-   decrypting the message.
-4. On render, the client downloads the ciphertext (`GET /api/media/:id`),
-   decrypts it locally and shows a Blob URL. Only the two participants of the
-   message can download a file; anyone else gets a 404.
-5. Clicking an image opens it in an in-app full-screen viewer (no new page).
-   When the conversation has several images, arrows, the counter and the
-   keyboard left/right keys move between them; Escape or the close button
-   returns to the chat.
-6. Up to 10 files can be queued and sent together. Each file becomes its own
-   encrypted message (so ordering and receipts stay per attachment); the
-   caption applies to the first attachment. Images, video and audio render
-   inline; generic files show a download card that saves the decrypted bytes.
+- `apiBase: '/api'` and `socketPath: '/socket.io'` - relative paths, so the app
+  uses the same origin and does not need a hardcoded backend URL or env file.
+- Token storage keys and a 60-second access-token expiry buffer.
 
-Attachments are capped at 50 MB. The backend stores them under
-`uploads/media/<uploaderId>/` (not publicly served), links them to the message
-row, and deletes the file together with the message when it expires. Messages
-are permanently removed from the database 30 minutes after they are read, or
-7 days after they are sent if still unread; pending resend requests keep their
-source message until resolved. Resending an attachment message reuses the sender's
-existing uploaded file (same `mediaId`/`mediaType`) on the new resent message
-row; the file is kept while any active message still references it.
+Forwarding is handled by:
 
-Backend routes consumed (see `../kryptic-backend`), all mounted under `/api`:
+- **Dev server:** [`proxy.conf.json`](proxy.conf.json) forwards `/api` and
+  `/socket.io` (including WebSocket upgrade) to `http://localhost:3000`.
+- **Production nginx:** [`nginx.conf`](nginx.conf) serves the built SPA and
+  proxies `/api/`, `/uploads/`, `/socket.io/` and `/health` to
+  `http://backend:3000`, with SPA fallback to `index.html`.
 
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| POST | `/api/auth/register` | register with username + `public_key`; returns TOTP enrolment material |
-| POST | `/api/auth/login` | username + password; returns a 2FA challenge (tokens only after TOTP) |
-| POST | `/api/auth/2fa/verify` | finish login with a 6-digit authenticator code |
-| POST | `/api/auth/2fa/enable` | confirm first code, enable 2FA and sign in |
-| POST | `/api/auth/refresh` | refresh access token |
-| POST | `/api/auth/logout` | revoke refresh token |
-| GET | `/api/users/me` | own profile |
-| PUT | `/api/users/me` | update profile / backfill `public_key` |
-| GET | `/api/users/:id/public-key` | recipient public key |
-| GET | `/api/users/search?username=` | find a user |
-| GET | `/api/messages/conversations` | latest message per contact |
-| GET | `/api/messages/:userId` | message history |
-| GET | `/api/messages/unread` | unread messages |
-| POST | `/api/messages/:id/read` | mark read |
-| POST | `/api/messages/:id/resend-request` | recipient asks sender to resend an unreadable message |
-| GET | `/api/messages/resend-requests` | pending resend requests waiting for the sender (includes source message) |
-| GET | `/api/messages/resend-requests/requested` | resend requests created by the recipient (for bubble status) |
-| POST | `/api/messages/resend-requests/:requestId/dismiss` | sender declines a pending resend request |
-| POST | `/api/media?type=` | upload encrypted attachment bytes |
-| GET | `/api/media/:id` | download encrypted attachment bytes |
+## Run method 1 - Full stack with Docker Compose (recommended)
 
-Socket.io (default namespace `/`, authenticated via `auth:{token}`):
-client → server `join_conversation`, `send_message` (optional
-`resentFromMessageId`), `mark_read`, `typing_start/stop`; server → client
-`message_received`, `new_message`, `presence_update`, `message_read`,
-`resend_requested`, `resend_request_resolved`.
+The Compose file lives in the parent `kryptic/` folder, one level above this
+repository. It starts PostgreSQL, the backend and this frontend together.
 
-> **Socket path gotcha:** connect with `io({ path: '/socket.io', auth })`.
-> `io('/socket.io')` treats the argument as a *namespace* and fails with
-> "Invalid namespace".
+1. From `kryptic/`, create the Compose environment file and edit it:
 
-## Crypto tools (`/crypto`)
-
-`/crypto` is a client-side toolbox for encrypting and decrypting messages and
-files for another Kryptic user.
-
-* **Encrypt** takes a message textarea or a **Choose file** picker. Any file
-  format is accepted for local encryption (text, media, archives and binary
-  files included), up to 50 MB, and encrypted as raw bytes. The recipient's
-  RSA-4096 public key wraps a fresh AES-256-GCM session key; the displayable
-  format keeps the standard `kryptic-encrypted-message` JSON envelope for text
-  and uses a `kryptic-encrypted-file` v1 envelope for files (file name, MIME
-  type, byte size, ciphertext, wrapped session key, IV and auth tag). File
-  name/MIME/size are also authenticated as AES-GCM additional data, so metadata
-  tampering fails decryption. File results are downloaded as `<name>.kryptic`
-  JSON blocks; message results can be copied as JSON.
-* **Decrypt** accepts either a pasted encrypted block or a **Choose file**
-  picker for a `.kryptic`/encrypted JSON file. It uses the signed-in account's
-  private key already stored in IndexedDB (never uploaded or exported), checks
-  the envelope and file size, and shows text in the output box or offers a
-  download for decrypted files. Nothing on this page is uploaded to the
-  server, and files are not opened automatically.
-
-## Themes, backgrounds, and preferences
-
-Settings live under `/settings` (the hub with links, short descriptions, and a
-language picker for **Account**, **Preferences**, and **Language**):
-
-* `/account` — profile, avatar, password, recovery codes, and encryption-key
-  backup/restore.
-* `/settings/preferences` — everything visual:
-  * **Eight colour themes**: the original `Violet Cipher`, default `Cipher
-    Terminal`, `Arctic Ledger`, `Ember Vault`, plus `Abyssal Tide` (deep teal),
-    `Sakura Paper` (soft blush), `Moss & Parchment` (warm earthy), and
-    `Obsidian Noir` (monochrome with crimson). Each card reports its measured
-    WCAG contrast, and every palette passes AA (`src/app/core/utils/contrast.spec.ts`).
-  * **Four animated backgrounds**: `Cipher Rain` (default animated encrypted
-    characters), `Aurora Veil`, `Pulse Grid`, and `Cipher Orbits`. All four are
-    optimized compositor-only CSS animations (transform/opacity on a few layers,
-    no canvas or per-frame JavaScript), pause while the browser tab is hidden,
-    drop secondary layers on low-memory devices, and stop under
-    `prefers-reduced-motion`.
-  * **Animate background** switch: one on/off control that applies to whichever
-    background is selected. Turning it off hides the decorative layer for all
-    styles without changing the chosen theme or background; page transitions
-    stay governed by the system reduced-motion setting.
-
-Theme, background style, and motion preferences are stored per browser in
-`localStorage` (`kryptic.theme`, `kryptic.background.id`, and
-`kryptic.background`). The inline script in `src/index.html` applies the saved
-theme before Angular boots to avoid a palette flash.
-
-## Languages and right-to-left support
-
-The interface ships in **English** (LTR) and **Farsi/Persian** (RTL). The
-language selector lives on `/settings` below the Preferences card and stores
-the choice per browser in `localStorage` (`kryptic.language`); routes never
-carry a locale prefix. The inline script in `src/index.html` applies the saved
-`lang` and `dir` before Angular boots, and `LanguageService` loads the locale
-before the first route renders.
-
-* **Translations** use [Transloco](https://jsverse.github.io/transloco/)
-  (`@jsverse/transloco`), loaded over HTTP from `public/i18n/en.json` and
-  `public/i18n/fa.json`. Templates use the `transloco` pipe; TypeScript calls
-  `LanguageService.translate(key, params)`. To add a language, add its entry
-  in `src/app/core/i18n/languages.ts` (id, locale, direction, native label),
-  register it in `availableLangs` in `src/app/app.config.ts`, and add the
-  matching JSON file. `src/app/core/i18n/locales.spec.ts` checks that every
-  locale has the same keys and interpolation placeholders and no empty values.
-* **Numbers** use localized digits (Persian `۰-۹`, with `٬`/`٫` separators)
-  via `Intl.NumberFormat` and the impure `localNumber` pipe /
-  `LanguageService.formatNumber`. Existing date formats are unchanged; only
-  their digits are localized.
-* **Backend errors** stay in English on the server. The frontend maps known
-  backend messages and fallback keys through `src/app/core/i18n/error-translator.ts`
-  and `LanguageService.errorMessage(...)`, so Farsi users see translated
-  errors without changing the backend. Unknown messages fall back to the
-  localized generic error instead of leaking English text.
-* **RTL layout** is automatic: physical CSS rules are converted to logical
-  properties (`inset-inline-*`, `margin-inline-*`, `text-align: start`, …)
-  and the remainder is flipped at build time by `postcss-rtlcss`
-  (`.postcssrc.json`, combined `[dir]` mode after Tailwind). Wrap technical
-  content that must remain LTR with `.ltr-inline` (inline values such as
-  usernames, fingerprints, keys, codes) or `.ltr-field` (editable technical
-  inputs/blocks). `Vazirmatn` (SIL OFL, bundled in `public/fonts/vazirmatn/`)
-  is used for Farsi text.
-
-## Running locally (without Docker)
-
-1. Start the backend (from `../kryptic-backend`):
    ```sh
-   npm run dev        # needs PostgreSQL running on localhost:5432
+   cd ..
+   cp .env.example .env
+   # Windows PowerShell: Copy-Item .env.example .env
    ```
-2. Start the frontend:
+
+   Set at least `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_REFRESH_SECRET`,
+   `CORS_ORIGIN`, and (optionally) `ADMIN_USERNAME` / `ADMIN_PASSWORD` and
+   `FRONTEND_PORT` (default `80`); see the comments in `.env.example`.
+
+2. Build and start from `kryptic/`:
+
    ```sh
-   npm start          # ng serve with proxy.conf.json -> http://localhost:3000
+   docker compose up -d --build
    ```
-3. Open http://localhost:4200
 
-The `proxy.conf.json` forwards `/api` and `/socket.io` to the backend so the
-frontend is CORS-free in dev too.
+   Compose builds this app with `Dockerfile` (Node 22 build stage ->
+   `nginx:alpine` serving `dist/chat-frontend/browser`) and starts PostgreSQL,
+   then the backend, then the frontend nginx container.
 
-## Running everything with Docker Compose (single command)
+3. Open `http://localhost` (or `http://localhost:<FRONTEND_PORT>`).
 
-The compose file lives in the **parent** `kryptic/` folder, one level above the
-separate backend and frontend projects. All environment values (database
-credentials, JWT secrets, bootstrap super-admin login, ports) come from a single
-`.env` file there; copy the template first:
+4. Stop or reset from `kryptic/`:
 
-```sh
-cd ..                      # -> kryptic/
-cp .env.example .env       # first run only; then edit .env
-docker compose up -d --build
-```
+   ```sh
+   docker compose down      # stop, keep database and uploads
+   docker compose down -v   # stop and delete database and uploads volumes
+   ```
 
-Set at least `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_REFRESH_SECRET`,
-`ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` before starting (see the
-comments in `.env.example`). Then open http://localhost (or
-`http://localhost:<FRONTEND_PORT>`).
+Only the frontend is published on the host; backend and database stay on the
+internal `kryptic-network`, so this does not clash with a local dev backend on
+port `3000`. The browser talks to nginx on the same origin, which proxies API
+and Socket.IO requests to the backend container.
 
-To stop:
-```sh
-docker compose down
-```
+### Updating the Docker stack
 
-### Updating `.env` or the code later
-
-From the `kryptic/` folder, edit `.env` (or pull the new code) and run:
+After editing `.env` or pulling new code, re-run from `kryptic/`:
 
 ```sh
 docker compose up -d --build
 ```
 
-`docker compose up -d` recreates containers so updated `.env` values take
-effect; `docker compose restart` does **not** reload `.env`. Changing
-`ADMIN_PASSWORD` updates the bootstrap super admin's password on the next
-backend start (and invalidates old tokens). Changing `ADMIN_USERNAME` promotes
-the new account to `super_admin` and demotes the previous one to a regular
-`admin`. `ADMIN_USERNAME` / `ADMIN_PASSWORD` can be any credentials you choose
-(username 3-50 characters, password at least 8).
-`POSTGRES_PASSWORD` is only applied when the database volume is first created:
-use `docker compose down -v` (wipes data) or update the password inside
-PostgreSQL if you change it later.
+`docker compose up -d` recreates containers so updated `.env` values apply;
+`docker compose restart` does not reload `.env`. `POSTGRES_PASSWORD` only takes
+effect when the database volume is first created (use `docker compose down -v`
+to wipe data or update the PostgreSQL role password). Changing
+`ADMIN_USERNAME` / `ADMIN_PASSWORD` updates the bootstrap super admin on the
+next backend start.
 
-### How docker-compose works from a different folder
+## Run method 2 - Local development with `npm start`
 
-Docker Compose resolves every **relative path** (build context, volumes, and
-the `.env` file it loads automatically) relative to the folder that **contains
-the compose file** - here `kryptic/` - **not** relative to the folder you run
-the command from. The compose file sits next to the two project folders, so it
-is intentionally outside both git repositories.
+Use this to run the Angular dev server with hot reload. The dev server proxies
+API/socket requests to `http://localhost:3000`, so the backend must be running
+**on the host** at that address. (The Compose backend is internal-only and not
+published on host port 3000; if you use Compose, use Run method 1.)
 
-So `docker compose up` uses:
+1. Start the database first. Either:
 
-* `build: context: ./kryptic-backend` -> `kryptic/kryptic-backend`
-* `build: context: ./kryptic-frontend` -> `kryptic/kryptic-frontend`
-* `volumes: - postgres_data:/var/lib/postgresql/data`
+   - **Local PostgreSQL (recommended for local dev):** start PostgreSQL 16 and
+     create the `kryptic` database (see `../kryptic-backend/README.md` for the
+     `.env.development` setup), or
+   - **Docker Compose full stack:** run `docker compose up -d --build` from
+     `kryptic/` and open `http://localhost` instead of using `ng serve`
+     (Compose starts the database, backend and frontend).
 
-All three services share the `kryptic-network` bridge, so they reach each other
-by service name. Inside the network the frontend reaches the backend at
-`http://backend:3000`; the backend reaches PostgreSQL at `postgres:5432`
-(that's why the compose overrides `DB_HOST=postgres` - inside Docker,
-`localhost` would mean the container itself).
+   For host-run backend development with a Docker-only database, a standalone
+   `postgres:16-alpine` container publishing `5432:5432` can be used; see the
+   backend README's local development section.
 
-The frontend (nginx) proxies `/api` and `/socket.io` to the backend container,
-so the browser talks to the frontend on the same origin - no CORS issues.
+2. Install and start the backend in `../kryptic-backend` (if not already
+   running):
 
-Only the frontend is published (`http://localhost:80` by default). Backend and
-database stay on the internal network, so the stack does not clash with a
-local dev server or database. The backend container applies migrations on
-start, and the bootstrap super admin configured through `.env` is created/promoted
-before the API starts accepting requests. Missing required values stop Compose
-with a `Set ... in kryptic/.env` message instead of falling back to hardcoded
-credentials.
+   ```sh
+   cd ../kryptic-backend
+   npm install
+   # Create .env.development (see backend README)
+   npm run migrate
+   npm run dev
+   ```
 
-To wipe the database and start over:
+   The backend should answer at `http://localhost:3000`.
 
-```sh
-docker compose down -v
-```
+3. In a new terminal, install and start the frontend from `kryptic-frontend/`:
+
+   ```sh
+   npm install
+   npm start
+   ```
+
+   `npm start` runs `ng serve` with `proxy.conf.json`; open
+   `http://localhost:4200`. Requests to `/api` and `/socket.io` are forwarded to
+   `http://localhost:3000`, so no CORS configuration is needed in development.
+
+## Run method 3 - Production build (`npm run build`)
+
+1. Install dependencies:
+
+   ```sh
+   npm install
+   ```
+
+2. Build the production bundle:
+
+   ```sh
+   npm run build
+   ```
+
+   The static build is written to `dist/chat-frontend/browser` (production
+   configuration is the default, including output hashing and the service
+   worker). `npm run watch` runs a development watch build.
+
+3. Serve the bundle with nginx using the included `nginx.conf` (the Dockerfile
+   does this automatically and proxies `/api`, `/uploads`, `/socket.io` and
+   `/health` to `backend:3000`). For a manually served deployment, your web
+   server must provide SPA fallback to `index.html` and forward API/socket
+   requests to the backend; the Docker Compose path is the supported
+   out-of-the-box production setup.
 
 ## Testing
 
 ```sh
-npm test           # unit tests (vitest via ng test)
-npm run test:e2e   # protocol e2e against http://localhost:3000
-E2E_BASE=http://localhost npm run test:e2e   # ...or the Docker stack
+npm test                              # ng test (watch mode, Vitest)
+npx ng test --watch=false             # single run, CI-friendly
+npm run test:e2e                      # protocol e2e against http://localhost:3000
+E2E_BASE=http://localhost npm run test:e2e   # against the Docker stack via nginx
 ```
 
-The e2e script creates throwaway users each run and is safe to repeat.
+- `npm run test:e2e` runs [`scripts/e2e-protocol.mjs`](scripts/e2e-protocol.mjs),
+  which exercises the auth/encryption/media/resend protocol against a running
+  backend. It creates throwaway users each run and is safe to repeat. On
+  Windows PowerShell set the base URL with
+  `$env:E2E_BASE = "http://localhost"; npm run test:e2e`.
+- The full unit-test suite can occasionally time out during RSA key generation
+  under heavy CPU load; rerun the affected spec standalone if that happens.
 
-## Branch strategy
+## Scripts
 
-`master` is never touched directly. `main` is the integration branch. Each area
-of work was developed on its own feature branch and merged into `main`:
+| Command | Purpose |
+|---|---|
+| `npm start` | Angular dev server (`ng serve`) on `http://localhost:4200` with `proxy.conf.json` |
+| `npm run build` | Production build to `dist/chat-frontend/browser` |
+| `npm run watch` | Development build in watch mode |
+| `npm test` | Angular unit tests with Vitest (`ng test`, watch mode) |
+| `npm run test:e2e` | Protocol e2e script against `http://localhost:3000` (or `E2E_BASE`) |
+| `npm run ng -- <args>` | Run Angular CLI commands directly |
 
-* `feature/infrastructure` — docker-compose, Dockerfile, nginx proxy, core
-  layer (config, models, services, guards, interceptors, storage)
-* `feature/auth` — login/register, RSA key pair generation
-* `feature/user-profile` — user search + account page
-* `feature/chat` / `feature/chat-real` — conversation list, conversation view,
-  real-time encrypted messaging
-* `feature/frontend-rebuild` — clean rewrite of the rendering layer for
-  reliable, Signal-based state
-* `feature/encrypted-media` — client-side media encryption, upload/download,
-  attachment rendering and secure storage
-* `feature/image-viewer` — in-app full-screen image viewer with gallery
-  navigation and keyboard support
-* `feature/multi-file-send` — queue and send up to 10 attachments in one batch
-* `feature/username-totp` — username-only accounts with mandatory Google
-  Authenticator (TOTP) enrolment at registration and on every login; QR code
-  plus copyable setup key
+## Project structure
 
-The backend mirrors this on its own `main` branch.
-
-## Project structure (frontend)
-
-```
+```text
 src/
   app/
     app.ts, app.html, app.scss          - root shell (navbar + router-outlet)
-    app.routes.ts, app.config.ts         - routes + providers
+    app.routes.ts, app.config.ts        - routes + providers (HTTP interceptors, Transloco, service worker)
     core/
       config/        - environment config + injection token
-      i18n/          - languages, digits, error-translator, Transloco loaders
-      pipes/         - LocalNumberPipe (localized digits)
+      i18n/          - languages, localized digits, error translator, Transloco loader
+      pipes/         - localNumber pipe (localized digits)
       models/        - domain models (user, message, conversation, auth)
       services/      - ApiService, AuthService, EncryptionService, SocketService, UserService, MessageService, MediaService, LanguageService
       storage/       - TokenStorage, IndexedDB keychain
       guards/        - authGuard, guestGuard
       interceptors/  - tokenInterceptor, errorInterceptor
     features/
-      auth/          - login, register, account (profile view/edit)
-      settings/      - settings hub (with language picker) + preferences (themes, backgrounds, motion)
-      users/         - user-search
-      chat/          - conversation-list, conversation-view
-      crypto/        - stand-alone message/file encrypt and decrypt tools
+      auth/          - login, register, account (profile, key backup/restore)
+      settings/      - settings hub, preferences (themes, backgrounds, motion), language
+      users/         - user search
+      chat/          - conversation list, conversation view, attachments, image viewer
+      crypto/        - standalone message/file encrypt and decrypt tools
       admin/         - admin overview, users, messages
     shared/
       components/    - navbar, animated background, avatar
+public/
+  i18n/              - en.json, fa.json translations
+  fonts/             - Vazirmatn font files for Farsi
+scripts/
+  e2e-protocol.mjs   - end-to-end protocol checks
 ```
+
+## Localization, themes and accessibility notes
+
+- Interface languages: **English** (LTR) and **Farsi/Persian** (RTL). The
+  language selector is in the settings area (and the auth card header); the
+  choice is stored in `localStorage` under `kryptic.language` and applied
+  before Angular boots by the inline script in `src/index.html`.
+- Translations use [Transloco](https://jsverse.github.io/transloco/)
+  (`@jsverse/transloco`) loaded from `public/i18n/en.json` and
+  `public/i18n/fa.json`; `locales.spec.ts` checks key/placeholder parity.
+- Backend error responses are standardized as `{ code, message }`. The frontend
+  maps known backend codes to localized messages
+  (`src/app/core/i18n/error-translator.ts` / `LanguageService.errorMessage(...)`)
+  and falls back to a localized generic error rather than displaying unknown
+  raw server messages.
+- RTL layout uses logical CSS properties plus `postcss-rtlcss` at build time
+  (`.postcssrc.json`); wrap technical content that must stay LTR with
+  `.ltr-inline` or `.ltr-field`. Vazirmatn (SIL OFL) is bundled for Farsi.
+- Themes, background style, and motion preference are stored per browser in
+  `localStorage` (`kryptic.theme`, `kryptic.background.id`,
+  `kryptic.background`). Eight colour themes pass WCAG AA contrast checks, and
+  the four animated backgrounds are compositor-only CSS animations that pause
+  when the tab is hidden and stop under `prefers-reduced-motion`.
 
 ## Tech stack
 
 Angular 22 (standalone components, functional HTTP interceptors, built-in
-control flow `@if/@for`), TypeScript, SCSS, RxJS, Socket.io-client, Web Crypto
-API (AES-GCM + RSA-OAEP), Transloco (`@jsverse/transloco`) with
-`postcss-rtlcss` for English/Farsi localization and RTL.
+control flow), TypeScript, SCSS, RxJS, Socket.IO client, Web Crypto API
+(AES-GCM + RSA-OAEP), Transloco (`@jsverse/transloco`), Tailwind CSS,
+`postcss-rtlcss`, PrimeIcons, and Vitest through the Angular unit-test builder.
