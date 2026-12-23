@@ -98,7 +98,9 @@ repository. It starts PostgreSQL, the backend and this frontend together.
    `CORS_ORIGIN`, and (optionally) `ADMIN_USERNAME` / `ADMIN_PASSWORD`; see the
    comments in `.env.example`. The parent Compose file defines no environment
    variables itself; it loads this `.env` with `env_file` for postgres and the
-   backend. The frontend is published on host port `80`.
+   backend. The frontend is published only on server loopback
+   (`127.0.0.1:8080` by default; override with `FRONTEND_PORT` in `.env`) for a
+   reverse proxy; see the root README for an HTTPS nginx example.
 
 2. Build and start from `kryptic/`:
 
@@ -110,7 +112,7 @@ repository. It starts PostgreSQL, the backend and this frontend together.
    `nginx:alpine` serving `dist/chat-frontend/browser`) and starts PostgreSQL,
    then the backend, then the frontend nginx container.
 
-3. Open `http://localhost`.
+3. Open `http://127.0.0.1:8080`.
 
 4. Stop or reset from `kryptic/`:
 
@@ -119,10 +121,11 @@ repository. It starts PostgreSQL, the backend and this frontend together.
    docker compose down -v   # stop and delete database and uploads volumes
    ```
 
-Only the frontend is published on the host; backend and database stay on the
-internal `kryptic-network`, so this does not clash with a local dev backend on
-port `3000`. The browser talks to nginx on the same origin, which proxies API
-and Socket.IO requests to the backend container.
+Only the frontend is published on the host, bound to loopback; backend and
+database stay on the internal `kryptic-network`, so this does not clash with a
+local dev backend on port `3000`. The browser talks to nginx on the same origin,
+which proxies API and Socket.IO requests to the backend container. Terminate
+HTTPS in a host reverse proxy in front of `127.0.0.1:8080`.
 
 ### Updating the Docker stack
 
@@ -152,7 +155,7 @@ published on host port 3000; if you use Compose, use Run method 1.)
      create the `kryptic` database (see `../kryptic-backend/README.md` for the
      `.env.dev` setup), or
    - **Docker Compose full stack:** run `docker compose up -d --build` from
-     `kryptic/` and open `http://localhost` instead of using `ng serve`
+     `kryptic/` and open `http://127.0.0.1:8080` instead of using `ng serve`
      (Compose starts the database, backend and frontend).
 
    For host-run backend development with a Docker-only database, a standalone
@@ -214,14 +217,14 @@ published on host port 3000; if you use Compose, use Run method 1.)
 npm test                              # ng test (watch mode, Vitest)
 npx ng test --watch=false             # single run, CI-friendly
 npm run test:e2e                      # protocol e2e against http://localhost:3000
-E2E_BASE=http://localhost npm run test:e2e   # against the Docker stack via nginx
+E2E_BASE=http://127.0.0.1:8080 npm run test:e2e   # against the Docker stack via nginx
 ```
 
 - `npm run test:e2e` runs [`scripts/e2e-protocol.mjs`](scripts/e2e-protocol.mjs),
   which exercises the auth/encryption/media/resend protocol against a running
   backend. It creates throwaway users each run and is safe to repeat. On
   Windows PowerShell set the base URL with
-  `$env:E2E_BASE = "http://localhost"; npm run test:e2e`.
+  `$env:E2E_BASE = "http://127.0.0.1:8080"; npm run test:e2e`.
 - The full unit-test suite can occasionally time out during RSA key generation
   under heavy CPU load; rerun the affected spec standalone if that happens.
 
