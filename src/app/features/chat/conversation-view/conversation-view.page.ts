@@ -174,13 +174,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
       (request) => request.requester_id === this.otherUserId(),
     ),
   );
-  protected readonly pendingOutgoingByMessage = computed<Record<string, ResendRequestDto>>(() => {
-    const map: Record<string, ResendRequestDto> = {};
-    for (const request of this.pendingOutgoingForConversation()) {
-      map[request.message_id] = request;
-    }
-    return map;
-  });
   protected readonly pendingOutgoingOther = computed(() =>
     this.pendingOutgoingResend().filter(
       (request) => request.requester_id !== this.otherUserId(),
@@ -248,10 +241,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     }
     return this.language.errorMessage(new Error(error), 'errors.client.socketUnknownError');
   });
-
-  protected hasPrivateKey(): boolean {
-    return !!this.privateKeyPem();
-  }
 
   protected resendStatusOf(messageId: string): ResendRequestDto['status'] | null {
     return this.requestedResend()[messageId]?.status ?? null;
@@ -1232,8 +1221,6 @@ export class ConversationViewPage implements OnInit, OnDestroy {
     keyboardEvent.preventDefault();
     void this.send();
   }
-
-  trackById = (_index: number, message: ChatMessage): string => message.id;
 
   private scrollToBottom(): void {
     setTimeout(() => {

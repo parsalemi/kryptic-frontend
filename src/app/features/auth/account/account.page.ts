@@ -14,7 +14,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { Router, NavigationEnd, RouterLink } from '@angular/router';
+import { Router, NavigationEnd } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
@@ -43,7 +43,6 @@ import {
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     RecoveryCodesComponent,
     AvatarComponent,
     TranslocoPipe,

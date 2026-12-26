@@ -70,7 +70,6 @@ export const SAFE_FILE_ACCEPT = Object.keys(EXTENSION_MIME)
   .map((extension) => `.${extension}`)
   .join(',');
 
-export const MEDIA_ACCEPT = SAFE_FILE_ACCEPT;
 export const ATTACHMENT_ACCEPT = SAFE_FILE_ACCEPT;
 
 interface MediaUploadResponse {

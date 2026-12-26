@@ -9,25 +9,6 @@ module.exports = {
       sm: '576px',
       md: '768px',
       lg: '1024px',
-      xl: '1280px',
-      '2xl': '1536px',
-    },
-    boxShadow: {
-      1: '0 1px 3px hsla(0, 0%, 0%, .3)',
-      2: '0 4px 6px hsla(0, 0%, 0%, .3)',
-      3: '0 5px 15px hsla(0, 0%, 0%, .3)',
-      4: '0 10px 24px hsla(0, 0%, 0%, .3)',
-      5: '0 15px 35px hsla(0, 0%, 0%, .3)',
-      'primary-1': '0 1px 3px var(--primary-900)',
-      'primary-2': '0 4px 6px var(--primary-900)',
-      'primary-3': '0 5px 15px var(--primary-900)',
-      'primary-4': '0 10px 24px var(--primary-900)',
-      'primary-5': '0 15px 35px var(--primary-900)',
-      'input-inset-dark':
-        'inset 0 2px 5px var(--basic-1000), inset 0 -2px 5px var(--basic-700)',
-      'input-inset-light':
-        'inset 0 2px 5px var(--basic-600), inset 0 -2px 5px var(--basic-1000)',
-      none: '0 0 0 #000',
     },
 
     colors: {
@@ -80,18 +61,8 @@ module.exports = {
       },
     },
     extend: {
-      dropShadow: {
-        neon: '0px 0px 5px white',
-      },
       fontSize: {
-        h1: ['var(--h1-fontSize)', { lineHeight: 'var(--h1-lineHeight)' }],
-        h2: ['var(--h2-fontSize)', { lineHeight: 'var(--h2-lineHeight)' }],
-        h3: ['var(--h3-fontSize)', { lineHeight: 'var(--h3-lineHeight)' }],
-        h4: ['var(--h4-fontSize)', { lineHeight: 'var(--h4-lineHeight)' }],
-        h5: ['var(--h5-fontSize)', { lineHeight: 'var(--h5-lineHeight)' }],
-        xl: ['var(--xl-fontSize)', { lineHeight: 'var(--xl-lineHeight)' }],
         lg: ['var(--lg-fontSize)', { lineHeight: 'var(--lg-lineHeight)' }],
-        md: ['var(--md-fontSize)', { lineHeight: 'var(--md-lineHeight)' }],
         sm: ['var(--sm-fontSize)', { lineHeight: 'var(--sm-lineHeight)' }],
       },
     },

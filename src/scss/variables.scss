@@ -35,7 +35,6 @@ $themes: (
       'text-error': #f87171,
       'text-error-strong': #fee2e2,
       'text-warning': #fbbf24,
-      'text-warning-strong': #fde68a,
       'alert-error-text': #fca5a5,
       'alert-warning-text': #fbbf24,
       'alert-success-text': #4ade80,
@@ -86,7 +85,6 @@ $themes: (
       'text-error': #ff8787,
       'text-error-strong': #ffd1d1,
       'text-warning': #fbbf24,
-      'text-warning-strong': #fde68a,
       'alert-error-text': #ff9b9b,
       'alert-warning-text': #ffd166,
       'alert-success-text': #6ef2a0,
@@ -137,7 +135,6 @@ $themes: (
       'text-error': #b91c1c,
       'text-error-strong': #7f1d1d,
       'text-warning': #92400e,
-      'text-warning-strong': #78350f,
       'alert-error-text': #991b1b,
       'alert-warning-text': #92400e,
       'alert-success-text': #166534,
@@ -188,7 +185,6 @@ $themes: (
       'text-error': #fb7185,
       'text-error-strong': #ffe4e6,
       'text-warning': #fcd34d,
-      'text-warning-strong': #fef3c7,
       'alert-error-text': #fda4af,
       'alert-warning-text': #fcd34d,
       'alert-success-text': #6ee7b7,
@@ -239,7 +235,6 @@ $themes: (
       'text-error': #fda4af,
       'text-error-strong': #ffe4e6,
       'text-warning': #fcd34d,
-      'text-warning-strong': #fef3c7,
       'alert-error-text': #fda4af,
       'alert-warning-text': #fcd34d,
       'alert-success-text': #6ee7b7,
@@ -290,7 +285,6 @@ $themes: (
       'text-error': #be123c,
       'text-error-strong': #7f1d1d,
       'text-warning': #92400e,
-      'text-warning-strong': #78350f,
       'alert-error-text': #9f1239,
       'alert-warning-text': #92400e,
       'alert-success-text': #166534,
@@ -340,7 +334,6 @@ $themes: (
       'text-error': #b91c1c,
       'text-error-strong': #7f1d1d,
       'text-warning': #854d0e,
-      'text-warning-strong': #713f12,
       'alert-error-text': #991b1b,
       'alert-warning-text': #854d0e,
       'alert-success-text': #166534,
@@ -390,7 +383,6 @@ $themes: (
       'text-error': #fda4af,
       'text-error-strong': #ffe4e6,
       'text-warning': #fcd34d,
-      'text-warning-strong': #fef3c7,
       'alert-error-text': #fda4af,
       'alert-warning-text': #fcd34d,
       'alert-success-text': #86efac,
@@ -451,7 +443,6 @@ $themes: (
   --shadow-card: 0 20px 25px -5px var(--shadow-color);
   --shadow-strong: 0 24px 60px var(--shadow-color);
   --overlay: rgba(2, 6, 23, 0.94);
-  --overlay-soft: color-mix(in srgb, var(--basic-1100) 85%, transparent);
   --viewer-control-bg: rgba(30, 41, 59, 0.88);
   --viewer-text: #e2e8f0;
   --viewer-text-strong: #f8fafc;
@@ -468,22 +459,8 @@ $themes: (
   @include semantic-tokens;
   color-scheme: dark;
 
-  --h1-fontSize: 2rem;
-  --h1-lineHeight: 1.15;
-  --h2-fontSize: 1.5rem;
-  --h2-lineHeight: 1.2;
-  --h3-fontSize: 1.25rem;
-  --h3-lineHeight: 1.25;
-  --h4-fontSize: 1.125rem;
-  --h4-lineHeight: 1.3;
-  --h5-fontSize: 1rem;
-  --h5-lineHeight: 1.35;
-  --xl-fontSize: 1.5rem;
-  --xl-lineHeight: 1.25;
   --lg-fontSize: 1.25rem;
   --lg-lineHeight: 1.3;
-  --md-fontSize: 1rem;
-  --md-lineHeight: 1.5;
   --sm-fontSize: 0.875rem;
   --sm-lineHeight: 1.45;
 }
