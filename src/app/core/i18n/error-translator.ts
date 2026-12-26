@@ -475,11 +475,6 @@ function matchCode(
   return key ? { key } : null;
 }
 
-export function extractHttpErrorMessage(error: unknown): string | null {
-  const info = extractErrorInfo(error);
-  return info.serverMessage ?? null;
-}
-
 // Translate an error key only when it resolves to real copy; never echo a
 // missing key (which may be raw server text) back to the user.
 function translateKnownKey(

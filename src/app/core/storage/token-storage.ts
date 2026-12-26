@@ -1,10 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { ENVIRONMENT, Environment } from '../config/env.token';
+import { ENVIRONMENT } from '../config/env.token';
 
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
-  expiresIn: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -12,7 +11,6 @@ export class TokenStorage {
   private readonly env = inject(ENVIRONMENT);
   private accessToken = '';
   private refreshToken = '';
-  private expiresAt = 0;
 
   constructor() {
     this.load();
@@ -25,10 +23,8 @@ export class TokenStorage {
     try {
       const access = localStorage.getItem(this.env.accessTokenKey);
       const refresh = localStorage.getItem(this.env.refreshTokenKey);
-      const at = localStorage.getItem(`${this.env.accessTokenKey}_expires_at`);
       if (access) this.accessToken = access;
       if (refresh) this.refreshToken = refresh;
-      if (at) this.expiresAt = parseInt(at, 10) || 0;
     } catch {
     }
   }
@@ -40,18 +36,13 @@ export class TokenStorage {
     try {
       localStorage.setItem(this.env.accessTokenKey, this.accessToken);
       localStorage.setItem(this.env.refreshTokenKey, this.refreshToken);
-      localStorage.setItem(
-        `${this.env.accessTokenKey}_expires_at`,
-        String(this.expiresAt),
-      );
     } catch {
     }
   }
 
-  set(tokens: AuthTokens, expiresAt?: number): void {
+  set(tokens: AuthTokens): void {
     this.accessToken = tokens.accessToken;
     this.refreshToken = tokens.refreshToken;
-    this.expiresAt = expiresAt ?? Date.now() + tokens.expiresIn * 1000;
     this.persist();
   }
 
@@ -63,18 +54,9 @@ export class TokenStorage {
     return this.refreshToken;
   }
 
-  getExpiresAt(): number {
-    return this.expiresAt;
-  }
-
-  isExpired(bufferMs = 0): boolean {
-    return Date.now() >= this.expiresAt - bufferMs;
-  }
-
   clear(): void {
     this.accessToken = '';
     this.refreshToken = '';
-    this.expiresAt = 0;
     if (typeof localStorage === 'undefined') {
       return;
     }

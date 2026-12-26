@@ -219,7 +219,7 @@ export class AuthService {
       throw new Error('Login failed: invalid response');
     }
     const user = mapUserDto({ user: response.user });
-    this.tokenStorage.set(response.tokens, response.tokens.expiresIn * 1000);
+    this.tokenStorage.set(response.tokens);
     this._user.set(user);
     this._isAuthenticated.set(true);
     void this.socket.connect(response.tokens.accessToken);

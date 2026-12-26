@@ -63,8 +63,4 @@ export class UserService {
     );
     return response?.user ? mapUserDto(response) : null;
   }
-
-  async updateStatus(status: 'online' | 'offline' | 'busy' | 'away'): Promise<void> {
-    await firstValueFrom(this.api.post('/users/status', { status }));
-  }
 }
